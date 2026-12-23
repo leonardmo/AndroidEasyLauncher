@@ -9,7 +9,8 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 
 - **Calls**: favourites with picture, dial pad, recent calls, incoming calls full screen with two buttons
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
-- **Tablet** (phone): one tap switches the phone's hotspot
+- **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
+  `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
 - Live TV, weather, photos, WhatsApp, ZDF, ARD, ChatGPT
@@ -25,7 +26,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 4. In Contacts, mark the most important people with a star: they come first under "Anrufen".
 5. Alle Apps > hold "Für Helfer" for 2 seconds > set the town for the weather.
 
-**Phone:** set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect
+**Phone:** to use the hotspot tile, set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect
 the tablet to it; after that it reconnects by itself.
 **Tablet:** pair the hearing aid once in Android's Bluetooth settings. Install ZDF, ARD Mediathek and ChatGPT.
 In ChatGPT, allow the microphone and switch off "Background conversations" so it stops listening when she leaves.

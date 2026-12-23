@@ -10,7 +10,7 @@
     { "id": "@recent", "label": "Zuletzt" },
     "com.whatsapp",
     "@alarm",
-    { "id": "@hotspot", "label": "Tablet" },
+    "@photos",
     { "id": "@all", "label": "Apps" }
   ]
 }

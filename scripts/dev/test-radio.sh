@@ -24,7 +24,9 @@ wizard Kaputt; await "dead station falls back to the tone" "AudioTrack ALARM"
 A emu gsm call +4915550003 >/dev/null; sleep 5; check "a call silences the alarm" "$(front)[$(sound)]" "CallActivity[]"; U shot .avd/radio-4.png
 A emu gsm cancel +4915550003 >/dev/null; sleep 2
 scripts/config.sh reset $S; sleep 2; A shell input keyevent HOME; sleep 1; check "defaults are back" "$(U list)" "Zuletzt"
+# The hotspot tile is not part of the default layout.
+echo '{"tiles":["@people","@alarm",{"id":"@hotspot","label":"Tablet"},"@all"]}' > $T/h.json; scripts/config.sh push $S $T/h.json; sleep 2
 case "$(U list)" in *"✓ an"*) U tap Tablet >/dev/null; sleep 6 ;; esac
 U tap Tablet >/dev/null; sleep 5; check "hostapd runs" "$(A shell pidof hostapd >/dev/null && echo yes)" yes; check "one tap switches the hotspot on" "$(U list)" "✓ an"
-U tap Tablet >/dev/null; sleep 5; check "and off" "$(U list)" "Wecker | Tablet"; U shot .avd/radio-5.png
+U tap Tablet >/dev/null; sleep 5; check "and off" "$(U list)" "Wecker | Tablet"; U shot .avd/radio-5.png; scripts/config.sh reset $S
 A logcat -d | grep -E "EinfachWecker|EinfachHotspot" | cut -c1-220; A logcat -d -b crash | head -20; rm -r "$T"

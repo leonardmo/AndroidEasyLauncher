@@ -96,7 +96,7 @@ fun TvScreen() {
             }
             when (state) {
                 TvState.Running -> Unit
-                TvState.Loading -> Text("${channel.name} wird geladen …", color = Color.White, fontSize = 30.sp)
+                TvState.Loading -> Text("${channel.name} wird geladen …", color = Color.White, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center)
                 TvState.Failed -> Column(
                     Modifier.padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
                 ) {

@@ -19,7 +19,7 @@ U tap "Radio weiterh" >/dev/null; await "radio goes on after getting up" "MediaP
 check "back on the home screen" "$(U list)" "Radio aus"; U shot .avd/radio-2.png
 U tap "Radio aus" >/dev/null; sleep 1; check "radio off" "[$(sound)]" "[]"
 echo '{"radioStations":[{"name":"Kaputt","stream":"https://example.invalid/x.mp3"}],"columns":3,"tiles":["@people","@alarm","@radio","@weather","@tv","@camera","@all"]}' > $T/c.json
-scripts/config.sh push $S $T/c.json; U shot .avd/radio-3.png; check "layout changed while running" "$(U list)" "Fernsehen live"
+scripts/config.sh push $S $T/c.json; U shot .avd/radio-3.png; check "layout changed while running" "$(U list)" "Fernsehen"
 wizard Kaputt; await "dead station falls back to the tone" "AudioTrack ALARM"
 A emu gsm call +4915550003 >/dev/null; sleep 5; check "a call silences the alarm" "$(front)[$(sound)]" "CallActivity[]"; U shot .avd/radio-4.png
 A emu gsm cancel +4915550003 >/dev/null; sleep 2

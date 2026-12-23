@@ -157,7 +157,7 @@ fun PeopleScreen() {
     }
     var everybody by rememberSaveable { mutableStateOf(false) }
     Column {
-        Title("Wen möchten Sie anrufen?")
+        Title("Wen anrufen?")
         val known = people ?: return@Column
         if (known.all.isEmpty()) {
             Info(
@@ -225,7 +225,7 @@ fun PersonScreen(p: Person) {
         if (p.number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
         if (p.number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
         if (p.number == null || p.chat != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null) { failed = !People.chat(context, p) }
-        if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", color = Red, fontSize = 24.sp)
+        if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
     }
     if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { picture(170) }
@@ -252,15 +252,15 @@ fun WeatherScreen() {
                 },
             )
             if (Config.now.place != null && Weather.failed) {
-                BigButton("Noch einmal versuchen", Modifier.padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth()) { Weather.refresh(true) }
+                BigButton("Noch einmal versuchen", Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth()) { Weather.refresh(true) }
             }
             return@Column
         }
         val big = if (narrow()) 44 else 72
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (narrow()) 10.dp else 20.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (narrow()) 10.dp else 20.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Text(Weather.symbol(f.code, f.isDay), fontSize = big.sp, lineHeight = (big * 1.17f).sp)
             Text("${f.temp} °C", color = Ink, fontSize = (big * 0.88f).sp, lineHeight = big.sp, fontWeight = FontWeight.Bold)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f, fill = false)) {
                 Text(Weather.words(f.code), color = Ink, fontSize = if (narrow()) 24.sp else 32.sp, lineHeight = if (narrow()) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                 Text("Jetzt in ${f.place.name}", color = Ink, fontSize = 22.sp, lineHeight = 28.sp)
             }
@@ -268,7 +268,7 @@ fun WeatherScreen() {
         Weather.advice(f)?.let {
             Text(
                 it, Modifier.padding(vertical = 8.dp).fillMaxWidth().background(Color(0xFFFFE9A8), RoundedCornerShape(14.dp)).padding(14.dp),
-                color = Ink, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
+                color = Ink, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             )
         }
         Spacer(Modifier.height(8.dp))

@@ -111,14 +111,17 @@ fun FitText(
 }
 
 @Composable
-fun Title(text: String, modifier: Modifier = Modifier) {
+fun Title(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center) {
     val size = if (narrow()) 28 else 36
-    Text(text, modifier.padding(bottom = 10.dp), color = Ink, fontSize = size.sp, lineHeight = (size * 1.17f).sp, fontWeight = FontWeight.Bold)
+    Text(
+        text, modifier.fillMaxWidth().padding(bottom = 10.dp), color = Ink, fontSize = size.sp, lineHeight = (size * 1.17f).sp,
+        fontWeight = FontWeight.Bold, textAlign = align,
+    )
 }
 
 @Composable
 fun Info(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = Ink, fontSize = 26.sp, lineHeight = 36.sp)
+    Text(text, modifier.fillMaxWidth(), color = Ink, fontSize = 26.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
 }
 
 /** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */

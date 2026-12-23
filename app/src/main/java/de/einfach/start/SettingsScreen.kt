@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -44,7 +45,7 @@ fun SettingsScreen() {
     val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { asked++ }
 
     ScrollArea {
-        Title("Einstellungen für Helfer")
+        Title("Einstellungen für Helfer", align = TextAlign.Start)
 
         Section("1. Freigaben")
         remember(Device.visits, asked) {

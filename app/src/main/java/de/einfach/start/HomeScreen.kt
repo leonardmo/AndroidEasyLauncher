@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -244,9 +245,9 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             if (flat) {
                 val state: (@Composable () -> Unit)? = if (badge > 0) ({ Badge(badge, 18) })
                 else if (note != null) ({ Text(note, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
-                if (spec.wide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+                if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color)
-                    Box(Modifier.weight(1f)) { TileLabel(label, 38, 1, TextAlign.Start) }
+                    Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
                     state?.invoke()
                 } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -257,7 +258,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
                 }
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 TilePicture(spec.id, 84.dp, plain = solid != null, color)
-                Column(Modifier.heightIn(min = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TileLabel(label, 22, if (note == null) 2 else 1, TextAlign.Center)
                     if (note != null) FitText(note, 19, FontWeight.Normal)
                 }
@@ -348,7 +349,8 @@ private fun MessageList(modifier: Modifier) {
     Column(modifier) {
         Text(
             if (list.isEmpty()) "Nachrichten" else "Nachrichten (${list.size} neu)",
-            color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp),
+            color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
         if (list.isEmpty()) {
             val allowed = remember(Device.visits) { Notices.allowed(context) }
@@ -413,7 +415,7 @@ fun AllAppsScreen() {
     Column {
         val phone = narrow()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Title("Alle Apps", Modifier.weight(1f))
+            Title("Alle Apps", Modifier.weight(1f), TextAlign.Start)
             // A plain tap does nothing, so it cannot be opened by accident.
             Text(
                 if (phone) "Für Helfer\n(2 Sekunden halten)" else "Für Helfer: Einstellungen\n(2 Sekunden gedrückt halten)",
@@ -425,10 +427,11 @@ fun AllAppsScreen() {
                 color = Soft, fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
             )
         }
-        PagedGrid(apps, 6, 3, 3, 4) { app, m ->
+        PagedGrid(apps, 6, 3, 2, 4) { app, m ->
             Card(m, onClick = { if (!Apps.launch(context, app.pkg)) Nav.go(Screen.Missing(app.pkg)) }) {
-                Column(Modifier.fillMaxSize().padding(6.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-                    Apps.icon(context, app.pkg)?.let { Image(it, null, Modifier.size(60.dp)) }
+                Column(Modifier.fillMaxSize().padding(6.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    // The name gets its room first, the picture takes what is left.
+                    Apps.icon(context, app.pkg)?.let { Image(it, null, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 72.dp, maxHeight = 72.dp).aspectRatio(1f)) }
                     FitText(app.label, 20)
                 }
             }

@@ -52,7 +52,8 @@ on shell cmd role add-role-holder android.app.role.HOME $APP
 if [ "${OPTIONS#* --no-lockscreen }" != "$OPTIONS" ]; then on shell locksettings set-disabled true; fi
 # Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
 on shell am start -W -n $APP/.MainActivity >/dev/null
-sleep 2
-on shell dumpsys window windows | grep -q "Einfach Start Leiste" ||
+bar() { on shell dumpsys window windows | grep -q "Einfach Start Leiste"; }
+for _ in 1 2 3 4 5 6 7 8; do bar && break; sleep 1; done
+bar ||
   { echo "The button bar is not running. Please run this script once more."; exit 1; }
 echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."

@@ -45,7 +45,7 @@ object Apps {
     }
 
     fun label(context: Context, id: String): String = when (id) {
-        Tiles.PEOPLE -> "Familie anrufen"
+        Tiles.PEOPLE -> "Anrufen"
         Tiles.DIAL -> "Nummer wählen"
         Tiles.RECENT -> "Letzte Anrufe"
         Tiles.HOTSPOT -> "Internet fürs Tablet"
@@ -54,12 +54,12 @@ object Apps {
         Tiles.ALL -> "Alle Apps"
         Tiles.WEATHER -> "Wetter"
         Tiles.PHOTOS -> "Fotos"
-        Tiles.TV -> "Fernsehen live"
+        Tiles.TV -> "Fernsehen"
         Tiles.CAMERA -> "Kamera"
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"
-        Tiles.CHATGPT -> "ChatGPT fragen"
+        Tiles.CHATGPT -> "ChatGPT"
         else -> runCatching {
             val pm = context.packageManager
             pm.getApplicationInfo(id, 0).loadLabel(pm).toString()

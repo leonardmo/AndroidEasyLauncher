@@ -6,7 +6,7 @@ S=emulator-5582
 A() { adb -s $S "$@" </dev/null; }
 U() { scripts/dev/ui.py $S "$@"; }
 A shell input keyevent HOME; sleep 1
-for T in Wecker "Neuen Wecker" Weiter "Jeden Tag" Klingelton "Sehr laut"; do U tap "$T" >/dev/null || echo "FAIL tap $T"; done
+for T in Wecker "Neuer Wecker" Weiter "Jeden Tag" Klingelton "Sehr laut"; do U tap "$T" >/dev/null || echo "FAIL tap $T"; done
 A shell locksettings set-pin 1234
 A reboot; sleep 5; A wait-for-device
 until [ "$(A shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done

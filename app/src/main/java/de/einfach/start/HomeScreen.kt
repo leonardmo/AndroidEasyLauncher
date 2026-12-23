@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
+private val noteDay = DateTimeFormatter.ofPattern("EEE\nHH:mm", Locale.GERMANY)
 private val phoneDate = DateTimeFormatter.ofPattern("EEEE,\nd. MMMM", Locale.GERMANY)
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)
 
@@ -82,26 +83,23 @@ fun HomeScreen() {
 private fun Header() {
     val context = LocalContext.current
     val phone = narrow()
-    val low = Device.battery <= 20 && !Device.charging
     val offline = @Composable { m: Modifier ->
         // Only appears when something needs doing, and says what.
         if (!Device.online) BigButton("Kein Internet", m, color = Red, note = "Hier tippen") {
             Apps.start(context, Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
         }
     }
-    val battery = "Akku ${Device.battery} %" + if (Device.charging) ", lädt" else if (low) " – bitte laden!" else ""
-    val warn = Modifier.background(if (low) Red else Color.Transparent, RoundedCornerShape(10.dp)).padding(horizontal = if (low) 10.dp else 0.dp, vertical = 2.dp)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (phone) 14.dp else 24.dp), Alignment.CenterVertically) {
             val size = if (phone) 54 else 64
             Text(timeFormat.format(Device.now), color = Ink, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Bold)
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
-                FitText(battery, 16, if (low) FontWeight.Bold else FontWeight.Normal, modifier = warn, align = TextAlign.End, color = if (low) Color.White else Soft)
+                Battery(Modifier.padding(top = 2.dp))
             } else {
                 Box(Modifier.weight(1f)) { FitText(dateFormat.format(Device.now), 30, align = TextAlign.Start) }
                 offline(Modifier)
-                FitText(battery, 22, if (low) FontWeight.Bold else FontWeight.Normal, modifier = warn, color = if (low) Color.White else Soft)
+                Battery()
             }
         }
         if (phone) offline(Modifier.fillMaxWidth())
@@ -113,12 +111,12 @@ private fun Header() {
 private fun NowRunning() {
     val context = LocalContext.current
     if (Phone.inCall) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigButton("Auflegen", Modifier.weight(1f), color = Red) { Phone.hangUp(context) }
-        BigButton("Zum Gespräch", Modifier.weight(1f), color = Green) { Phone.showCall(context) }
+        BigButton("Auflegen", Modifier.weight(1.1f), R.drawable.ic_hangup, Red) { Phone.hangUp(context) }
+        BigButton("Zeigen", Modifier.weight(1f), R.drawable.ic_call, Green) { Phone.showCall(context) }
     }
     when (val p = AlarmService.playing) {
-        is Playing.Ringing -> BigButton("Wecker ausschalten", Modifier.fillMaxWidth(), R.drawable.ic_alarm, Red) { AlarmService.off() }
-        is Playing.Radio -> BigButton("Radio ausschalten", Modifier.fillMaxWidth(), R.drawable.ic_radio, Red, note = p.station.name) { AlarmService.off() }
+        is Playing.Ringing -> BigButton("Wecker aus", Modifier.fillMaxWidth(), R.drawable.ic_alarm, Red) { AlarmService.off() }
+        is Playing.Radio -> BigButton("Radio aus", Modifier.fillMaxWidth(), R.drawable.ic_radio, Red, note = p.station.name) { AlarmService.off() }
         null -> Unit
     }
 }
@@ -206,8 +204,11 @@ private fun HomeTiles(modifier: Modifier) {
 /** What a tile currently has to say. */
 @Composable
 private fun tileNote(id: String): String? = when (id) {
-    Tiles.HOTSPOT -> if (Hotspot.busy) "Einen Moment …" else if (Hotspot.on) "✓ ist an" else "ist aus"
-    Tiles.ALARM -> Alarms.next(Device.now)?.let { (_, at) -> ringDay(at, Device.now).replace("um ", "").removeSuffix(" Uhr") } ?: "ist aus"
+    Tiles.HOTSPOT -> if (Hotspot.busy) "…" else if (Hotspot.on) "✓ an" else null
+    Tiles.ALARM -> Alarms.next(Device.now)?.let { (_, at) ->
+        // Within a day the time says it all.
+        if (at.isBefore(Device.now.plusDays(1))) timeFormat.format(at) else noteDay.format(at)
+    }
     else -> null
 }
 
@@ -239,18 +240,20 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(if (narrow() && spec.wide) 12.dp else 8.dp)) {
             val room = maxHeight
             val flat = room < 130.dp
-            // Low tiles: symbol left, words right. High tiles: symbol above the words. Badge or state is the last line.
+            // Wide tiles: symbol beside the word. Others: symbol above it. State or "1 neu" stands beside the symbol on low tiles.
             if (flat) {
-                val tight = room < 62.dp // a call or the radio takes some of the height
-                val icon = if (spec.wide) 54.dp else 42.dp
-                val text = if (spec.wide) (if (note == null) 30 else 24) else if (tight) 16 else 18
-                Row(Modifier.fillMaxSize(), Arrangement.spacedBy(if (spec.wide) 16.dp else 10.dp), Alignment.CenterVertically) {
-                    TilePicture(spec.id, minOf(icon, room), plain = solid != null, color)
-                    Column(Modifier.weight(1f)) {
-                        TileLabel(label, text, if (spec.wide) 1 else 2, TextAlign.Start)
-                        if (badge > 0) Badge(badge, if (tight) 13 else 15)
-                        else if (note != null) FitText(note, if (tight) 14 else 16, FontWeight.Normal, align = TextAlign.Start)
+                val state: (@Composable () -> Unit)? = if (badge > 0) ({ Badge(badge, 18) })
+                else if (note != null) ({ Text(note, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
+                if (spec.wide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+                    TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color)
+                    Box(Modifier.weight(1f)) { TileLabel(label, 38, 1, TextAlign.Start) }
+                    state?.invoke()
+                } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TilePicture(spec.id, (room - 33.dp).coerceIn(24.dp, 76.dp), plain = solid != null, color)
+                        state?.invoke()
                     }
+                    TileLabel(label, 24, 1, TextAlign.Center)
                 }
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 TilePicture(spec.id, 84.dp, plain = solid != null, color)
@@ -292,7 +295,7 @@ private fun TileLabel(label: String, max: Int, lines: Int, align: TextAlign) {
 private fun TileIcon(icon: Int, color: Color, size: Dp, plain: Boolean) {
     if (plain) return Icon(painterResource(icon), null, Modifier.size(size), tint = Color.White)
     Box(Modifier.size(size).background(color, RoundedCornerShape(size * 0.27f)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(size * 0.66f), tint = Color.White)
+        Icon(painterResource(icon), null, Modifier.size(size * 0.74f), tint = Color.White)
     }
 }
 

@@ -159,7 +159,7 @@ class BarService : AccessibilityService() {
         val green = 0xFF1A7440.toInt()
         val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
-        if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_call, red) { Phone.hangUp(this) }
+        if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) }
         Config.now.bar.forEachIndexed { i, name ->
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
@@ -170,8 +170,8 @@ class BarService : AccessibilityService() {
                 "back" -> button(v, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
                 "hearing" -> button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
                 "speaker" -> button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
-                "quieter" -> button(v, "– Leiser", null, null) { Sound.quieter() }
-                "louder" -> button(v, "+ Lauter", null, null) { Sound.louder() }
+                "quieter" -> button(v, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
+                "louder" -> button(v, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }
         }
     }
@@ -180,7 +180,7 @@ class BarService : AccessibilityService() {
 
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
-    private fun button(parent: LinearLayout, label: String, icon: Int?, color: Int?, onClick: () -> Unit) {
+    private fun button(parent: LinearLayout, label: String, icon: Int, color: Int?, onClick: () -> Unit) {
         val ink = if (color == null) 0xFF163D70.toInt() else Color.WHITE
         val shape = GradientDrawable().apply {
             setColor(color ?: 0xFFE2E8F1.toInt())
@@ -191,11 +191,12 @@ class BarService : AccessibilityService() {
             gravity = Gravity.CENTER
             background = RippleDrawable(ColorStateList.valueOf(if (color == null) 0x331D5196 else 0x40FFFFFF), shape, null)
             contentDescription = label
-            if (icon != null && !small) addView(ImageView(context).apply {
+            // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet.
+            addView(ImageView(context).apply {
                 setImageResource(icon)
                 setColorFilter(ink)
-            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
-            addView(TextView(context).apply {
+            }, LinearLayout.LayoutParams(dp(if (small) 40 else 28), dp(if (small) 40 else 28)).apply { if (!small) marginEnd = dp(8) })
+            if (!small) addView(TextView(context).apply {
                 text = label
                 maxLines = 1
                 setTextColor(ink)

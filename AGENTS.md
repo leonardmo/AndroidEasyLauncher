@@ -20,7 +20,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 ## Rules for the interface
 
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press.
-- The same button does the same thing everywhere. Words on every button, never an icon alone.
+- The same button does the same thing everywhere. Symbol first and large, then one word; no explaining
+  sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery.
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
   Text needs a contrast of at least 4.5:1. The page itself stays plain (`Paper`).

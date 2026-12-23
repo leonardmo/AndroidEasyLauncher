@@ -32,10 +32,10 @@ fun AlarmListScreen() {
     Column(Modifier.fillMaxSize()) {
         Title("Wecker")
         Box(Modifier.weight(1f)) {
-            if (Alarms.all.isEmpty()) Info("Es ist kein Wecker gestellt.")
+            if (Alarms.all.isEmpty()) Info("Kein Wecker")
             else PagedGrid(Alarms.all, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
         }
-        BigButton("Neuen Wecker stellen", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 92.dp), R.drawable.ic_alarm, Green, size = 28) {
+        BigButton("Neuer Wecker", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 92.dp), R.drawable.ic_alarm, Green, size = 28) {
             Nav.go(Screen.AlarmEdit(Alarm(Alarms.newId()), AlarmStep.Time))
         }
     }
@@ -70,7 +70,7 @@ fun AlarmEditScreen(a: Alarm, step: AlarmStep) {
     }
     when (step) {
         AlarmStep.Time -> TimeStep(a, ::change, ::next)
-        AlarmStep.Days -> Question("An welchen Tagen?") { m ->
+        AlarmStep.Days -> Question("Welche Tage?") { m ->
             Repeat.entries.forEach { r -> Answer(r.label, a.repeat == r, m) { next(a.copy(repeat = r)) } }
         }
         AlarmStep.Sound -> SoundStep(a, ::next)
@@ -80,8 +80,8 @@ fun AlarmEditScreen(a: Alarm, step: AlarmStep) {
                 Alarms.save(done)
                 next(done)
             }
-            Answer("Sehr laut", a.loud, m, "Auch ohne Hörgerät: volle Lautstärke, rütteln und blinken") { save(true) }
-            Answer("Normal", !a.loud, m, "Mittlere Lautstärke") { save(false) }
+            Answer("Sehr laut", a.loud, m, "auch ohne Hörgerät") { save(true) }
+            Answer("Normal", !a.loud, m) { save(false) }
         }
         AlarmStep.Done -> DoneStep(a)
     }
@@ -90,7 +90,7 @@ fun AlarmEditScreen(a: Alarm, step: AlarmStep) {
 @Composable
 private fun TimeStep(a: Alarm, change: (Alarm) -> Unit, next: (Alarm) -> Unit) {
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-        Title("Wann soll er klingeln?", Modifier.fillMaxWidth())
+        Title("Wann?", Modifier.fillMaxWidth())
         FitText("${a.time} Uhr", if (narrow()) 58 else 72)
         val m = Modifier.widthIn(max = 800.dp).weight(1f).fillMaxWidth()
         Stepper("Stunde", 1, m) { change(a.copy(hour = Math.floorMod(a.hour + it, 24))) }
@@ -111,9 +111,8 @@ private fun Stepper(name: String, step: Int, modifier: Modifier, change: (Int) -
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(name, color = Ink, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.weight(1f).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val unit = if (step == 1) "Stunde" else "$step Minuten"
-            BigButton("– $step", Modifier.weight(1f).fillMaxHeight(), note = "$unit früher", size = 34) { change(-step) }
-            BigButton("+ $step", Modifier.weight(1f).fillMaxHeight(), note = "$unit später", size = 34) { change(step) }
+            BigButton("– $step", Modifier.weight(1f).fillMaxHeight(), size = 40) { change(-step) }
+            BigButton("+ $step", Modifier.weight(1f).fillMaxHeight(), size = 40) { change(step) }
         }
     }
 }
@@ -122,9 +121,9 @@ private fun Stepper(name: String, step: Int, modifier: Modifier, change: (Int) -
 private fun SoundStep(a: Alarm, next: (Alarm) -> Unit) {
     val sounds = listOf<Station?>(null) + Config.now.stations
     Column(Modifier.fillMaxSize()) {
-        Title("Womit möchten Sie wach werden?")
+        Title("Welcher Ton?")
         PagedGrid(sounds, 4, 2, 2, 4) { s, m ->
-            Answer(s?.name ?: "Klingelton", a.station?.name == s?.name, m, if (s == null) "geht immer" else "Radio") { next(a.copy(station = s)) }
+            Answer(s?.name ?: "Klingelton", a.station?.name == s?.name, m, icon = if (s == null) R.drawable.ic_alarm else R.drawable.ic_radio) { next(a.copy(station = s)) }
         }
     }
 }
@@ -134,15 +133,14 @@ private fun DoneStep(a: Alarm) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         val at = nextRing(a, Device.now)
-        FitText("✓ Der Wecker ist gestellt", 28, color = Green)
+        FitText("✓ Wecker ist an", 28, color = Green)
         if (at != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
             FitText(ringDay(at, Device.now), 34)
-            Text(ringIn(at, Device.now), fontSize = 24.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
         }
         Text(a.sound(), color = Soft, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
         val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 96.dp)
         BigButton("Fertig", m, color = Green, size = 32) { Nav.home() }
-        BigButton("Einmal ausprobieren", m, R.drawable.ic_speaker) { AlarmService.test(context, a) }
+        BigButton("Probe", m, R.drawable.ic_speaker) { AlarmService.test(context, a) }
     }
 }
 
@@ -156,8 +154,8 @@ private fun Question(title: String, answers: @Composable (Modifier) -> Unit) {
 
 /** The answer chosen last time is green, so it can simply be tapped again. */
 @Composable
-private fun Answer(text: String, chosen: Boolean, modifier: Modifier, note: String? = null, onClick: () -> Unit) =
-    BigButton(if (chosen) "✓ $text" else text, modifier, color = if (chosen) Green else Blue, note = note, size = 28, onClick = onClick)
+private fun Answer(text: String, chosen: Boolean, modifier: Modifier, note: String? = null, icon: Int? = null, onClick: () -> Unit) =
+    BigButton(if (chosen) "✓ $text" else text, modifier, icon, if (chosen) Green else Blue, note = note, size = 28, above = icon != null, onClick = onClick)
 
 @Composable
 fun RadioScreen() {
@@ -166,7 +164,7 @@ fun RadioScreen() {
     Column(Modifier.fillMaxSize()) {
         Title(
             when {
-                radio == null -> "Welchen Sender möchten Sie hören?"
+                radio == null -> "Radio"
                 radio.failed -> if (Device.online) "${radio.station.name} ist gerade nicht zu hören." else "Kein Internet."
                 else -> "${radio.station.name} läuft"
             },
@@ -174,12 +172,12 @@ fun RadioScreen() {
         Box(Modifier.weight(1f)) {
             PagedGrid(Config.now.stations, 3, 2) { s, m ->
                 val active = radio?.station == s && !radio.failed
-                BigButton(s.name, m, color = if (active) Green else Blue, note = if (active) "✓ läuft" else "einschalten", size = 28) {
+                BigButton(s.name, m, color = if (active) Green else Blue, note = if (active) "✓ läuft" else null, size = 28) {
                     AlarmService.radio(context, s)
                 }
             }
         }
-        BigButton("Radio ausschalten", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 88.dp), color = Red, enabled = radio != null, size = 28) {
+        BigButton("Radio aus", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 88.dp), R.drawable.ic_radio, Red, enabled = radio != null, size = 28) {
             AlarmService.off()
         }
     }

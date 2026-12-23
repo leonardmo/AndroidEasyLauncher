@@ -54,17 +54,6 @@ fun ringDay(at: LocalDateTime, now: LocalDateTime): String {
     return "$day um %d:%02d Uhr".format(at.hour, at.minute)
 }
 
-fun ringIn(at: LocalDateTime, now: LocalDateTime): String {
-    val minutes = Duration.between(now, at).toMinutes() + 1
-    val h = minutes / 60
-    val m = minutes % 60
-    fun many(n: Long, one: String, more: String) = "$n ${if (n == 1L) one else more}"
-    return "in " + listOfNotNull(
-        if (h > 0) many(h, "Stunde", "Stunden") else null,
-        if (m > 0 && h < 10) many(m, "Minute", "Minuten") else null,
-    ).joinToString(" und ")
-}
-
 /** Kept in storage that is readable before the first unlock, so a restart in the night cannot lose an alarm. */
 object Alarms {
     const val RING = "de.einfach.start.RING"

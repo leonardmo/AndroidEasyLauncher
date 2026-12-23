@@ -1,5 +1,12 @@
 package de.einfach.start
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +60,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun narrow() = LocalConfiguration.current.screenWidthDp < 600
 
-/** The one button look of the whole app: filled, icon plus word, never an icon alone. */
+/** The one button look of the whole app: symbol first, then as few words as possible. */
 @Composable
 fun BigButton(
     text: String,
@@ -64,6 +71,7 @@ fun BigButton(
     note: String? = null,
     size: Int = 24,
     strong: Boolean? = null,
+    above: Boolean = false,
     onClick: () -> Unit,
 ) {
     // Strong colour only for the main action, "on" and "end"; the rest is pale, so that the eye finds its way.
@@ -74,18 +82,17 @@ fun BigButton(
         edge = if (!enabled) Color(0xFFDDD8CC) else if (solid) deep(color) else edge(color),
         ink = if (!enabled) Color(0xFF6A6F7A) else if (solid) Color.White else deep(color),
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(painterResource(icon), null, Modifier.size(34.dp))
-                Spacer(Modifier.width(10.dp))
-            }
-            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
-                FitText(text, size)
-                if (note != null) FitText(note, 17, FontWeight.Normal)
-            }
+        val symbol = @Composable { if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (narrow()) 44.dp else 38.dp)) }
+        val words = @Composable {
+            FitText(text, size)
+            if (note != null) FitText(note, 17, FontWeight.Normal)
+        }
+        if (above) Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            symbol()
+            words()
+        } else Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            symbol()
+            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) { words() }
         }
     }
 }
@@ -153,11 +160,11 @@ private fun BarGroup(names: List<String>, modifier: Modifier) {
             names.forEach { name ->
                 val m = Modifier.weight(1f)
                 when (name) {
-                    "start" -> BarButton("Start", R.drawable.ic_home, null, m, strong = true) { Nav.home() }
-                    "back" -> BarButton("Zurück", R.drawable.ic_back, null, m, !Nav.atHome) { Nav.back() }
+                    "start" -> BarButton("Start", R.drawable.ic_home, m, strong = true) { Nav.home() }
+                    "back" -> BarButton("Zurück", R.drawable.ic_back, m, !Nav.atHome) { Nav.back() }
                     "hearing", "speaker" -> SoundButton(name == "hearing", m)
-                    "quieter" -> BarButton("Leiser", null, "–", m) { Sound.quieter() }
-                    "louder" -> BarButton("Lauter", null, "+", m) { Sound.louder() }
+                    "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m) { Sound.quieter() }
+                    "louder" -> BarButton("Lauter", R.drawable.ic_louder, m) { Sound.louder() }
                 }
             }
         }
@@ -190,22 +197,17 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
     }
 }
 
+/** On the phone house, arrow and loudspeaker stand alone, as large as possible: everybody knows them. */
 @Composable
-private fun BarButton(text: String, icon: Int?, sign: String?, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false, onClick: () -> Unit) {
-    if (!narrow()) return BigButton(listOfNotNull(sign, text).joinToString(" "), modifier.heightIn(max = 76.dp), icon, enabled = enabled, strong = strong, onClick = onClick)
+private fun BarButton(text: String, icon: Int, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false, onClick: () -> Unit) {
+    if (!narrow()) return BigButton(text, modifier.heightIn(max = 76.dp), icon, enabled = enabled, strong = strong, onClick = onClick)
     PanelButton(
         onClick, modifier.height(72.dp), radius = 18.dp, enabled = enabled,
         fill = if (!enabled) Color(0xFFF4F1EA) else if (strong) Blue else pale(Blue),
         edge = if (!enabled) Color(0xFFE4DFD4) else if (strong) deep(Blue) else edge(Blue),
         ink = if (!enabled) Color(0xFF6A6F7A) else if (strong) Color.White else deep(Blue),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (icon != null) Icon(painterResource(icon), null, Modifier.size(32.dp))
-            else Box(Modifier.height(32.dp).wrapContentHeight(unbounded = true)) {
-                Text(sign.orEmpty(), fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
-            }
-            FitText(text, 18, modifier = Modifier.padding(horizontal = 4.dp))
-        }
+        Icon(painterResource(icon), text, Modifier.size(50.dp))
     }
 }
 
@@ -223,7 +225,7 @@ private fun SoundButton(hearing: Boolean, modifier: Modifier) {
     if (hearing) Choice(
         "Hörgerät",
         when {
-            !on -> "ist aus"
+            !on -> null
             connected -> "✓ verbunden"
             waited -> "nicht gefunden"
             else -> "wird gesucht …"
@@ -231,12 +233,12 @@ private fun SoundButton(hearing: Boolean, modifier: Modifier) {
         R.drawable.ic_hearing, on, modifier,
     ) { Sound.useHearingAid(true) }
     else Choice(
-        "Lautsprecher", if (on && connected) "ist aus" else "✓ Ton kommt hier", R.drawable.ic_speaker, !on, modifier,
+        "Lautsprecher", null, R.drawable.ic_speaker, !on, modifier,
     ) { Sound.useHearingAid(false) }
 }
 
 @Composable
-private fun Choice(text: String, note: String, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Choice(text: String, note: String?, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
         fill = if (active) Green else pale(Slate), edge = if (active) deep(Green) else edge(Slate), ink = if (active) Color.White else Ink,
@@ -249,7 +251,7 @@ private fun Choice(text: String, note: String, icon: Int, active: Boolean, modif
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(text, 24)
-                FitText(note, 17, FontWeight.Normal)
+                if (note != null) FitText(note, 17, FontWeight.Normal)
             }
         }
     }
@@ -329,4 +331,36 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 @Composable
 fun Card(modifier: Modifier = Modifier, rim: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
     PanelButton(onClick, modifier, radius = 24.dp, edge = rim ?: Color(0xFFDDD8CC), line = if (rim == null) 1.5.dp else 3.dp, content = content)
+}
+
+/** The battery symbol every phone has: fuller is better, red means charge it, a flash means it is charging. */
+@Composable
+fun Battery(modifier: Modifier = Modifier) {
+    val level = Device.battery
+    val low = level <= 20 && !Device.charging
+    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        if (low) FitText("Bitte laden", 18, color = Red)
+        Canvas(Modifier.size(58.dp, 28.dp).semantics { contentDescription = "Akku $level %" + if (Device.charging) ", lädt" else "" }) {
+            val line = 2.5.dp.toPx()
+            val body = size.width - 5.dp.toPx()
+            val color = if (low) Red else Ink
+            drawRoundRect(color, Offset(line / 2, line / 2), Size(body - line, size.height - line), CornerRadius(6.dp.toPx()), Stroke(line))
+            drawRoundRect(color, Offset(body + 1.dp.toPx(), size.height * 0.3f), Size(4.dp.toPx(), size.height * 0.4f), CornerRadius(2.dp.toPx()))
+            val inner = line + 2.dp.toPx()
+            drawRoundRect(
+                if (low) Red else Green, Offset(inner, inner),
+                Size((body - 2 * inner) * level.coerceIn(6, 100) / 100f, size.height - 2 * inner), CornerRadius(3.dp.toPx()),
+            )
+            if (Device.charging) {
+                val h = size.height
+                val x = body / 2
+                val flash = Path().apply {
+                    moveTo(x + h * 0.12f, h * 0.12f); lineTo(x - h * 0.3f, h * 0.56f); lineTo(x - h * 0.02f, h * 0.56f)
+                    lineTo(x - h * 0.12f, h * 0.88f); lineTo(x + h * 0.3f, h * 0.44f); lineTo(x + h * 0.02f, h * 0.44f); close()
+                }
+                drawPath(flash, Ink, style = Stroke(3.dp.toPx()))
+                drawPath(flash, Color.White)
+            }
+        }
+    }
 }

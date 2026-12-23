@@ -20,15 +20,15 @@ A shell am force-stop de.einfach.start; A shell run-as de.einfach.start rm -f /d
 A logcat -c
 clock 122320002026.00; A shell am start -n de.einfach.start/.MainActivity >/dev/null; sleep 3
 echo "-- alarm tone, very loud, once, screen off"
-for T in Wecker "Neuen Wecker" Weiter "Nur einmal" Klingelton "Sehr laut"; do U tap "$T" >/dev/null || echo "FAIL tap $T"; done
+for T in Wecker "Neuer Wecker" Weiter "Nur einmal" Klingelton "Sehr laut"; do U tap "$T" >/dev/null || echo "FAIL tap $T"; done
 U shot .avd/alarm-1.png; U tap Fertig >/dev/null
-check "tile shows the next alarm" "$(U list | grep -o 'morgen 7:00')" "morgen 7:00"
+check "tile shows the next alarm" "$(U list | grep -o '07:00')" "07:00"
 A shell input keyevent SLEEP; clock 122406592026.56; sleep 8
 check "alarm page in front over the lock screen" "$(front)" AlarmActivity; sound; U shot .avd/alarm-2.png
 U tap "Noch 10" >/dev/null; sleep 1; check "snooze silences it" "$(sound | grep -c ALARM)" 0
 A shell input keyevent SLEEP; clock 122407102026.10; sleep 1; clock 122407102026.58; sleep 6
 check "rings again after 10 minutes" "$(front)" AlarmActivity
 U tap Ausschalten >/dev/null; sleep 1; echo "after:"; sound
-check "a one-time alarm is off afterwards" "$(A shell input keyevent WAKEUP; A shell wm dismiss-keyguard; A shell am start -n de.einfach.start/.MainActivity >/dev/null 2>&1; sleep 1; U list | grep -o 'Wecker | ist aus')" "Wecker | ist aus"
+check "a one-time alarm is off afterwards" "$(A shell input keyevent WAKEUP; A shell wm dismiss-keyguard; A shell am start -n de.einfach.start/.MainActivity >/dev/null 2>&1; sleep 1; U list | grep -o 'Wecker | Tablet')" "Wecker | Tablet"
 A shell settings put global auto_time 1
 A logcat -d | grep EinfachWecker; A logcat -d -b crash | head -20

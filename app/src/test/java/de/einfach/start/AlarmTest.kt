@@ -33,7 +33,6 @@ class AlarmTest {
         val at = LocalDateTime.of(2026, 12, 24, 7, 5)
         assertEquals("morgen um 7:05 Uhr", ringDay(at, wednesday))
         assertEquals("am Montag um 7:00 Uhr", ringDay(LocalDateTime.of(2026, 12, 28, 7, 0), wednesday))
-        assertEquals("in 1 Stunde und 1 Minute", ringIn(wednesday.plusMinutes(61).minusSeconds(30), wednesday))
     }
 
     @Test fun toneIs520Hz() {

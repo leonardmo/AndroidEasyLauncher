@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -188,7 +187,7 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
         }
         Spacer(Modifier.height(18.dp))
         FitText(call.name, if (narrow()) 42 else 60, lines = 2)
-        Text(message ?: "ruft an (${call.app})", color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
+        Text(message ?: if (call.app == "Telefon") "ruft an" else call.app, color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth().weight(0.75f), Arrangement.spacedBy(if (narrow()) 18.dp else 48.dp)) {
             CallButton("Ablehnen", Red, call.practice || call.decline != null, pressed, Modifier.weight(1f)) {
@@ -209,9 +208,8 @@ private fun CallButton(text: String, color: Color, possible: Boolean, pressed: B
     PanelButton(onClick, modifier.fillMaxSize(), radius = 32.dp, fill = color, edge = deep(color), ink = Color.White, enabled = !pressed) {
         val icon = @Composable {
             Icon(
-                painterResource(R.drawable.ic_call), null,
-                Modifier.height(60.dp).aspectRatio(1f)
-                    .then(if (color == Red) Modifier.rotate(135f) else Modifier),
+                painterResource(if (color == Red) R.drawable.ic_hangup else R.drawable.ic_call), null,
+                Modifier.height(if (narrow()) 84.dp else 72.dp).aspectRatio(1f),
             )
         }
         if (narrow()) Column(horizontalAlignment = Alignment.CenterHorizontally) {

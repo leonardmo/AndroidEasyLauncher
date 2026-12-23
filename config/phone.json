@@ -6,13 +6,11 @@
   "ringerAlwaysLoud": true,
   "tiles": [
     { "id": "@people", "label": "Anrufen", "color": "#1A7440", "wide": true },
-    "@dial",
-    "@recent",
+    { "id": "@dial", "label": "Nummer" },
+    { "id": "@recent", "label": "Zuletzt" },
     "com.whatsapp",
     "@alarm",
-    "@photos",
-    "@camera",
-    "@hotspot",
-    "@all"
+    { "id": "@hotspot", "label": "Tablet" },
+    { "id": "@all", "label": "Apps" }
   ]
 }

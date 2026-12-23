@@ -1,10 +1,12 @@
 package de.einfach.start
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -14,7 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The "Start" button that floats over every other app, even full-screen video, and leads home. */
+/** The floating "Start" button: the way home where our bar cannot be, such as full-screen video. Never on the lock screen. */
 @SuppressLint("StaticFieldLeak") // only ever holds the application context
 object HomeButton {
     private var view: View? = null
@@ -32,7 +34,9 @@ object HomeButton {
     fun refresh(context: Context) {
         val service = BarService.instance
         val c: Context = service ?: context.applicationContext
-        val wanted = !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
+        val awake = c.getSystemService(PowerManager::class.java).isInteractive &&
+            !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val wanted = awake && !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
         val state = if (wanted) Triple(service, Notices.visible.size, Config.now.startButtonLeft) else null
         if (state == shownState) return

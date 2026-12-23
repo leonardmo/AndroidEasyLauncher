@@ -48,7 +48,7 @@ object Apps {
         Tiles.PEOPLE -> "Familie anrufen"
         Tiles.DIAL -> "Nummer wählen"
         Tiles.RECENT -> "Letzte Anrufe"
-        Tiles.HOTSPOT -> "Internet für das Tablet"
+        Tiles.HOTSPOT -> "Internet fürs Tablet"
         Tiles.ALARM -> "Wecker"
         Tiles.RADIO -> "Radio"
         Tiles.ALL -> "Alle Apps"

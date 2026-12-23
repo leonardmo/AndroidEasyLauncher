@@ -58,8 +58,8 @@ object Config {
     fun tile(id: String) = now.tiles.firstOrNull { it.id == id } ?: TileSpec(id)
 
     fun saveTiles(tiles: List<TileSpec>) = change("tiles", JSONArray(tiles.map { it.toJson() }))
-    fun setMuted(pkg: String, mute: Boolean) =
-        change("mutedApps", JSONArray((if (mute) now.muted + pkg else now.muted - pkg).sorted()))
+    fun setMessages(pkg: String, show: Boolean) =
+        change("messageApps", JSONArray((if (show) now.messageApps + pkg else now.messageApps - pkg).sorted()))
     fun savePlace(p: Place) =
         change("weatherPlace", JSONObject().put("name", p.name).put("lat", p.lat).put("lon", p.lon))
     fun saveBarInApps(on: Boolean) = change("barInApps", on)
@@ -108,7 +108,6 @@ object Config {
         if (file.exists() || state.all.keys.none { it != "seen" }) return
         val o = JSONObject()
         state.getString("tiles", null)?.let { s -> o.put("tiles", JSONArray(s.split("\n").filter { it.isNotBlank() })) }
-        state.getStringSet("muted", null)?.let { o.put("mutedApps", JSONArray(it.sorted())) }
         val lat = state.getString("placeLat", null)?.toDoubleOrNull()
         val lon = state.getString("placeLon", null)?.toDoubleOrNull()
         val name = state.getString("placeName", null)

@@ -16,10 +16,10 @@ data class Layout(
     val columns: Int = 5,
     val tiles: List<TileSpec> = listOf(TileSpec(Tiles.ALL)),
     val bar: List<String> = emptyList(),
-    val messageStrip: Boolean = false,
+    val messages: String = "tiles",
     val textScale: Float = 1f,
     val place: Place? = null,
-    val muted: Set<String> = emptySet(),
+    val messageApps: Set<String> = emptySet(),
     val barInApps: Boolean = true,
     val startButtonLeft: Boolean = false,
     val callsOnSpeaker: Boolean = false,
@@ -49,6 +49,8 @@ fun parseLayout(o: JSONObject): Layout {
     bar.firstOrNull { it !in barButtons }?.let { error("Unbekannter Knopf in \"bar\": $it") }
     tiles.firstOrNull { it.id.startsWith("@") && it.id !in Tiles.builtIn && it.id != Tiles.ALL }
         ?.let { error("Unbekannte Kachel: ${it.id}") }
+    val messages = o.optString("messages", "tiles")
+    require(messages in setOf("list", "strip", "tiles")) { "\"messages\" muss list, strip oder tiles sein: $messages" }
     val alarm = o.optJSONObject("alarm") ?: JSONObject()
     return Layout(
         phone = o.getString("device") == "phone",
@@ -56,11 +58,11 @@ fun parseLayout(o: JSONObject): Layout {
         // Without "Alle Apps" nobody could reach the settings any more.
         tiles = if (tiles.any { it.id == Tiles.ALL }) tiles else tiles + TileSpec(Tiles.ALL),
         bar = bar,
-        messageStrip = o.optString("messages") == "strip",
+        messages = messages,
         textScale = o.optDouble("textScale", 1.0).toFloat().coerceIn(0.7f, 1.6f),
         place = o.optJSONObject("weatherPlace")
             ?.let { Place(it.getString("name"), it.getDouble("lat"), it.getDouble("lon")) },
-        muted = o.optJSONArray("mutedApps")?.items()?.map { it as String }?.toSet().orEmpty(),
+        messageApps = o.optJSONArray("messageApps")?.items()?.map { it as String }?.toSet().orEmpty(),
         barInApps = o.optBoolean("barInApps", true),
         startButtonLeft = o.optBoolean("startButtonLeft"),
         callsOnSpeaker = o.optBoolean("callsOnSpeaker"),

@@ -9,8 +9,8 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 
 - **Calls**: favourites with picture, dial pad, recent calls, incoming calls full screen with two buttons
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
-- **Internet für das Tablet**: one tap switches the phone's hotspot
-- **Messages** always visible on the home screen, with "Antworten" and "Vorlesen"
+- **Internet fürs Tablet**: one tap switches the phone's hotspot
+- **Messages**: only WhatsApp and missed calls; as a list on the tablet, as "1 neu" on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
 - Live TV, weather, photos, WhatsApp, ZDF, ARD, ChatGPT
 - The same button bar at the bottom of every app

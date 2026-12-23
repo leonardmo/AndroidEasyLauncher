@@ -38,7 +38,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
 | `columns` | Tiles per row; a wide tile takes two |
 | `bar` | Buttons at the bottom: `start`, `back`, `hearing`, `speaker`, `quieter`, `louder` |
-| `messages` | `"list"` (messages beside the tiles) or `"strip"` (one button above them) |
+| `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (only "1 neu" on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |
 | `startButtonLeft` | Floating Start button in full-screen video on the left edge |
@@ -48,7 +48,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
-| `mutedApps` | Apps whose notifications are hidden |
+| `messageApps` | Apps whose messages are shown (default: WhatsApp). Calls and missed calls are always shown, everything else never |
 
 ## Tile ids
 

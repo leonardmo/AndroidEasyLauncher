@@ -98,9 +98,9 @@ fun SettingsScreen() {
         }
 
         Section("4. Nachrichten anzeigen von")
-        val senders = (Config.seen + Tiles.WHATSAPP).sortedBy { Apps.label(context, it).lowercase() }
+        val senders = (Config.seen + Tiles.WHATSAPP).filter { !Phone.handles(context, it) }.sortedBy { Apps.label(context, it).lowercase() }
         senders.forEach { pkg ->
-            Line(Apps.label(context, pkg)) { Switch(pkg !in Config.now.muted, { Config.setMuted(pkg, !it) }) }
+            Line(Apps.label(context, pkg)) { Switch(pkg in Config.now.messageApps, { Config.setMessages(pkg, it) }) }
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 

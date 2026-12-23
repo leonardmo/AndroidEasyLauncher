@@ -28,20 +28,5 @@
       "page": "https://www.zdf.de/live-tv"
     }
   ],
-  "mutedApps": [
-    "android",
-    "com.android.systemui",
-    "com.android.settings",
-    "com.android.vending",
-    "com.google.android.gms",
-    "com.google.android.googlequicksearchbox",
-    "com.samsung.android.app.tips",
-    "com.samsung.android.lool",
-    "com.sec.android.app.samsungapps",
-    "com.wssyncmldm",
-    "com.samsung.android.app.omcagent",
-    "com.samsung.android.themestore",
-    "com.samsung.android.scloud",
-    "com.samsung.android.mobileservice"
-  ]
+  "messageApps": ["com.whatsapp"]
 }

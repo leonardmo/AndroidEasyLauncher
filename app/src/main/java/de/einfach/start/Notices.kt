@@ -22,15 +22,18 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class Notice(
     val key: String, val pkg: String, val app: String, val title: String, val lines: List<String>,
-    val time: Long, val isCall: Boolean, val open: PendingIntent?, val reply: Notification.Action?,
+    val time: Long, val isCall: Boolean, val phone: Boolean, val open: PendingIntent?, val reply: Notification.Action?,
 )
 
 object Notices {
     var all by mutableStateOf(emptyList<Notice>())
     var service: NoticeService? = null
 
-    /** What the user sees: without the apps the helper has muted. */
-    val visible get() = all.filter { it.pkg !in Config.now.muted }
+    /** What she sees: calls, missed calls and the few apps named in the config. Everything else stays silent. */
+    val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }
+
+    /** Looking at the recent calls is all a missed call asks for. */
+    fun dismissMissedCalls() = all.filter { it.phone && !it.isCall }.forEach(::dismiss)
 
     fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)
 
@@ -146,6 +149,7 @@ class NoticeService : NotificationListenerService() {
         Config.markSeen(sbn.packageName)
         return Notice(
             sbn.key, sbn.packageName, Apps.label(this, sbn.packageName), title, lines, sbn.postTime, call,
+            Phone.handles(this, sbn.packageName),
             n.contentIntent,
             n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true },
         )

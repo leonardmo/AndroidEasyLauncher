@@ -23,9 +23,11 @@ on shell appops set $APP WRITE_SETTINGS allow
 SDK=$(on shell getprop ro.build.version.sdk | tr -d '\r')
 if [ "$SDK" -le 35 ] && on shell pm list features | grep -q android.hardware.telephony; then
   OLD=$(on shell settings get global hidden_api_blacklist_exemptions | tr -d '\r')
-  case "$OLD" in *TetheringManager*) ;; null|"") on shell settings put global hidden_api_blacklist_exemptions Landroid/net/TetheringManager ;;
+  NEW=1
+  case "$OLD" in *TetheringManager*) NEW= ;; null|"") on shell settings put global hidden_api_blacklist_exemptions Landroid/net/TetheringManager ;;
     *) on shell settings put global hidden_api_blacklist_exemptions "$OLD,Landroid/net/TetheringManager" ;; esac
-  on shell am force-stop $APP # only a freshly started app sees it
+  # Only a freshly started app sees it. Android switches the bar off a moment after a forced stop, hence the wait.
+  if [ -n "$NEW" ]; then on shell am force-stop $APP; sleep 3; fi
 fi
 # Our button bar covers Android's three-button bar, so that one has to be switched on.
 on shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
@@ -50,4 +52,7 @@ on shell cmd role add-role-holder android.app.role.HOME $APP
 if [ "${OPTIONS#* --no-lockscreen }" != "$OPTIONS" ]; then on shell locksettings set-disabled true; fi
 # Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
 on shell am start -W -n $APP/.MainActivity >/dev/null
+sleep 2
+on shell dumpsys window windows | grep -q "Einfach Start Leiste" ||
+  { echo "The button bar is not running. Please run this script once more."; exit 1; }
 echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."

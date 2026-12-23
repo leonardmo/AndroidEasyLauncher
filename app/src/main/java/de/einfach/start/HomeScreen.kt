@@ -58,12 +58,12 @@ private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GER
 fun HomeScreen() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
-        val strip = Config.now.messageStrip
+        val messages = Config.now.messages
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Header()
             NowRunning()
-            if (strip) {
-                MessageStrip()
+            if (messages != "list") {
+                if (messages == "strip") MessageStrip()
                 HomeTiles(Modifier.weight(1f))
             } else if (landscape) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -151,10 +151,9 @@ private fun MessageStrip() {
 
 /** A missed call leads to the page where she can call back; a running one straight to it. */
 private fun openMessage(context: Context, n: Notice) {
-    if (!Phone.handles(context, n.pkg)) return Nav.go(Screen.Message(n))
+    if (!n.phone) return Nav.go(Screen.Message(n))
     if (n.isCall) return Phone.showCall(context)
-    Notices.all.filter { it.pkg == n.pkg }.forEach(Notices::dismiss)
-    Nav.go(Screen.Recent)
+    openTile(context, Tiles.RECENT)
 }
 
 @Composable
@@ -164,7 +163,10 @@ fun openTile(context: Context, id: String) {
     when (id) {
         Tiles.PEOPLE -> Nav.go(Screen.People)
         Tiles.DIAL -> Nav.go(Screen.Dial)
-        Tiles.RECENT -> Nav.go(Screen.Recent)
+        Tiles.RECENT -> {
+            Notices.dismissMissedCalls()
+            Nav.go(Screen.Recent)
+        }
         Tiles.HOTSPOT -> Hotspot.toggle()
         Tiles.ALARM -> Nav.go(Screen.AlarmList)
         Tiles.RADIO -> Nav.go(Screen.Radio)
@@ -224,7 +226,7 @@ private fun tileColor(id: String) = when (id) {
 @Composable
 private fun Tile(spec: TileSpec, modifier: Modifier) {
     val context = LocalContext.current
-    val badge = Notices.visible.count { it.pkg == spec.id }
+    val badge = Notices.visible.count { if (spec.id == Tiles.RECENT) it.phone && !it.isCall else it.pkg == spec.id }
     val solid = if (spec.id == Tiles.HOTSPOT && Hotspot.on) Green else spec.color?.let { Color(it) }
     val color = solid ?: tileColor(spec.id)
     val label = spec.label ?: Apps.label(context, spec.id)
@@ -234,27 +236,22 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
         edge = if (badge > 0) Red else if (solid != null) deep(color) else edge(color), line = if (badge > 0) 3.dp else 1.5.dp,
         ink = if (solid != null) Color.White else Ink, align = Alignment.TopStart,
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(if (narrow()) 11.dp else 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(if (narrow() && spec.wide) 12.dp else 8.dp)) {
             val room = maxHeight
             val flat = room < 130.dp
-            // Three arrangements, the same for every tile of that shape, so symbols and words line up.
-            if (flat && spec.wide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                TilePicture(spec.id, room.coerceAtMost(58.dp), plain = solid != null, color)
-                // While a call or the radio takes some of the height, the state moves beside the name.
-                val beside = room < 44.dp
-                val small = room < 56.dp
-                Column(Modifier.weight(1f)) {
-                    TileLabel(label, if (solid != null && note == null) 30 else if (small) 21 else 24, 1, TextAlign.Start)
-                    if (note != null && !beside) FitText(note, if (small) 16 else 18, FontWeight.Normal, align = TextAlign.Start)
+            // Low tiles: symbol left, words right. High tiles: symbol above the words. Badge or state is the last line.
+            if (flat) {
+                val tight = room < 62.dp // a call or the radio takes some of the height
+                val icon = if (spec.wide) 54.dp else 42.dp
+                val text = if (spec.wide) (if (note == null) 30 else 24) else if (tight) 16 else 18
+                Row(Modifier.fillMaxSize(), Arrangement.spacedBy(if (spec.wide) 16.dp else 10.dp), Alignment.CenterVertically) {
+                    TilePicture(spec.id, minOf(icon, room), plain = solid != null, color)
+                    Column(Modifier.weight(1f)) {
+                        TileLabel(label, text, if (spec.wide) 1 else 2, TextAlign.Start)
+                        if (badge > 0) Badge(badge, if (tight) 13 else 15)
+                        else if (note != null) FitText(note, if (tight) 14 else 16, FontWeight.Normal, align = TextAlign.Start)
+                    }
                 }
-                if (note != null && beside) Text(note, fontSize = 16.sp, maxLines = 1, softWrap = false)
-            } else if (flat) {
-                TilePicture(spec.id, (room - 29.dp).coerceIn(20.dp, 44.dp), plain = solid != null, color)
-                if (note != null) Text(
-                    note.replaceFirst(" ", "\n").takeIf { note[0] != 'i' && room > 60.dp } ?: note,
-                    Modifier.align(Alignment.TopEnd), fontSize = 17.sp, lineHeight = 20.sp, textAlign = TextAlign.End,
-                )
-                Box(Modifier.align(Alignment.BottomStart)) { TileLabel(label, 18, 1, TextAlign.Start) }
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 TilePicture(spec.id, 84.dp, plain = solid != null, color)
                 Column(Modifier.heightIn(min = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -262,13 +259,16 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
                     if (note != null) FitText(note, 19, FontWeight.Normal)
                 }
             }
-            if (badge > 0) Text(
-                "$badge neu", Modifier.align(Alignment.TopEnd).background(Red, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            )
+            if (badge > 0 && !flat) Box(Modifier.align(Alignment.TopEnd)) { Badge(badge, 18) }
         }
     }
 }
+
+@Composable
+private fun Badge(count: Int, size: Int) = Text(
+    "$count neu", Modifier.background(Red, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp),
+    color = Color.White, fontSize = size.sp, lineHeight = (size * 1.35f).sp, fontWeight = FontWeight.Bold,
+)
 
 /** As large as possible without ever breaking a word in the middle. */
 @Composable

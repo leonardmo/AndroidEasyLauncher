@@ -23,8 +23,8 @@ scripts/config.sh push $S $T/c.json; U shot .avd/radio-3.png; check "layout chan
 wizard Kaputt; await "dead station falls back to the tone" "AudioTrack ALARM"
 A emu gsm call +4915550003 >/dev/null; sleep 5; check "a call silences the alarm" "$(front)[$(sound)]" "CallActivity[]"; U shot .avd/radio-4.png
 A emu gsm cancel +4915550003 >/dev/null; sleep 2
-scripts/config.sh reset $S; sleep 2; A shell input keyevent HOME; sleep 1; check "defaults are back" "$(U list)" "Internet für das Tablet"
-case "$(U list)" in *"✓ ist an"*) U tap "Internet für" >/dev/null; sleep 6 ;; esac
-U tap "Internet für" >/dev/null; sleep 5; check "hostapd runs" "$(A shell pidof hostapd >/dev/null && echo yes)" yes; check "one tap switches the hotspot on" "$(U list)" "✓ ist an"
-U tap "Internet für" >/dev/null; sleep 5; check "and off" "$(U list)" "Internet für das Tablet | ist aus"; U shot .avd/radio-5.png
+scripts/config.sh reset $S; sleep 2; A shell input keyevent HOME; sleep 1; check "defaults are back" "$(U list)" "Internet fürs Tablet"
+case "$(U list)" in *"✓ ist an"*) U tap "Internet fürs" >/dev/null; sleep 6 ;; esac
+U tap "Internet fürs" >/dev/null; sleep 5; check "hostapd runs" "$(A shell pidof hostapd >/dev/null && echo yes)" yes; check "one tap switches the hotspot on" "$(U list)" "✓ ist an"
+U tap "Internet fürs" >/dev/null; sleep 5; check "and off" "$(U list)" "Internet fürs Tablet | ist aus"; U shot .avd/radio-5.png
 A logcat -d | grep -E "EinfachWecker|EinfachHotspot" | cut -c1-220; A logcat -d -b crash | head -20; rm -r "$T"

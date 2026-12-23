@@ -3,8 +3,10 @@ package de.einfach.start
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
@@ -50,8 +52,14 @@ class BarService : AccessibilityService() {
     var systemBarVisible = true
         private set
 
+    /** Takes everything off before the screen can come back on with the lock screen. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = update()
+    }
+
     override fun onServiceConnected() {
         instance = this
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         RemoteHelp.connect(this)
         addBar()
         // Repaint when sound output or the number of messages changes.
@@ -85,6 +93,7 @@ class BarService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        runCatching { unregisterReceiver(screenOff) }
         scope.cancel()
         removeBar()
         HomeButton.refresh(applicationContext)
@@ -155,8 +164,8 @@ class BarService : AccessibilityService() {
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
                 "start" -> button(
-                    v, if (news == 0) "Start" else if (small) "$news neu" else "Start · $news neu",
-                    R.drawable.ic_home, if (news > 0) red else blue,
+                    v, if (news == 0 || small) "Start" else "Start · $news neu",
+                    R.drawable.ic_home, if (news > 0 && !small) red else blue,
                 ) { goHome(this) }
                 "back" -> button(v, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
                 "hearing" -> button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }

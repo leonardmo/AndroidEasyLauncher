@@ -24,10 +24,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** One tap on "Leiser" or "Lauter" is always exactly one of these, however many steps Android has (8 to 15). */
-const val LEVELS = 8
-fun levelOf(volume: Int, max: Int) = (volume * LEVELS / max.coerceAtLeast(1).toFloat()).roundToInt().coerceIn(0, LEVELS)
-fun volumeOf(level: Int, max: Int) = (level * max / LEVELS.toFloat()).roundToInt()
+/** One tap on "Leiser" or "Lauter" is always exactly one of these: 8, or fewer where Android itself has fewer. */
+fun levelsFor(max: Int) = max.coerceIn(1, 8)
+fun levelOf(volume: Int, max: Int) = (volume * levelsFor(max) / max.coerceAtLeast(1).toFloat()).roundToInt().coerceIn(0, levelsFor(max))
+fun volumeOf(level: Int, max: Int) = (level * max / levelsFor(max).toFloat()).roundToInt()
 
 /** Where the sound comes out: hearing aid (Bluetooth on) or tablet speaker (Bluetooth off). */
 object Sound {
@@ -45,6 +45,7 @@ object Sound {
     var hearingAidOn by mutableStateOf(false); private set
     var connected by mutableStateOf(false); private set
     var level by mutableIntStateOf(0); private set
+    var levels by mutableIntStateOf(8); private set
 
     fun init(context: Context) {
         app = context.applicationContext
@@ -84,6 +85,7 @@ object Sound {
 
     fun refresh() {
         connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothOutputs }
+        levels = levelsFor(audio.getStreamMaxVolume(stream))
         level = levelOf(audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream))
     }
 
@@ -145,7 +147,7 @@ object Sound {
     private fun change(by: Int) {
         refresh()
         val s = stream
-        val wanted = volumeOf((level + by).coerceIn(0, LEVELS), audio.getStreamMaxVolume(s)).coerceAtLeast(audio.getStreamMinVolume(s))
+        val wanted = volumeOf((level + by).coerceIn(0, levels), audio.getStreamMaxVolume(s)).coerceAtLeast(audio.getStreamMinVolume(s))
         runCatching { audio.setStreamVolume(s, wanted, 0) }
         // Above a certain level Android first wants the hearing warning for headphones confirmed; this shows it.
         if (by > 0 && audio.getStreamVolume(s) < wanted) runCatching { audio.setStreamVolume(s, wanted, AudioManager.FLAG_SHOW_UI) }

@@ -190,7 +190,7 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
     ) {
         Icon(painterResource(R.drawable.ic_speaker), "Lautstärke", Modifier.size(34.dp), tint = Color.White)
         Row(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
-            repeat(LEVELS) { i ->
+            repeat(Sound.levels) { i ->
                 Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp)).background(if (i < Sound.level) Color(0xFF7FDB95) else Color(0xFF4A4D57)))
             }
         }

@@ -157,9 +157,9 @@ class BarService : AccessibilityService() {
             background = GradientDrawable().apply { setColor(0xFF1A1C22.toInt()); cornerRadius = dp(28).toFloat() }
             addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_speaker)
-                contentDescription = "Lautstärke ${Sound.level} von $LEVELS"
+                contentDescription = "Lautstärke ${Sound.level} von ${Sound.levels}"
             }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
-            repeat(LEVELS) { i ->
+            repeat(Sound.levels) { i ->
                 addView(View(context).apply {
                     background = GradientDrawable().apply {
                         setColor(if (i < Sound.level) 0xFF7FDB95.toInt() else 0xFF4A4D57.toInt())

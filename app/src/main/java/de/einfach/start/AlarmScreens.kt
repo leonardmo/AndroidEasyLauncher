@@ -43,9 +43,9 @@ fun AlarmListScreen() {
 
 @Composable
 private fun AlarmCard(a: Alarm, modifier: Modifier) {
-    Column(modifier.glass(28.dp, raised = false).padding(12.dp), Arrangement.SpaceEvenly) {
+    Column(modifier.panel(24.dp).padding(14.dp), Arrangement.SpaceEvenly) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Text(a.time, color = if (a.on) Ink else Color(0xFF7C8290), fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
+            Text(a.time, color = if (a.on) Ink else Soft, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
             val at = nextRing(a, Device.now)
             Text(
                 "${if (a.repeat == Repeat.Once && at != null) ringDay(at, Device.now).substringBefore(" um ") else a.repeat.label}\n${a.sound()}",
@@ -53,7 +53,7 @@ private fun AlarmCard(a: Alarm, modifier: Modifier) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigButton(if (a.on) "✓ ist an" else "ist aus", Modifier.weight(1f), color = if (a.on) Green else Color(0xFF6B7280), size = 22) {
+            BigButton(if (a.on) "✓ ist an" else "ist aus", Modifier.weight(1f), color = if (a.on) Green else Slate, size = 22) {
                 Alarms.save(if (a.on) a.copy(on = false) else armed(a, LocalDateTime.now()))
             }
             BigButton("Ändern", Modifier.weight(1f), size = 22) { Nav.go(Screen.AlarmEdit(a, AlarmStep.Time)) }
@@ -90,7 +90,7 @@ fun AlarmEditScreen(a: Alarm, step: AlarmStep) {
 @Composable
 private fun TimeStep(a: Alarm, change: (Alarm) -> Unit, next: (Alarm) -> Unit) {
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-        Title("Wann soll er klingeln?")
+        Title("Wann soll er klingeln?", Modifier.fillMaxWidth())
         FitText("${a.time} Uhr", if (narrow()) 58 else 72)
         val m = Modifier.widthIn(max = 800.dp).weight(1f).fillMaxWidth()
         Stepper("Stunde", 1, m) { change(a.copy(hour = Math.floorMod(a.hour + it, 24))) }
@@ -134,11 +134,11 @@ private fun DoneStep(a: Alarm) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         val at = nextRing(a, Device.now)
-        Title("✓ Der Wecker ist gestellt")
-        if (at != null) Text(
-            "Er klingelt ${ringDay(at, Device.now)},\n${ringIn(at, Device.now)}.",
-            color = Ink, fontSize = 28.sp, lineHeight = 38.sp, textAlign = TextAlign.Center,
-        )
+        FitText("✓ Der Wecker ist gestellt", 28, color = Green)
+        if (at != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            FitText(ringDay(at, Device.now), 34)
+            Text(ringIn(at, Device.now), fontSize = 24.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+        }
         Text(a.sound(), color = Soft, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
         val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 96.dp)
         BigButton("Fertig", m, color = Green, size = 32) { Nav.home() }
@@ -149,7 +149,7 @@ private fun DoneStep(a: Alarm) {
 @Composable
 private fun Question(title: String, answers: @Composable (Modifier) -> Unit) {
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-        Title(title)
+        Title(title, Modifier.fillMaxWidth())
         answers(Modifier.widthIn(max = 800.dp).fillMaxWidth().weight(1f, fill = false).heightIn(min = 110.dp, max = 170.dp).fillMaxHeight())
     }
 }

@@ -8,12 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            MaterialTheme(lightColorScheme(primary = Blue, onSurface = Ink)) { StartApp() }
+            Look { StartApp() }
         }
     }
 
@@ -149,6 +150,7 @@ private fun StartApp() {
                         Screen.Settings -> SettingsScreen()
                     }
                 }
+                VolumeLevel(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth())
             }
             if (!typing) BottomBar()
         }

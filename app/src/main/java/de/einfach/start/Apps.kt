@@ -59,7 +59,7 @@ object Apps {
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"
-        Tiles.CHATGPT -> "Mit ChatGPT reden"
+        Tiles.CHATGPT -> "ChatGPT fragen"
         else -> runCatching {
             val pm = context.packageManager
             pm.getApplicationInfo(id, 0).loadLabel(pm).toString()

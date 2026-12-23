@@ -69,7 +69,7 @@ object HomeButton {
             background = GradientDrawable().apply {
                 orientation = GradientDrawable.Orientation.TOP_BOTTOM
                 colors = if (shownCount > 0) intArrayOf(0xFFD0453C.toInt(), 0xFFA31F18.toInt())
-                else intArrayOf(0xFF2F74BE.toInt(), 0xFF124A88.toInt())
+                else intArrayOf(0xFF2A62AB.toInt(), 0xFF1D5196.toInt())
                 setStroke(dp(2), Color.WHITE)
                 cornerRadii = if (Config.now.startButtonLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
                 else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)

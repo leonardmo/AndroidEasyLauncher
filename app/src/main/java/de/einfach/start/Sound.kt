@@ -132,11 +132,15 @@ object Sound {
         app.packageManager.getApplicationInfo(pkg, 0).category == ApplicationInfo.CATEGORY_VIDEO
     }.getOrDefault(false)
 
+    /** Counts taps on "Leiser"/"Lauter", so the level is shown even when it is already at the end. */
+    var presses by mutableIntStateOf(0); private set
+
     fun louder() = adjust(AudioManager.ADJUST_RAISE)
     fun quieter() = adjust(AudioManager.ADJUST_LOWER)
 
     private fun adjust(direction: Int) {
         audio.adjustStreamVolume(stream, direction, 0)
+        presses++
         refresh()
     }
 }

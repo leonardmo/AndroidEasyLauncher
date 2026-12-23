@@ -29,9 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -123,7 +120,7 @@ class CallActivity : ComponentActivity() {
             hide(WindowInsets.Type.navigationBars())
         }
         setContent {
-            MaterialTheme(lightColorScheme(primary = Blue, onSurface = Ink)) {
+            Look {
                 BackHandler { } // Only the two buttons end this screen, never a stray touch.
                 val call = Calls.ringing
                 if (call == null) LaunchedEffect(Unit) { finish() } else CallScreen(call, ::answer, ::decline)
@@ -184,7 +181,7 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
         Spacer(Modifier.weight(if (narrow()) 0.6f else 0.25f))
         Box(
             (if (narrow()) Modifier.height(210.dp) else Modifier.weight(1.3f, fill = false)).aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF3B82CC), Blue))),
+                .background(personColor(call.name)),
             contentAlignment = Alignment.Center,
         ) {
             if (call.photo != null) Image(call.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -210,7 +207,7 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
 @Composable
 private fun CallButton(text: String, color: Color, possible: Boolean, pressed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     if (!possible) return
-    GlassButton(onClick, modifier.fillMaxSize(), radius = 40.dp, tint = color, enabled = !pressed) {
+    PanelButton(onClick, modifier.fillMaxSize(), radius = 32.dp, fill = color, edge = deep(color), ink = Color.White, enabled = !pressed) {
         val icon = @Composable {
             Icon(
                 painterResource(R.drawable.ic_call), null,

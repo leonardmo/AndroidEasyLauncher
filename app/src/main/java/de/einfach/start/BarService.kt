@@ -100,10 +100,7 @@ class BarService : AccessibilityService() {
         if (height < dp(32)) return // swipe navigation: there is no button bar to replace
         val view = LinearLayout(this).apply {
             setPadding(dp(if (small) 3 else 10), dp(3), dp(if (small) 3 else 10), dp(3))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0xFFDCEBF8.toInt(), 0xFFF3EEF6.toInt(), 0xFFFBEBDD.toInt()),
-            )
+            setBackgroundColor(0xFFF4F1EA.toInt())
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, height,
@@ -149,8 +146,8 @@ class BarService : AccessibilityService() {
         val v = bar ?: return
         v.removeAllViews()
         val news = Notices.visible.size
-        val blue = 0xFF1558A0.toInt()
-        val green = 0xFF137545.toInt()
+        val blue = 0xFF1D5196.toInt()
+        val green = 0xFF1A7440.toInt()
         val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
         if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_call, red) { Phone.hangUp(this) }
@@ -161,11 +158,11 @@ class BarService : AccessibilityService() {
                     v, if (news == 0) "Start" else if (small) "$news neu" else "Start · $news neu",
                     R.drawable.ic_home, if (news > 0) red else blue,
                 ) { goHome(this) }
-                "back" -> button(v, "Zurück", R.drawable.ic_back, blue) { performGlobalAction(GLOBAL_ACTION_BACK) }
+                "back" -> button(v, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
                 "hearing" -> button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
                 "speaker" -> button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
-                "quieter" -> button(v, "– Leiser", null, blue) { Sound.quieter() }
-                "louder" -> button(v, "+ Lauter", null, blue) { Sound.louder() }
+                "quieter" -> button(v, "– Leiser", null, null) { Sound.quieter() }
+                "louder" -> button(v, "+ Lauter", null, null) { Sound.louder() }
             }
         }
     }
@@ -175,15 +172,15 @@ class BarService : AccessibilityService() {
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
     private fun button(parent: LinearLayout, label: String, icon: Int?, color: Int?, onClick: () -> Unit) {
-        val ink = if (color == null) 0xFF141A24.toInt() else Color.WHITE
+        val ink = if (color == null) 0xFF163D70.toInt() else Color.WHITE
         val shape = GradientDrawable().apply {
-            setColor(color ?: Color.WHITE)
+            setColor(color ?: 0xFFE2E8F1.toInt())
             cornerRadius = dp(14).toFloat()
-            if (color == null) setStroke(dp(1), 0xFF7C8290.toInt())
+            if (color == null) setStroke(dp(1), 0xFFB2C4DB.toInt())
         }
         val b = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, null)
+            background = RippleDrawable(ColorStateList.valueOf(if (color == null) 0x331D5196 else 0x40FFFFFF), shape, null)
             contentDescription = label
             if (icon != null && !small) addView(ImageView(context).apply {
                 setImageResource(icon)
@@ -193,7 +190,8 @@ class BarService : AccessibilityService() {
                 text = label
                 maxLines = 1
                 setTextColor(ink)
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = resources.getFont(R.font.open_sans)
+                fontVariationSettings = "'wght' 700"
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
             })
             setOnClickListener { onClick() }

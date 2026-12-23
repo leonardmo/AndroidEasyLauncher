@@ -1,6 +1,7 @@
 package de.einfach.start
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,11 +17,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -45,12 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-val Ink = Color(0xFF141A24)
-val Soft = Color(0xFF454D5C)
-val Blue = Color(0xFF1558A0)
-val Green = Color(0xFF137545)
-val Red = Color(0xFFB3261E)
 
 /** Phone-sized: things stand below instead of beside each other. */
 @Composable
@@ -66,11 +63,16 @@ fun BigButton(
     enabled: Boolean = true,
     note: String? = null,
     size: Int = 24,
+    strong: Boolean? = null,
     onClick: () -> Unit,
 ) {
-    GlassButton(
-        onClick, modifier.heightIn(min = 76.dp), tint = if (enabled) color else null, enabled = enabled,
-        contentColor = if (enabled) Color.White else Color(0xFF7C8290),
+    // Strong colour only for the main action, "on" and "end"; the rest is pale, so that the eye finds its way.
+    val solid = strong ?: (color == Green || color == Red)
+    PanelButton(
+        onClick, modifier.heightIn(min = 76.dp), enabled = enabled,
+        fill = if (!enabled) Color(0xFFEBE7DE) else if (solid) color else pale(color),
+        edge = if (!enabled) Color(0xFFDDD8CC) else if (solid) deep(color) else edge(color),
+        ink = if (!enabled) Color(0xFF6A6F7A) else if (solid) Color.White else deep(color),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -90,9 +92,12 @@ fun BigButton(
 
 /** One line that shrinks rather than being cut off. */
 @Composable
-fun FitText(text: String, max: Int, weight: FontWeight = FontWeight.Bold, lines: Int = 1, modifier: Modifier = Modifier) {
+fun FitText(
+    text: String, max: Int, weight: FontWeight = FontWeight.Bold, lines: Int = 1, modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.Center, color: Color = Color.Unspecified,
+) {
     Text(
-        text, modifier, maxLines = lines, fontWeight = weight, textAlign = TextAlign.Center,
+        text, modifier, maxLines = lines, fontWeight = weight, textAlign = align, color = color,
         overflow = TextOverflow.Ellipsis, fontSize = max.sp, lineHeight = (max * 1.2f).sp,
         autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = max.sp, stepSize = 1.sp),
     )
@@ -125,7 +130,7 @@ fun BottomBar() {
         else done.plusElement(listOf(name))
     }
     if (groups.isEmpty()) return
-    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().glass(if (phone) 28.dp else 34.dp)) {
+    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().panel(if (phone) 26.dp else 30.dp)) {
         BoxWithConstraints(Modifier.padding(horizontal = if (phone) 8.dp else 12.dp, vertical = if (phone) 8.dp else 10.dp)) {
             // On a tablet held upright the two sound buttons get a row of their own.
             val sound = groups.filter { barGroup(it[0]) == 1 }
@@ -144,12 +149,11 @@ fun BottomBar() {
 
 @Composable
 private fun BarGroup(names: List<String>, modifier: Modifier) {
-    Column(modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
             names.forEach { name ->
                 val m = Modifier.weight(1f)
                 when (name) {
-                    "start" -> BarButton("Start", R.drawable.ic_home, null, m) { Nav.home() }
+                    "start" -> BarButton("Start", R.drawable.ic_home, null, m, strong = true) { Nav.home() }
                     "back" -> BarButton("Zurück", R.drawable.ic_back, null, m, !Nav.atHome) { Nav.back() }
                     "hearing", "speaker" -> SoundButton(name == "hearing", m)
                     "quieter" -> BarButton("Leiser", null, "–", m) { Sound.quieter() }
@@ -157,24 +161,49 @@ private fun BarGroup(names: List<String>, modifier: Modifier) {
                 }
             }
         }
-        if (barGroup(names[0]) == 2) LinearProgressIndicator(
-            progress = { if (Sound.maxVolume > 0) Sound.volume.toFloat() / Sound.maxVolume else 0f },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
-            color = Green, trackColor = Color(0x33203A55), drawStopIndicator = {},
-        )
+}
+
+/** Large and only for a moment after "Leiser" or "Lauter": how loud it is now. */
+@Composable
+fun VolumeLevel(modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    val before = remember { Sound.presses }
+    LaunchedEffect(Sound.presses) {
+        if (Sound.presses == before) return@LaunchedEffect
+        shown = true
+        delay(2500)
+        shown = false
+    }
+    if (!shown) return
+    Row(
+        modifier.panel(24.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_speaker), "Lautstärke", Modifier.size(34.dp), tint = Green)
+        val steps = 10
+        val lit = if (Sound.volume == 0) 0 else (Sound.volume * steps / Sound.maxVolume.coerceAtLeast(1)).coerceAtLeast(1)
+        Row(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+            repeat(steps) { i ->
+                Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp)).background(if (i < lit) Green else Color(0xFFDDD8CC)))
+            }
+        }
     }
 }
 
 @Composable
-private fun BarButton(text: String, icon: Int?, sign: String?, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    if (!narrow()) return BigButton(listOfNotNull(sign, text).joinToString(" "), modifier.heightIn(max = 76.dp), icon, enabled = enabled, onClick = onClick)
-    GlassButton(
-        onClick, modifier.height(72.dp), radius = 20.dp, tint = if (enabled) Blue else null, enabled = enabled,
-        contentColor = if (enabled) Color.White else Color(0xFF7C8290),
+private fun BarButton(text: String, icon: Int?, sign: String?, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false, onClick: () -> Unit) {
+    if (!narrow()) return BigButton(listOfNotNull(sign, text).joinToString(" "), modifier.heightIn(max = 76.dp), icon, enabled = enabled, strong = strong, onClick = onClick)
+    PanelButton(
+        onClick, modifier.height(72.dp), radius = 18.dp, enabled = enabled,
+        fill = if (!enabled) Color(0xFFF4F1EA) else if (strong) Blue else pale(Blue),
+        edge = if (!enabled) Color(0xFFE4DFD4) else if (strong) deep(Blue) else edge(Blue),
+        ink = if (!enabled) Color(0xFF6A6F7A) else if (strong) Color.White else deep(Blue),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(32.dp))
-            else Text(sign.orEmpty(), fontSize = 32.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+            else Box(Modifier.height(32.dp).wrapContentHeight(unbounded = true)) {
+                Text(sign.orEmpty(), fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            }
             FitText(text, 18)
         }
     }
@@ -208,8 +237,9 @@ private fun SoundButton(hearing: Boolean, modifier: Modifier) {
 
 @Composable
 private fun Choice(text: String, note: String, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    GlassButton(
-        onClick, modifier.heightIn(min = 76.dp).semantics { selected = active }, tint = if (active) Green else null,
+    PanelButton(
+        onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
+        fill = if (active) Green else pale(Slate), edge = if (active) deep(Green) else edge(Slate), ink = if (active) Color.White else Ink,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -297,6 +327,6 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 /** White card used for everything that can be tapped and is not a plain button. */
 @Composable
-fun Card(modifier: Modifier = Modifier, rim: Color? = null, tint: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
-    GlassButton(onClick, modifier, radius = 28.dp, tint = tint, rim = rim, content = content)
+fun Card(modifier: Modifier = Modifier, rim: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
+    PanelButton(onClick, modifier, radius = 24.dp, edge = rim ?: Color(0xFFDDD8CC), line = if (rim == null) 1.5.dp else 3.dp, content = content)
 }

@@ -21,7 +21,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 {
   "columns": 2,
   "tiles": [
-    { "id": "@people", "label": "Anrufen", "color": "#137545", "wide": true },
+    { "id": "@people", "label": "Anrufen", "color": "#1A7440", "wide": true },
     "@alarm",
     "@radio",
     "com.whatsapp",

@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +47,7 @@ class AlarmActivity : ComponentActivity() {
             hide(WindowInsets.Type.navigationBars())
         }
         setContent {
-            MaterialTheme(lightColorScheme(primary = Blue, onSurface = Ink)) {
+            Look {
                 BackHandler { } // only the buttons end this
                 val ringing = AlarmService.playing as? Playing.Ringing
                 if (ringing == null) LaunchedEffect(Unit) { finish() } else Page(ringing)

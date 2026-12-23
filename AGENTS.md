@@ -10,7 +10,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `config/` | Default layouts, packed into the app as they are. `common.json`, then `phone.json` or `tablet.json` |
 | `app/src/main/java/de/einfach/start/` | The app, one package (component names must stay stable, see below) |
 | `Layout.kt`, `Config.kt` | Meaning of the config; loading, live reload, saving |
-| `HomeScreen.kt`, `Ui.kt`, `Glass.kt` | Home screen and tiles; shared building blocks; the glass look |
+| `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Hotspot.kt`, `Sound.kt`, `Notices.kt`, `BarService.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, messages, bar over other apps, TeamViewer |
@@ -21,6 +21,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press.
 - The same button does the same thing everywhere. Words on every button, never an icon alone.
+- Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
+  Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
+  Text needs a contrast of at least 4.5:1. The page itself stays plain (`Paper`).
+- Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.
 - UI text is German, formal ("Sie"), short. No technical words, except on the helper's settings page.
 - If something fails, say so in words and offer the next step. Never leave her on a page without a way out.
 - Phone and tablet share every screen. Use `narrow()` for arrangement only, not for different behaviour.

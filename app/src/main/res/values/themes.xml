@@ -1,7 +1,10 @@
 <resources>
-    <color name="background">#FFEAF0F8</color>
-    <color name="brand">#FF1558A0</color>
+    <color name="background">#FFF4F1EA</color>
+    <color name="brand">#FF1D5196</color>
     <style name="Theme.Start" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
+        <!-- No logo flashing up before a ringing call or alarm. -->
+        <item name="android:windowSplashScreenBackground">@color/background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -84,7 +83,7 @@ fun MessageScreen(notice: Notice) {
             n.lines.forEach { line ->
                 Text(
                     line,
-                    Modifier.padding(bottom = 10.dp).glass(20.dp, raised = false).padding(16.dp),
+                    Modifier.padding(bottom = 10.dp).panel(20.dp, raised = false).padding(16.dp),
                     color = Ink, fontSize = 28.sp, lineHeight = 38.sp,
                 )
             }
@@ -114,7 +113,7 @@ fun MessageScreen(notice: Notice) {
                 },
                 { m -> BigButton("${n.app} öffnen", m, size = 22) { if (Notices.open(context, n)) Nav.home() } },
                 { m ->
-                    BigButton("Gelesen, weg damit", m, color = Color(0xFF55607A), size = 22) {
+                    BigButton("Gelesen, weg damit", m, color = Slate, size = 22) {
                         Notices.dismiss(n)
                         Nav.back()
                     }
@@ -182,10 +181,15 @@ fun PeopleScreen() {
         // On a phone the whole address book has to be in reach, on the tablet the favourites are enough.
         if (some && Phone.possible(context)) BigButton(
             if (everybody) "Nur die Wichtigsten zeigen" else "Alle Kontakte zeigen", Modifier.padding(top = 12.dp).fillMaxWidth(),
-            color = Color(0xFF55607A), size = 22,
+            color = Slate, size = 22,
         ) { everybody = !everybody }
     }
 }
+
+/** Without a photo everybody still keeps a colour of their own. */
+fun personColor(name: String) = listOf(
+    Color(0xFF1D5196), Color(0xFF6A3FA0), Color(0xFF0B6B74), Color(0xFFA8480C), Color(0xFF9C2F6B), Color(0xFF3F6212),
+)[Math.floorMod(name.hashCode(), 6)]
 
 @Composable
 private fun Portrait(p: Person, modifier: Modifier) {
@@ -199,7 +203,7 @@ private fun Portrait(p: Person, modifier: Modifier) {
             }
         }
     }
-    Box(modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFF3B82CC), Blue))), contentAlignment = Alignment.Center) {
+    Box(modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).background(personColor(p.name)), contentAlignment = Alignment.Center) {
         photo?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             ?: Text(p.name.take(1).uppercase(), color = Color.White, fontSize = if (narrow()) 40.sp else 60.sp, fontWeight = FontWeight.Bold)
     }
@@ -289,7 +293,7 @@ private class Cell(val name: String, val code: Int, val temp: String, val rain: 
 
 @Composable
 private fun WeatherCell(c: Cell, modifier: Modifier) {
-    val box = modifier.fillMaxHeight().glass(24.dp, raised = false).padding(8.dp)
+    val box = modifier.fillMaxHeight().panel(20.dp, raised = false).padding(8.dp)
     if (narrow()) Column(box, Arrangement.Center, Alignment.CenterHorizontally) {
         FitText(c.name, 19)
         FitText("${Weather.symbol(c.code)} ${c.temp}", 21)

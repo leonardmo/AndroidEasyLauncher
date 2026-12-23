@@ -1,0 +1,152 @@
+package de.einfach.start
+
+import android.app.ActivityOptions
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Person
+import android.app.RemoteInput
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.drawable.toBitmap
+
+data class Notice(
+    val key: String, val pkg: String, val app: String, val title: String, val lines: List<String>,
+    val time: Long, val isCall: Boolean, val open: PendingIntent?, val reply: Notification.Action?,
+)
+
+object Notices {
+    var all by mutableStateOf(emptyList<Notice>())
+    var service: NoticeService? = null
+
+    /** What the user sees: without the apps the helper has muted. */
+    val visible get() = all.filter { it.pkg !in Prefs.muted }
+
+    fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)
+
+    fun open(c: Context, n: Notice): Boolean {
+        val ok = send(c, n.open)
+        if (!ok && !Apps.launch(c, n.pkg)) return false
+        if (!n.isCall) dismiss(n)
+        return true
+    }
+
+    fun send(c: Context, intent: PendingIntent?): Boolean = intent != null && runCatching {
+        intent.send(c, 0, null, null, null, null, startOptions())
+    }.isSuccess
+
+    fun reply(c: Context, n: Notice, text: String): Boolean {
+        val action = n.reply ?: return false
+        val inputs = action.remoteInputs ?: return false
+        val fill = Intent()
+        val values = Bundle()
+        inputs.filter { it.allowFreeFormInput }.forEach { values.putCharSequence(it.resultKey, text) }
+        RemoteInput.addResultsToIntent(inputs, fill, values)
+        val ok = runCatching { action.actionIntent.send(c, 0, fill) }.isSuccess
+        if (ok) dismiss(n)
+        return ok
+    }
+
+    fun dismiss(n: Notice) {
+        runCatching { service?.cancelNotification(n.key) }
+        all = all.filter { it.key != n.key }
+    }
+
+    private fun startOptions(): Bundle? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        @Suppress("DEPRECATION")
+        return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+        ).toBundle()
+    }
+}
+
+class NoticeService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        Notices.service = this
+        update()
+        HomeButton.refresh(this)
+        RemoteHelp.connect(this)
+    }
+
+    override fun onListenerDisconnected() {
+        Notices.service = null
+        Notices.all = emptyList()
+        runCatching { requestRebind(ComponentName(this, NoticeService::class.java)) }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) = update()
+    override fun onNotificationRemoved(sbn: StatusBarNotification) = update()
+
+    private fun update() {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        Notices.all = active.mapNotNull(::read)
+            .sortedWith(compareByDescending<Notice> { it.isCall }.thenByDescending { it.time })
+        HomeButton.onNotices(this)
+        Calls.update(this, active.firstNotNullOfOrNull(::ringing))
+    }
+
+    /** An incoming call that has not been answered yet, or null. */
+    private fun ringing(sbn: StatusBarNotification): Ringing? {
+        val n = sbn.notification
+        if (sbn.packageName == packageName || n.category != Notification.CATEGORY_CALL) return null
+        val extras = n.extras
+        fun action(vararg words: String) = n.actions?.firstOrNull { a ->
+            words.any { a.title?.contains(it, ignoreCase = true) == true }
+        }?.actionIntent
+        // Current apps use Android's call style with fixed fields; older ones only have labelled buttons.
+        val type = extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
+        if (type != 0 && type != Notification.CallStyle.CALL_TYPE_INCOMING) return null
+        val answer = extras.intent(Notification.EXTRA_ANSWER_INTENT)
+            ?: action("annehmen", "answer", "accept", "video")
+        val decline = extras.intent(Notification.EXTRA_DECLINE_INTENT)
+            ?: action("ablehnen", "decline", "reject")
+        if (answer == null || decline == null) return null
+        @Suppress("DEPRECATION")
+        val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON) as? Person
+        val name = person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE) ?: "Unbekannt"
+        val photo = runCatching {
+            (n.getLargeIcon() ?: person?.icon)?.loadDrawable(this)?.toBitmap(600, 600)?.asImageBitmap()
+        }.getOrNull()
+        return Ringing(sbn.key, name.toString(), Apps.label(this, sbn.packageName), photo, answer, decline)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun Bundle.intent(key: String) = getParcelable(key) as? PendingIntent
+
+    private fun read(sbn: StatusBarNotification): Notice? {
+        val n = sbn.notification
+        if (sbn.packageName == packageName) return null
+        val call = n.category == Notification.CATEGORY_CALL
+        if (!sbn.isClearable && !call) return null
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+        val extras = n.extras
+        val title = (extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty()
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+        val lines = style?.messages?.takeIf { it.isNotEmpty() }?.takeLast(6)?.map { m ->
+            val who = if (style.isGroupConversation) m.person?.name?.let { "$it: " }.orEmpty() else ""
+            who + (m.text ?: "Bild")
+        } ?: listOfNotNull(
+            (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.takeIf { it.isNotBlank() },
+        )
+        if (title.isBlank() && lines.isEmpty()) return null
+        Prefs.markSeen(sbn.packageName)
+        return Notice(
+            sbn.key, sbn.packageName, Apps.label(this, sbn.packageName), title, lines, sbn.postTime, call,
+            n.contentIntent,
+            n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true },
+        )
+    }
+}

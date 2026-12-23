@@ -1,0 +1,199 @@
+package de.einfach.start
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.PowerManager
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Lays our own buttons exactly over Android's navigation bar in every app. Where an app hides that
+ * bar (full-screen video), the floating Start button takes over. Being an accessibility service,
+ * it is restarted by the system itself, and no app can hide it.
+ */
+@SuppressLint("AccessibilityPolicy")
+class BarService : AccessibilityService() {
+    companion object {
+        var instance by mutableStateOf<BarService?>(null)
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var bar: LinearLayout? = null
+
+    /** Whether Android's own bar is on screen right now. */
+    var systemBarVisible = true
+        private set
+
+    override fun onServiceConnected() {
+        instance = this
+        RemoteHelp.connect(this)
+        addBar()
+        // Repaint when sound output or the number of messages changes.
+        scope.launch {
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Prefs.homeButton) }
+                .collect { fill(); update() }
+        }
+        scope.launch {
+            val power = getSystemService(PowerManager::class.java)
+            while (true) {
+                if (!HomeButton.launcherVisible && power.isInteractive) look()
+                delay(500)
+            }
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()
+
+    /** Asks Android whether its bar is showing; there is no event for a video going full screen. */
+    private fun look() {
+        systemBarVisible = windows.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.navigationBars())
+        update()
+    }
+    override fun onInterrupt() = Unit
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        removeBar()
+        addBar()
+    }
+
+    override fun onDestroy() {
+        instance = null
+        scope.cancel()
+        removeBar()
+        HomeButton.refresh(applicationContext)
+        super.onDestroy()
+    }
+
+    private val windows get() = getSystemService(WindowManager::class.java)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun addBar() {
+        val height = windows.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+        if (height < dp(32)) return // swipe navigation: there is no button bar to replace
+        val view = LinearLayout(this).apply {
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFFDCEBF8.toInt(), 0xFFF3EEF6.toInt(), 0xFFFBEBDD.toInt()),
+            )
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM
+            fitInsetsTypes = 0
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            title = "Einfach Start Leiste"
+        }
+        if (runCatching { windows.addView(view, params) }.isSuccess) bar = view
+        fill()
+        update()
+    }
+
+    private fun removeBar() {
+        bar?.let { runCatching { windows.removeView(it) } }
+        bar = null
+    }
+
+    val covering get() = bar != null && Prefs.homeButton && systemBarVisible
+
+    fun update() {
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        // Only drawn see-through instead of removed: a removed window would no longer hear about the bar.
+        val show = covering && !HomeButton.launcherVisible && !Calls.inFront && !locked
+        bar?.let { v ->
+            if ((v.alpha == 1f) != show) {
+                v.alpha = if (show) 1f else 0f
+                val p = v.layoutParams as WindowManager.LayoutParams
+                val pass = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                p.flags = if (show) p.flags and pass.inv() else p.flags or pass
+                runCatching { windows.updateViewLayout(v, p) }
+            }
+        }
+        HomeButton.refresh(this)
+    }
+
+    private fun fill() {
+        val v = bar ?: return
+        v.removeAllViews()
+        val news = Notices.visible.size
+        val blue = 0xFF1558A0.toInt()
+        val green = 0xFF137545.toInt()
+        val on = Sound.hearingAidOn
+        button(v, if (news > 0) "Start · $news neu" else "Start", R.drawable.ic_home, if (news > 0) 0xFFB3261E.toInt() else blue) { goHome(this) }
+        button(v, "Zurück", R.drawable.ic_back, blue) { performGlobalAction(GLOBAL_ACTION_BACK) }
+        gap(v)
+        button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
+        button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
+        gap(v)
+        button(v, "– Leiser", null, blue) { Sound.quieter() }
+        button(v, "+ Lauter", null, blue) { Sound.louder() }
+    }
+
+    private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
+
+    private fun button(parent: LinearLayout, label: String, icon: Int?, color: Int?, onClick: () -> Unit) {
+        val ink = if (color == null) 0xFF141A24.toInt() else Color.WHITE
+        val shape = GradientDrawable().apply {
+            setColor(color ?: Color.WHITE)
+            cornerRadius = dp(14).toFloat()
+            if (color == null) setStroke(dp(1), 0xFF7C8290.toInt())
+        }
+        val b = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, null)
+            contentDescription = label
+            if (icon != null) addView(ImageView(context).apply {
+                setImageResource(icon)
+                setColorFilter(ink)
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
+            addView(TextView(context).apply {
+                text = label
+                maxLines = 1
+                setTextColor(ink)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
+            })
+            setOnClickListener { onClick() }
+        }
+        parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+    }
+}
+
+fun goHome(context: Context) {
+    Apps.start(
+        context, Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+    )
+}

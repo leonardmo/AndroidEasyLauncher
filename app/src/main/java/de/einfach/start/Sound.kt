@@ -1,0 +1,127 @@
+package de.einfach.start
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.database.ContentObserver
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Where the sound comes out: hearing aid (Bluetooth on) or tablet speaker (Bluetooth off). */
+object Sound {
+    private val bluetoothOutputs = setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET,
+    )
+
+    private lateinit var app: Context
+    private lateinit var audio: AudioManager
+    private var adapter: BluetoothAdapter? = null
+    private var restarting = false
+
+    /** What was asked for last; follows the real Bluetooth state once that changes. */
+    var hearingAidOn by mutableStateOf(false); private set
+    var connected by mutableStateOf(false); private set
+    var volume by mutableIntStateOf(0); private set
+    var maxVolume by mutableIntStateOf(15); private set
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        audio = app.getSystemService(AudioManager::class.java)
+        adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
+        hearingAidOn = adapter?.isEnabled == true
+        refresh()
+
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                    BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_TURNING_ON -> hearingAidOn = true
+                    BluetoothAdapter.STATE_TURNING_OFF -> hearingAidOn = restarting
+                    BluetoothAdapter.STATE_OFF -> {
+                        val again = restarting
+                        restarting = false
+                        hearingAidOn = again
+                        if (again) useHearingAid(true)
+                    }
+                }
+                refresh()
+            }
+        }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+
+        val main = Handler(Looper.getMainLooper())
+        audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = refresh()
+        }, main)
+        app.contentResolver.registerContentObserver(
+            Settings.System.CONTENT_URI, true,
+            object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) = refresh()
+            },
+        )
+    }
+
+    fun refresh() {
+        connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothOutputs }
+        maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    /** Switches Bluetooth directly; if the system refuses, opens its Bluetooth page instead. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun useHearingAid(on: Boolean) {
+        val a = adapter ?: return
+        if (!on) restarting = false
+        if (on && a.isEnabled && !connected) {
+            // Tapped again because the hearing aid was not found: restart Bluetooth to search afresh.
+            restarting = runCatching { a.disable() }.getOrDefault(false)
+            return
+        }
+        if (a.isEnabled == on) {
+            hearingAidOn = on
+            return
+        }
+        val ok = runCatching { if (on) a.enable() else a.disable() }.getOrDefault(false)
+        if (ok) hearingAidOn = on
+        else Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
+    /** Back on the home screen: a film left open must not go on talking. Music and radio may. */
+    fun stopVideos() {
+        val sessions = runCatching {
+            app.getSystemService(MediaSessionManager::class.java)
+                .getActiveSessions(ComponentName(app, NoticeService::class.java))
+        }.getOrDefault(emptyList())
+        sessions.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING && isVideoApp(it.packageName) }
+            .forEach { it.transportControls.pause() }
+    }
+
+    private fun isVideoApp(pkg: String) = pkg == Tiles.ZDF || pkg == Tiles.ARD || runCatching {
+        app.packageManager.getApplicationInfo(pkg, 0).category == ApplicationInfo.CATEGORY_VIDEO
+    }.getOrDefault(false)
+
+    fun louder() = adjust(AudioManager.ADJUST_RAISE)
+    fun quieter() = adjust(AudioManager.ADJUST_LOWER)
+
+    private fun adjust(direction: Int) {
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
+        refresh()
+    }
+}

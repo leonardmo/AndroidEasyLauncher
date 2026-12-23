@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Einfach Start</string>
+    <string name="bar_name">Einfach Start: feste Knopfleiste</string>
+    <string name="bar_description">Zeigt in jeder App unten dieselben Knöpfe: Start, Zurück, Hörgerät, Lautsprecher, Leiser und Lauter. Die Inhalte anderer Apps werden nicht gelesen.</string>
+</resources>

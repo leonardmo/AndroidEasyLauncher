@@ -1,0 +1,88 @@
+package de.einfach.start
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+
+/** Tile ids: "@name" is built in, everything else is a package name. */
+object Tiles {
+    const val PEOPLE = "@people"
+    const val WEATHER = "@weather"
+    const val PHOTOS = "@photos"
+    const val TV = "@tv"
+    const val CAMERA = "@camera"
+    const val WHATSAPP = "com.whatsapp"
+    const val ZDF = "com.zdf.android.mediathek"
+    const val ARD = "de.swr.avp.ard"
+    const val CHATGPT = "com.openai.chatgpt"
+
+    val builtIn = listOf(PEOPLE, WEATHER, TV, PHOTOS, CAMERA)
+}
+
+data class AppInfo(val pkg: String, val label: String)
+
+object Apps {
+    private val icons = HashMap<String, ImageBitmap?>()
+
+    fun all(context: Context): List<AppInfo> {
+        val pm = context.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(main, 0)
+            .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+            .filter { it.pkg != context.packageName }
+            .distinctBy { it.pkg }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    fun label(context: Context, id: String): String = when (id) {
+        Tiles.PEOPLE -> "Familie anrufen"
+        Tiles.WEATHER -> "Wetter"
+        Tiles.PHOTOS -> "Fotos"
+        Tiles.TV -> "Fernsehen live"
+        Tiles.CAMERA -> "Kamera"
+        Tiles.WHATSAPP -> "WhatsApp"
+        Tiles.ZDF -> "ZDF"
+        Tiles.ARD -> "ARD"
+        Tiles.CHATGPT -> "Mit ChatGPT reden"
+        else -> runCatching {
+            val pm = context.packageManager
+            pm.getApplicationInfo(id, 0).loadLabel(pm).toString()
+        }.getOrDefault(id)
+    }
+
+    fun icon(context: Context, pkg: String): ImageBitmap? = icons.getOrPut(pkg) {
+        runCatching {
+            context.packageManager.getApplicationIcon(pkg).toBitmap(192, 192).asImageBitmap()
+        }.getOrNull()
+    }
+
+    /**
+     * False when the app is missing, so the caller can explain that.
+     * The app's old screens are closed first, so a tile always leads to the same start page.
+     * Not during a call: that would close the call screen.
+     */
+    fun launch(context: Context, pkg: String): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        if (Notices.all.none { it.isCall && it.pkg == pkg }) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return start(context, intent)
+    }
+
+    /** ChatGPT's own link into a spoken conversation; the normal start page if that ever stops working. */
+    fun talk(context: Context): Boolean = start(
+        context, Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/voice")).setPackage(Tiles.CHATGPT),
+    ) || launch(context, Tiles.CHATGPT)
+
+    fun camera(context: Context): Boolean =
+        start(context, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+
+    fun store(context: Context, pkg: String): Boolean =
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+
+    fun start(context: Context, intent: Intent): Boolean = runCatching {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+}

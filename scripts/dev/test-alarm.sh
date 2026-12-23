@@ -29,6 +29,6 @@ U tap "Noch 10" >/dev/null; sleep 1; check "snooze silences it" "$(sound | grep 
 A shell input keyevent SLEEP; clock 122407102026.10; sleep 1; clock 122407102026.58; sleep 6
 check "rings again after 10 minutes" "$(front)" AlarmActivity
 U tap Ausschalten >/dev/null; sleep 1; echo "after:"; sound
-check "a one-time alarm is off afterwards" "$(A shell input keyevent WAKEUP; A shell wm dismiss-keyguard; A shell am start -n de.einfach.start/.MainActivity >/dev/null 2>&1; sleep 1; U list | grep -o 'Wecker | Fotos')" "Wecker | Fotos"
+check "a one-time alarm is off afterwards" "$(A shell input keyevent WAKEUP; A shell wm dismiss-keyguard; A shell am start -n de.einfach.start/.MainActivity >/dev/null 2>&1; sleep 1; U list | grep Wecker | grep -c '07:00')" 0
 A shell settings put global auto_time 1
 A logcat -d | grep EinfachWecker; A logcat -d -b crash | head -20

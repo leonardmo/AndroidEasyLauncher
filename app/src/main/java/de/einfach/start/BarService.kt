@@ -32,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -68,6 +70,16 @@ class BarService : AccessibilityService() {
                 .collect { fill(); update() }
         }
         scope.launch {
+            snapshotFlow { Sound.presses }.drop(1).collectLatest {
+                try {
+                    if (!HomeButton.launcherVisible && !Calls.fullScreen) showLevel()
+                    delay(2500)
+                } finally {
+                    hideLevel()
+                }
+            }
+        }
+        scope.launch {
             val power = getSystemService(PowerManager::class.java)
             while (true) {
                 if (!HomeButton.launcherVisible && power.isInteractive) look()
@@ -95,6 +107,7 @@ class BarService : AccessibilityService() {
         instance = null
         runCatching { unregisterReceiver(screenOff) }
         scope.cancel()
+        hideLevel()
         removeBar()
         HomeButton.refresh(applicationContext)
         super.onDestroy()
@@ -131,6 +144,49 @@ class BarService : AccessibilityService() {
     private fun removeBar() {
         bar?.let { runCatching { windows.removeView(it) } }
         bar = null
+    }
+
+    private var levelView: View? = null
+
+    /** The same volume display as on the home screen, just above the bar of whatever app is open. */
+    private fun showLevel() {
+        hideLevel()
+        val view = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            background = GradientDrawable().apply { setColor(0xFF1A1C22.toInt()); cornerRadius = dp(28).toFloat() }
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_speaker)
+                contentDescription = "Lautstärke ${Sound.level} von $LEVELS"
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
+            repeat(LEVELS) { i ->
+                addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        setColor(if (i < Sound.level) 0xFF7FDB95.toInt() else 0xFF4A4D57.toInt())
+                        cornerRadius = dp(6).toFloat()
+                    }
+                }, LinearLayout.LayoutParams(0, dp(26), 1f).apply { marginStart = dp(5) })
+            }
+        }
+        val screen = windows.currentWindowMetrics
+        val params = WindowManager.LayoutParams(
+            (screen.bounds.width() - dp(24)).coerceAtMost(dp(560)), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            fitInsetsTypes = 0
+            y = screen.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom + dp(12)
+            title = "Einfach Start Lautstärke"
+        }
+        if (runCatching { windows.addView(view, params) }.isSuccess) levelView = view
+    }
+
+    private fun hideLevel() {
+        levelView?.let { runCatching { windows.removeView(it) } }
+        levelView = null
     }
 
     val covering get() = bar != null && Config.now.barInApps && systemBarVisible

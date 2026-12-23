@@ -53,7 +53,17 @@ if [ "${OPTIONS#* --no-lockscreen }" != "$OPTIONS" ]; then on shell locksettings
 # Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
 on shell am start -W -n $APP/.MainActivity >/dev/null
 bar() { on shell dumpsys window windows | grep -q "Einfach Start Leiste"; }
-for _ in 1 2 3 4 5 6 7 8; do bar && break; sleep 1; done
-bar ||
+wait_bar() { for _ in 1 2 3 4 5; do bar && return; sleep 1; done; bar; }
+if ! wait_bar; then
+  # An update can catch the running bar at a bad moment; Android then leaves it off until it is switched off and on.
+  ALL=$(on shell settings get secure enabled_accessibility_services | tr -d '\r')
+  REST=$(echo "$ALL" | tr ':' '\n' | grep -vxF "$BAR" | paste -sd: -)
+  if [ -n "$REST" ]; then on shell settings put secure enabled_accessibility_services "$REST"
+  else on shell settings delete secure enabled_accessibility_services >/dev/null; fi
+  sleep 1
+  on shell settings put secure enabled_accessibility_services "${REST:+$REST:}$BAR"
+  on shell settings put secure accessibility_enabled 1
+fi
+wait_bar ||
   { echo "The button bar is not running. Please run this script once more."; exit 1; }
 echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."

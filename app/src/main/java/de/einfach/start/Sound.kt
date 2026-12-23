@@ -18,10 +18,16 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+
+/** One tap on "Leiser" or "Lauter" is always exactly one of these, however many steps Android has (8 to 15). */
+const val LEVELS = 8
+fun levelOf(volume: Int, max: Int) = (volume * LEVELS / max.coerceAtLeast(1).toFloat()).roundToInt().coerceIn(0, LEVELS)
+fun volumeOf(level: Int, max: Int) = (level * max / LEVELS.toFloat()).roundToInt()
 
 /** Where the sound comes out: hearing aid (Bluetooth on) or tablet speaker (Bluetooth off). */
 object Sound {
@@ -38,8 +44,7 @@ object Sound {
     /** What was asked for last; follows the real Bluetooth state once that changes. */
     var hearingAidOn by mutableStateOf(false); private set
     var connected by mutableStateOf(false); private set
-    var volume by mutableIntStateOf(0); private set
-    var maxVolume by mutableIntStateOf(15); private set
+    var level by mutableIntStateOf(0); private set
 
     fun init(context: Context) {
         app = context.applicationContext
@@ -79,8 +84,7 @@ object Sound {
 
     fun refresh() {
         connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothOutputs }
-        maxVolume = audio.getStreamMaxVolume(stream)
-        volume = audio.getStreamVolume(stream)
+        level = levelOf(audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream))
     }
 
     /** The volume buttons follow what she is hearing: the voice during a call, everything else otherwise. */
@@ -135,12 +139,17 @@ object Sound {
     /** Counts taps on "Leiser"/"Lauter", so the level is shown even when it is already at the end. */
     var presses by mutableIntStateOf(0); private set
 
-    fun louder() = adjust(AudioManager.ADJUST_RAISE)
-    fun quieter() = adjust(AudioManager.ADJUST_LOWER)
+    fun louder() = change(1)
+    fun quieter() = change(-1)
 
-    private fun adjust(direction: Int) {
-        audio.adjustStreamVolume(stream, direction, 0)
-        presses++
+    private fun change(by: Int) {
         refresh()
+        val s = stream
+        val wanted = volumeOf((level + by).coerceIn(0, LEVELS), audio.getStreamMaxVolume(s)).coerceAtLeast(audio.getStreamMinVolume(s))
+        runCatching { audio.setStreamVolume(s, wanted, 0) }
+        // Above a certain level Android first wants the hearing warning for headphones confirmed; this shows it.
+        if (by > 0 && audio.getStreamVolume(s) < wanted) runCatching { audio.setStreamVolume(s, wanted, AudioManager.FLAG_SHOW_UI) }
+        refresh()
+        presses++
     }
 }

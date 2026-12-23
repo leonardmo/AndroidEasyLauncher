@@ -109,7 +109,7 @@ class BarService : AccessibilityService() {
         if (height < dp(32)) return // swipe navigation: there is no button bar to replace
         val view = LinearLayout(this).apply {
             setPadding(dp(if (small) 3 else 10), dp(3), dp(if (small) 3 else 10), dp(3))
-            setBackgroundColor(0xFFF4F1EA.toInt())
+            setBackgroundColor(0xFFE3E7F0.toInt())
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, height,
@@ -155,8 +155,8 @@ class BarService : AccessibilityService() {
         val v = bar ?: return
         v.removeAllViews()
         val news = Notices.visible.size
-        val blue = 0xFF1D5196.toInt()
-        val green = 0xFF1A7440.toInt()
+        val blue = 0xFF0B57D0.toInt()
+        val green = 0xFF146C2E.toInt()
         val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
         if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) }
@@ -181,15 +181,14 @@ class BarService : AccessibilityService() {
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
     private fun button(parent: LinearLayout, label: String, icon: Int, color: Int?, onClick: () -> Unit) {
-        val ink = if (color == null) 0xFF163D70.toInt() else Color.WHITE
+        val ink = if (color == null) 0xFF073887.toInt() else Color.WHITE
         val shape = GradientDrawable().apply {
-            setColor(color ?: 0xFFE2E8F1.toInt())
-            cornerRadius = dp(14).toFloat()
-            if (color == null) setStroke(dp(1), 0xFFB2C4DB.toInt())
+            setColor(color ?: 0xFFC0D2ED.toInt())
+            cornerRadius = dp(24).toFloat()
         }
         val b = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = RippleDrawable(ColorStateList.valueOf(if (color == null) 0x331D5196 else 0x40FFFFFF), shape, null)
+            background = RippleDrawable(ColorStateList.valueOf(if (color == null) 0x330B57D0 else 0x40FFFFFF), shape, null)
             contentDescription = label
             // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet.
             addView(ImageView(context).apply {

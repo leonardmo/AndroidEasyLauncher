@@ -83,7 +83,7 @@ fun MessageScreen(notice: Notice) {
             n.lines.forEach { line ->
                 Text(
                     line,
-                    Modifier.padding(bottom = 10.dp).panel(20.dp, raised = false).padding(16.dp),
+                    Modifier.padding(bottom = 10.dp).panel(24.dp).padding(16.dp),
                     color = Ink, fontSize = 28.sp, lineHeight = 38.sp,
                 )
             }
@@ -267,7 +267,7 @@ fun WeatherScreen() {
         }
         Weather.advice(f)?.let {
             Text(
-                it, Modifier.padding(vertical = 8.dp).fillMaxWidth().background(Color(0xFFFFE9A8), RoundedCornerShape(14.dp)).padding(14.dp),
+                it, Modifier.padding(vertical = 8.dp).fillMaxWidth().background(Color(0xFFFFE9A8), RoundedCornerShape(24.dp)).padding(14.dp),
                 color = Ink, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             )
         }
@@ -293,7 +293,7 @@ private class Cell(val name: String, val code: Int, val temp: String, val rain: 
 
 @Composable
 private fun WeatherCell(c: Cell, modifier: Modifier) {
-    val box = modifier.fillMaxHeight().panel(20.dp, raised = false).padding(8.dp)
+    val box = modifier.fillMaxHeight().panel(24.dp).padding(8.dp)
     if (narrow()) Column(box, Arrangement.Center, Alignment.CenterHorizontally) {
         FitText(c.name, 19)
         FitText("${Weather.symbol(c.code)} ${c.temp}", 21)

@@ -205,7 +205,7 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
 @Composable
 private fun CallButton(text: String, color: Color, possible: Boolean, pressed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     if (!possible) return
-    PanelButton(onClick, modifier.fillMaxSize(), radius = 32.dp, fill = color, edge = deep(color), ink = Color.White, enabled = !pressed) {
+    PanelButton(onClick, modifier.fillMaxSize(), radius = 48.dp, fill = color, ink = Color.White, enabled = !pressed) {
         val icon = @Composable {
             Icon(
                 painterResource(if (color == Red) R.drawable.ic_hangup else R.drawable.ic_call), null,
@@ -214,7 +214,7 @@ private fun CallButton(text: String, color: Color, possible: Boolean, pressed: B
         }
         if (narrow()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
             icon()
-            FitText(text, 25)
+            FitText(text, 25, modifier = Modifier.padding(horizontal = 12.dp))
         } else Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             icon()
             FitText(text, 44)

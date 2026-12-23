@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -38,6 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -131,7 +135,7 @@ private fun MessageStrip() {
     val new = list.isNotEmpty()
     PanelButton(
         { if (list.size == 1) openMessage(context, list[0]) else Nav.go(Screen.Messages) }, Modifier.fillMaxWidth().height(60.dp),
-        fill = if (new) Red else Color.White, edge = if (new) deep(Red) else Color(0xFFDDD8CC), ink = if (new) Color.White else Soft,
+        fill = if (new) Red else Surface, ink = if (new) Color.White else Soft,
         enabled = new, align = Alignment.CenterStart,
     ) {
         Row(Modifier.padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -217,9 +221,9 @@ private fun tileNote(id: String): String? = when (id) {
 private fun tileColor(id: String) = when (id) {
     Tiles.PEOPLE, Tiles.WHATSAPP -> Green
     Tiles.DIAL, Tiles.ARD -> Blue
-    Tiles.RECENT, Tiles.TV -> Color(0xFF6A3FA0)
-    Tiles.HOTSPOT, Tiles.RADIO -> Color(0xFF0B6B74)
-    Tiles.ALARM, Tiles.ZDF -> Color(0xFFA8480C)
+    Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
+    Tiles.HOTSPOT, Tiles.RADIO -> Color(0xFF006A6A)
+    Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
     Tiles.PHOTOS -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
     else -> Slate
@@ -234,45 +238,47 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
     val label = spec.label ?: Apps.label(context, spec.id)
     val note = tileNote(spec.id)
     PanelButton(
-        { openTile(context, spec.id) }, modifier, radius = 22.dp, fill = solid ?: pale(color),
-        edge = if (badge > 0) Red else if (solid != null) deep(color) else edge(color), line = if (badge > 0) 3.dp else 1.5.dp,
+        { openTile(context, spec.id) }, modifier, radius = 32.dp, fill = solid ?: pale(color),
         ink = if (solid != null) Color.White else Ink, align = Alignment.TopStart,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(if (narrow() && spec.wide) 12.dp else 8.dp)) {
             val room = maxHeight
             val flat = room < 130.dp
-            // Wide tiles: symbol beside the word. Others: symbol above it. State or "1 neu" stands beside the symbol on low tiles.
+            // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
             if (flat) {
-                val state: (@Composable () -> Unit)? = if (badge > 0) ({ Badge(badge, 18) })
-                else if (note != null) ({ Text(note, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
+                val state: (@Composable () -> Unit)? = if (note != null) ({ Text(note, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                    TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color)
+                    Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
                     state?.invoke()
                 } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TilePicture(spec.id, (room - 33.dp).coerceIn(24.dp, 76.dp), plain = solid != null, color)
+                        Badged(badge) { TilePicture(spec.id, (room - 33.dp).coerceIn(24.dp, 76.dp), plain = solid != null, color) }
                         state?.invoke()
                     }
                     TileLabel(label, 24, 1, TextAlign.Center)
                 }
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                TilePicture(spec.id, 84.dp, plain = solid != null, color)
+                Badged(badge) { TilePicture(spec.id, 84.dp, plain = solid != null, color) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TileLabel(label, 22, if (note == null) 2 else 1, TextAlign.Center)
                     if (note != null) FitText(note, 19, FontWeight.Normal)
                 }
             }
-            if (badge > 0 && !flat) Box(Modifier.align(Alignment.TopEnd)) { Badge(badge, 18) }
         }
     }
 }
 
+/** The red number at the corner of a symbol, as on every phone. The symbol itself stays where it is. */
 @Composable
-private fun Badge(count: Int, size: Int) = Text(
-    "$count neu", Modifier.background(Red, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp),
-    color = Color.White, fontSize = size.sp, lineHeight = (size * 1.35f).sp, fontWeight = FontWeight.Bold,
-)
+private fun Badged(count: Int, picture: @Composable () -> Unit) = Box {
+    picture()
+    if (count > 0) Box(
+        Modifier.align(Alignment.TopEnd).offset(17.dp, (-5).dp).size(34.dp).background(Red, CircleShape)
+            .semantics { contentDescription = "$count neu" },
+        contentAlignment = Alignment.Center,
+    ) { Text(if (count > 9) "9+" else "$count", Modifier.clearAndSetSemantics {}, color = Color.White, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold) }
+}
 
 /** As large as possible without ever breaking a word in the middle. */
 @Composable
@@ -291,14 +297,10 @@ private fun TileLabel(label: String, max: Int, lines: Int, align: TextAlign) {
     }
 }
 
-/** [plain] is for strongly coloured tiles: the bare symbol, because the tile itself is the coloured surface. */
+/** The bare symbol, as large as it can be: the tile itself is the coloured surface. */
 @Composable
-private fun TileIcon(icon: Int, color: Color, size: Dp, plain: Boolean) {
-    if (plain) return Icon(painterResource(icon), null, Modifier.size(size), tint = Color.White)
-    Box(Modifier.size(size).background(color, RoundedCornerShape(size * 0.27f)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(size * 0.74f), tint = Color.White)
-    }
-}
+private fun TileIcon(icon: Int, color: Color, size: Dp, plain: Boolean) =
+    Icon(painterResource(icon), null, Modifier.size(size), tint = if (plain) Color.White else color)
 
 @Composable
 fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
@@ -355,7 +357,7 @@ private fun MessageList(modifier: Modifier) {
         if (list.isEmpty()) {
             val allowed = remember(Device.visits) { Notices.allowed(context) }
             Box(
-                Modifier.fillMaxSize().panel(24.dp, raised = false).padding(20.dp),
+                Modifier.fillMaxSize().panel(28.dp).padding(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -419,7 +421,7 @@ fun AllAppsScreen() {
             // A plain tap does nothing, so it cannot be opened by accident.
             Text(
                 if (phone) "Für Helfer\n(2 Sekunden halten)" else "Für Helfer: Einstellungen\n(2 Sekunden gedrückt halten)",
-                Modifier.padding(bottom = 10.dp).panel(16.dp, raised = false).pointerInput(Unit) {
+                Modifier.padding(bottom = 10.dp).panel(20.dp).pointerInput(Unit) {
                     detectTapGestures(onPress = {
                         if (withTimeoutOrNull(2000) { tryAwaitRelease() } == null) Nav.go(Screen.Settings)
                     })

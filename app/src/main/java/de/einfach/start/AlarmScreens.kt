@@ -43,7 +43,7 @@ fun AlarmListScreen() {
 
 @Composable
 private fun AlarmCard(a: Alarm, modifier: Modifier) {
-    Column(modifier.panel(24.dp).padding(14.dp), Arrangement.SpaceEvenly) {
+    Column(modifier.panel(28.dp).padding(14.dp), Arrangement.SpaceEvenly) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Text(a.time, color = if (a.on) Ink else Soft, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
             val at = nextRing(a, Device.now)

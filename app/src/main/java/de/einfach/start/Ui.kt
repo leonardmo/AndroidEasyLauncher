@@ -78,9 +78,8 @@ fun BigButton(
     val solid = strong ?: (color == Green || color == Red)
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp), enabled = enabled,
-        fill = if (!enabled) Color(0xFFEBE7DE) else if (solid) color else pale(color),
-        edge = if (!enabled) Color(0xFFDDD8CC) else if (solid) deep(color) else edge(color),
-        ink = if (!enabled) Color(0xFF6A6F7A) else if (solid) Color.White else deep(color),
+        fill = if (!enabled) OffFill else if (solid) color else pale(color),
+        ink = if (!enabled) OffInk else if (solid) Color.White else deep(color),
     ) {
         val symbol = @Composable { if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (narrow()) 44.dp else 38.dp)) }
         val words = @Composable {
@@ -140,7 +139,7 @@ fun BottomBar() {
         else done.plusElement(listOf(name))
     }
     if (groups.isEmpty()) return
-    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().panel(if (phone) 26.dp else 30.dp)) {
+    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().panel(36.dp)) {
         BoxWithConstraints(Modifier.padding(horizontal = if (phone) 8.dp else 12.dp, vertical = if (phone) 8.dp else 10.dp)) {
             // On a tablet held upright the two sound buttons get a row of their own.
             val sound = groups.filter { barGroup(it[0]) == 1 }
@@ -186,15 +185,15 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
     }
     if (!shown) return
     Row(
-        modifier.panel(24.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.panel(28.dp, Ink).padding(horizontal = 20.dp, vertical = 14.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_speaker), "Lautstärke", Modifier.size(34.dp), tint = Green)
+        Icon(painterResource(R.drawable.ic_speaker), "Lautstärke", Modifier.size(34.dp), tint = Color.White)
         val steps = 10
         val lit = if (Sound.volume == 0) 0 else (Sound.volume * steps / Sound.maxVolume.coerceAtLeast(1)).coerceAtLeast(1)
         Row(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
             repeat(steps) { i ->
-                Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp)).background(if (i < lit) Green else Color(0xFFDDD8CC)))
+                Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp)).background(if (i < lit) Color(0xFF7FDB95) else Color(0xFF4A4D57)))
             }
         }
     }
@@ -205,9 +204,8 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
 private fun BarButton(text: String, icon: Int, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false, onClick: () -> Unit) {
     if (!narrow()) return BigButton(text, modifier.heightIn(max = 76.dp), icon, enabled = enabled, strong = strong, onClick = onClick)
     PanelButton(
-        onClick, modifier.height(72.dp), radius = 18.dp, enabled = enabled,
-        fill = if (!enabled) Color(0xFFF4F1EA) else if (strong) Blue else pale(Blue),
-        edge = if (!enabled) Color(0xFFE4DFD4) else if (strong) deep(Blue) else edge(Blue),
+        onClick, modifier.height(72.dp), radius = 28.dp, enabled = enabled,
+        fill = if (!enabled) Color.Transparent else if (strong) Blue else pale(Blue),
         ink = if (!enabled) Color(0xFF6A6F7A) else if (strong) Color.White else deep(Blue),
     ) {
         Icon(painterResource(icon), text, Modifier.size(50.dp))
@@ -244,7 +242,7 @@ private fun SoundButton(hearing: Boolean, modifier: Modifier) {
 private fun Choice(text: String, note: String?, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
-        fill = if (active) Green else pale(Slate), edge = if (active) deep(Green) else edge(Slate), ink = if (active) Color.White else Ink,
+        fill = if (active) Green else pale(Slate), ink = if (active) Color.White else Ink,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -332,8 +330,8 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 /** White card used for everything that can be tapped and is not a plain button. */
 @Composable
-fun Card(modifier: Modifier = Modifier, rim: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
-    PanelButton(onClick, modifier, radius = 24.dp, edge = rim ?: Color(0xFFDDD8CC), line = if (rim == null) 1.5.dp else 3.dp, content = content)
+fun Card(modifier: Modifier = Modifier, tone: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
+    PanelButton(onClick, modifier, fill = tone?.let(::pale) ?: Surface, content = content)
 }
 
 /** The battery symbol every phone has: fuller is better, red means charge it, a flash means it is charging. */

@@ -79,7 +79,7 @@ fun RecentScreen() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(arrow), what, Modifier.size(30.dp), tint = if (missed) Red else Green)
-                        Text(ago(call.time), color = if (missed) Red else Soft, fontSize = 20.sp)
+                        Text(ago(call.time), color = if (missed) deep(Red) else Soft, fontSize = 20.sp)
                     }
                 }
             }

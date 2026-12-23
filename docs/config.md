@@ -21,7 +21,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 {
   "columns": 2,
   "tiles": [
-    { "id": "@people", "label": "Anrufen", "color": "#1A7440", "wide": true },
+    { "id": "@people", "label": "Anrufen", "color": "#146C2E", "wide": true },
     "@alarm",
     "@radio",
     "com.whatsapp",
@@ -38,7 +38,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
 | `columns` | Tiles per row; a wide tile takes two |
 | `bar` | Buttons at the bottom: `start`, `back`, `hearing`, `speaker`, `quieter`, `louder` |
-| `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (only "1 neu" on the tile of the app and on `@recent` for missed calls) |
+| `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (a red number on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |
 | `startButtonLeft` | Floating Start button in full-screen video on the left edge |

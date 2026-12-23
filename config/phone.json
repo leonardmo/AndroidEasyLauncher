@@ -5,7 +5,7 @@
   "bar": ["start", "back", "quieter", "louder"],
   "ringerAlwaysLoud": true,
   "tiles": [
-    { "id": "@people", "label": "Anrufen", "color": "#1A7440", "wide": true },
+    { "id": "@people", "label": "Anrufen", "color": "#146C2E", "wide": true },
     { "id": "@dial", "label": "Nummer" },
     { "id": "@recent", "label": "Zuletzt" },
     "com.whatsapp",

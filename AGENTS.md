@@ -25,6 +25,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
   Text needs a contrast of at least 4.5:1. The page itself stays plain (`Paper`).
+- Material 3, flat: surfaces differ by tone (`pale`/`deep`), never by border, gradient or shadow.
 - Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.
 - UI text is German, formal ("Sie"), short. No technical words, except on the helper's settings page.
 - If something fails, say so in words and offer the next step. Never leave her on a page without a way out.

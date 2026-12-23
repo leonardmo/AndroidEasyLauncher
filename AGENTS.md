@@ -1,0 +1,43 @@
+# Einfach Start
+
+A German home screen for people who need an accessible one and do not swipe, drag or long-press. One app, two devices:
+a tablet and a phone. Which layout is shown is data (`config/`), never a second code path or build.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `config/` | Default layouts, packed into the app as they are. `common.json`, then `phone.json` or `tablet.json` |
+| `app/src/main/java/de/einfach/start/` | The app, one package (component names must stay stable, see below) |
+| `Layout.kt`, `Config.kt` | Meaning of the config; loading, live reload, saving |
+| `HomeScreen.kt`, `Ui.kt`, `Glass.kt` | Home screen and tiles; shared building blocks; the glass look |
+| `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
+| `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
+| `Hotspot.kt`, `Sound.kt`, `Notices.kt`, `BarService.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, messages, bar over other apps, TeamViewer |
+| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `dev/` (emulators, UI driver) |
+| `docs/` | `config.md`, pictures |
+
+## Rules for the interface
+
+- Everything works with single taps. Nothing may need a swipe, drag, scroll or long press.
+- The same button does the same thing everywhere. Words on every button, never an icon alone.
+- UI text is German, formal ("Sie"), short. No technical words, except on the helper's settings page.
+- If something fails, say so in words and offer the next step. Never leave her on a page without a way out.
+- Phone and tablet share every screen. Use `narrow()` for arrangement only, not for different behaviour.
+
+## Technical rules
+
+- `targetSdk` stays 32: from 33 on Android ignores `BluetoothAdapter.enable()/disable()`. `minSdk` stays 31
+  (Galaxy S10, Android 12), so newer APIs need a version check.
+- Do not rename or move `MainActivity`, `BarService` or `NoticeService`: Android stores these names when the
+  home app, accessibility service and notification access are granted, and a new name loses the grant.
+- Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
+- New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.
+- Never place emergency calls in tests.
+
+## Checking
+
+`./gradlew testDebugUnitTest assembleDebug`, then try it on both `scripts/dev/emulator.sh phone` and `tablet`.
+Real devices: always name the serial, and check the model first.
+
+No names, serials, towns or phone numbers of real people in tracked files.

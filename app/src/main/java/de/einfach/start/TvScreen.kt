@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,21 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.delay
 
-private class Channel(val name: String, val stream: String, val app: String, val page: String)
-
-/** The broadcasters' own public streams (free, viewable in Germany). If one moves, "page" still works. */
-private val channels = listOf(
-    Channel(
-        "Das Erste", "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8",
-        Tiles.ARD, "https://www.ardmediathek.de/",
-    ),
-    Channel(
-        "ZDF", "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8",
-        Tiles.ZDF, "https://www.zdf.de/live-tv",
-    ),
-)
-
-private enum class Playing { Loading, Running, Failed }
+private enum class TvState { Loading, Running, Failed }
 
 /** Live television inside the launcher, so the bottom bar with hearing aid and volume stays in reach. */
 @Composable
@@ -60,8 +48,10 @@ fun TvScreen() {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var attempt by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
-    var state by remember { mutableStateOf(Playing.Loading) }
-    val channel = channels[selected]
+    var state by remember { mutableStateOf(TvState.Loading) }
+    // The broadcasters' own public streams (free, viewable in Germany); if one moves, change it in the config.
+    val channels = Config.now.channels
+    val channel = channels.getOrNull(selected) ?: channels.firstOrNull() ?: return Info("Keine Sender eingetragen.")
 
     // Off when she leaves, fresh and live again when she returns.
     LifecycleStartEffect(Unit) {
@@ -69,34 +59,33 @@ fun TvScreen() {
         onStopOrDispose { visible = false }
     }
     LaunchedEffect(selected, attempt, visible) {
-        state = Playing.Loading
+        state = TvState.Loading
         delay(20_000)
-        if (state == Playing.Loading) state = Playing.Failed
+        if (state == TvState.Loading) state = TvState.Failed
     }
 
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.width(210.dp), Arrangement.spacedBy(14.dp)) {
-            channels.forEachIndexed { i, c ->
-                BigButton(
-                    c.name, Modifier.fillMaxWidth().weight(1f, fill = false),
-                    color = if (i == selected) Green else Blue, note = if (i == selected) "✓ läuft" else "einschalten",
-                ) {
-                    selected = i
-                    attempt++
-                }
+    val buttons = @Composable { m: Modifier ->
+        channels.forEachIndexed { i, c ->
+            BigButton(
+                c.name, m, color = if (c == channel) Green else Blue, note = if (c == channel) "✓ läuft" else "einschalten",
+            ) {
+                selected = i
+                attempt++
             }
         }
+    }
+    val picture = @Composable { m: Modifier ->
         Box(
-            Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Color.Black),
+            m.clip(RoundedCornerShape(24.dp)).background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            if (visible && state != Playing.Failed) key(selected, attempt) {
+            if (visible && state != TvState.Failed) key(selected, attempt) {
                 AndroidView(
                     factory = { c: Context ->
                         VideoView(c).apply {
                             keepScreenOn = true
-                            setOnPreparedListener { state = Playing.Running; start() }
-                            setOnErrorListener { _, _, _ -> state = Playing.Failed; true }
+                            setOnPreparedListener { state = TvState.Running; start() }
+                            setOnErrorListener { _, _, _ -> state = TvState.Failed; true }
                             setOnCompletionListener { attempt++ }
                             setVideoURI(Uri.parse(channel.stream))
                         }
@@ -106,22 +95,29 @@ fun TvScreen() {
                 )
             }
             when (state) {
-                Playing.Running -> Unit
-                Playing.Loading -> Text("${channel.name} wird geladen …", color = Color.White, fontSize = 30.sp)
-                Playing.Failed -> Column(
+                TvState.Running -> Unit
+                TvState.Loading -> Text("${channel.name} wird geladen …", color = Color.White, fontSize = 30.sp)
+                TvState.Failed -> Column(
                     Modifier.padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
                 ) {
                     Text(
                         if (Device.online) "${channel.name} kann gerade nicht gezeigt werden." else "Kein Internet.",
                         color = Color.White, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center,
                     )
-                    BigButton("Noch einmal versuchen", Modifier.width(420.dp), color = Green) { attempt++ }
-                    BigButton("In der App ansehen", Modifier.width(420.dp)) {
+                    BigButton("Noch einmal versuchen", Modifier.widthIn(max = 420.dp).fillMaxWidth(), color = Green) { attempt++ }
+                    BigButton("In der App ansehen", Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                         val link = Intent(Intent.ACTION_VIEW, Uri.parse(channel.page)).setPackage(channel.app)
                         if (!Apps.start(context, link)) Nav.go(Screen.Missing(channel.app))
                     }
                 }
             }
         }
+    }
+    if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
+        picture(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(min = 260.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
+    } else Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.width(210.dp), Arrangement.spacedBy(14.dp)) { buttons(Modifier.fillMaxWidth().weight(1f, fill = false)) }
+        picture(Modifier.weight(1f).fillMaxSize())
     }
 }

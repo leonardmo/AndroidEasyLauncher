@@ -1,0 +1,47 @@
+{
+  "textScale": 1.0,
+  "barInApps": true,
+  "startButtonLeft": false,
+  "weatherPlace": null,
+  "callsOnSpeaker": false,
+  "ringerAlwaysLoud": false,
+  "alarm": { "snoozeMinutes": 10, "radioMinutesBeforeTone": 3 },
+  "radioStations": [
+    { "name": "WDR 4", "stream": "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3" },
+    { "name": "WDR 2", "stream": "https://wdr-wdr2-rheinland.icecastssl.wdr.de/wdr/wdr2/rheinland/mp3/128/stream.mp3" },
+    { "name": "WDR 5", "stream": "https://wdr-wdr5-live.icecastssl.wdr.de/wdr/wdr5/live/mp3/128/stream.mp3" },
+    { "name": "WDR 3", "stream": "https://wdr-wdr3-live.icecastssl.wdr.de/wdr/wdr3/live/mp3/256/stream.mp3" },
+    { "name": "1LIVE", "stream": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3" },
+    { "name": "Deutschlandfunk", "stream": "https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3" }
+  ],
+  "tvChannels": [
+    {
+      "name": "Das Erste",
+      "stream": "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8",
+      "app": "de.swr.avp.ard",
+      "page": "https://www.ardmediathek.de/"
+    },
+    {
+      "name": "ZDF",
+      "stream": "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8",
+      "app": "com.zdf.android.mediathek",
+      "page": "https://www.zdf.de/live-tv"
+    }
+  ],
+  "mutedApps": [
+    "android",
+    "com.android.systemui",
+    "com.android.settings",
+    "com.android.vending",
+    "com.google.android.gms",
+    "com.google.android.googlequicksearchbox",
+    "com.samsung.android.app.tips",
+    "com.samsung.android.lool",
+    "com.sec.android.app.samsungapps",
+    "com.wssyncmldm",
+    "com.samsung.android.app.omcagent",
+    "com.samsung.android.themestore",
+    "com.samsung.android.scloud",
+    "com.samsung.android.mobileservice"
+  ]
+}

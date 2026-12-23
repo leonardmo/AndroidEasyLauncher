@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,10 @@ val Blue = Color(0xFF1558A0)
 val Green = Color(0xFF137545)
 val Red = Color(0xFFB3261E)
 
+/** Phone-sized: things stand below instead of beside each other. */
+@Composable
+fun narrow() = LocalConfiguration.current.screenWidthDp < 600
+
 /** The one button look of the whole app: filled, icon plus word, never an icon alone. */
 @Composable
 fun BigButton(
@@ -60,6 +65,7 @@ fun BigButton(
     color: Color = Blue,
     enabled: Boolean = true,
     note: String? = null,
+    size: Int = 24,
     onClick: () -> Unit,
 ) {
     GlassButton(
@@ -75,7 +81,7 @@ fun BigButton(
                 Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
-                FitText(text, 24)
+                FitText(text, size)
                 if (note != null) FitText(note, 17, FontWeight.Normal)
             }
         }
@@ -94,7 +100,8 @@ fun FitText(text: String, max: Int, weight: FontWeight = FontWeight.Bold, lines:
 
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(bottom = 10.dp), color = Ink, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+    val size = if (narrow()) 28 else 36
+    Text(text, modifier.padding(bottom = 10.dp), color = Ink, fontSize = size.sp, lineHeight = (size * 1.17f).sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -102,23 +109,32 @@ fun Info(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, color = Ink, fontSize = 26.sp, lineHeight = 36.sp)
 }
 
-/** Same bar, same places, on every screen. */
+/** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */
+fun barGroup(name: String) = when (name) {
+    "start", "back" -> 0
+    "hearing", "speaker" -> 1
+    else -> 2
+}
+
+/** Same bar, same places, on every screen. Which buttons it has comes from "bar" in the config. */
 @Composable
 fun BottomBar() {
-    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().glass(34.dp)) {
-        BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            if (maxWidth > 1000.dp) {
-                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    NavButtons(Modifier.weight(0.9f))
-                    SoundButtons(Modifier.weight(1.25f))
-                    VolumeButtons(Modifier.weight(1f))
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoundButtons(Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        NavButtons(Modifier.weight(1f))
-                        VolumeButtons(Modifier.weight(1f))
+    val phone = narrow()
+    val groups = Config.now.bar.fold(emptyList<List<String>>()) { done, name ->
+        if (done.isNotEmpty() && barGroup(done.last()[0]) == barGroup(name)) done.dropLast(1).plusElement(done.last() + name)
+        else done.plusElement(listOf(name))
+    }
+    if (groups.isEmpty()) return
+    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().glass(if (phone) 28.dp else 34.dp)) {
+        BoxWithConstraints(Modifier.padding(horizontal = if (phone) 8.dp else 12.dp, vertical = if (phone) 8.dp else 10.dp)) {
+            // On a tablet held upright the two sound buttons get a row of their own.
+            val sound = groups.filter { barGroup(it[0]) == 1 }
+            val lines = if (sound.isEmpty() || (maxWidth > 1000.dp && !phone)) listOf(groups)
+            else listOf(sound, groups - sound.toSet()).filter { it.isNotEmpty() }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                lines.forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (line.size > 2) 28.dp else 20.dp)) {
+                        line.forEach { g -> BarGroup(g, Modifier.weight(g.size * if (barGroup(g[0]) == 1) 1.25f else 1f)) }
                     }
                 }
             }
@@ -127,16 +143,46 @@ fun BottomBar() {
 }
 
 @Composable
-private fun NavButtons(modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigButton("Start", Modifier.weight(1f), R.drawable.ic_home) { Nav.home() }
-        BigButton("Zurück", Modifier.weight(1f), R.drawable.ic_back, enabled = !Nav.atHome) { Nav.back() }
+private fun BarGroup(names: List<String>, modifier: Modifier) {
+    Column(modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
+            names.forEach { name ->
+                val m = Modifier.weight(1f)
+                when (name) {
+                    "start" -> BarButton("Start", R.drawable.ic_home, null, m) { Nav.home() }
+                    "back" -> BarButton("Zurück", R.drawable.ic_back, null, m, !Nav.atHome) { Nav.back() }
+                    "hearing", "speaker" -> SoundButton(name == "hearing", m)
+                    "quieter" -> BarButton("Leiser", null, "–", m) { Sound.quieter() }
+                    "louder" -> BarButton("Lauter", null, "+", m) { Sound.louder() }
+                }
+            }
+        }
+        if (barGroup(names[0]) == 2) LinearProgressIndicator(
+            progress = { if (Sound.maxVolume > 0) Sound.volume.toFloat() / Sound.maxVolume else 0f },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
+            color = Green, trackColor = Color(0x33203A55), drawStopIndicator = {},
+        )
+    }
+}
+
+@Composable
+private fun BarButton(text: String, icon: Int?, sign: String?, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    if (!narrow()) return BigButton(listOfNotNull(sign, text).joinToString(" "), modifier.heightIn(max = 76.dp), icon, enabled = enabled, onClick = onClick)
+    GlassButton(
+        onClick, modifier.height(72.dp), radius = 20.dp, tint = if (enabled) Blue else null, enabled = enabled,
+        contentColor = if (enabled) Color.White else Color(0xFF7C8290),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) Icon(painterResource(icon), null, Modifier.size(32.dp))
+            else Text(sign.orEmpty(), fontSize = 32.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+            FitText(text, 18)
+        }
     }
 }
 
 /** Two buttons instead of one switch: each always does the same thing, the green one is active. */
 @Composable
-private fun SoundButtons(modifier: Modifier) {
+private fun SoundButton(hearing: Boolean, modifier: Modifier) {
     val on = Sound.hearingAidOn
     val connected = Sound.connected
     var waited by remember { mutableStateOf(false) }
@@ -145,21 +191,19 @@ private fun SoundButtons(modifier: Modifier) {
         delay(25_000)
         waited = true
     }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Choice(
-            "Hörgerät",
-            when {
-                !on -> "ist aus"
-                connected -> "✓ verbunden"
-                waited -> "nicht gefunden"
-                else -> "wird gesucht …"
-            },
-            R.drawable.ic_hearing, on, Modifier.weight(1f),
-        ) { Sound.useHearingAid(true) }
-        Choice(
-            "Lautsprecher", if (on && connected) "ist aus" else "✓ Ton kommt hier", R.drawable.ic_speaker, !on, Modifier.weight(1f),
-        ) { Sound.useHearingAid(false) }
-    }
+    if (hearing) Choice(
+        "Hörgerät",
+        when {
+            !on -> "ist aus"
+            connected -> "✓ verbunden"
+            waited -> "nicht gefunden"
+            else -> "wird gesucht …"
+        },
+        R.drawable.ic_hearing, on, modifier,
+    ) { Sound.useHearingAid(true) }
+    else Choice(
+        "Lautsprecher", if (on && connected) "ist aus" else "✓ Ton kommt hier", R.drawable.ic_speaker, !on, modifier,
+    ) { Sound.useHearingAid(false) }
 }
 
 @Composable
@@ -181,28 +225,14 @@ private fun Choice(text: String, note: String, icon: Int, active: Boolean, modif
     }
 }
 
-@Composable
-private fun VolumeButtons(modifier: Modifier) {
-    val level = if (Sound.maxVolume > 0) Sound.volume.toFloat() / Sound.maxVolume else 0f
-    Column(modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigButton("– Leiser", Modifier.weight(1f).heightIn(max = 76.dp)) { Sound.quieter() }
-            BigButton("+ Lauter", Modifier.weight(1f).heightIn(max = 76.dp)) { Sound.louder() }
-        }
-        LinearProgressIndicator(
-            progress = { level }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
-            color = Green, trackColor = Color(0x33203A55), drawStopIndicator = {},
-        )
-    }
-}
-
 /** A grid that never scrolls: more entries mean more pages, turned with two labelled buttons. */
 @Composable
-fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, cell: @Composable (T, Modifier) -> Unit) {
+fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, phoneRows: Int = 3, cell: @Composable (T, Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
-        val columns = if (landscape) wide else (wide - 1).coerceAtLeast(2)
-        val lines = if (landscape) rows else rows + 1
+        val phone = narrow()
+        val columns = if (phone) phoneColumns else if (landscape) wide else (wide - 1).coerceAtLeast(2)
+        val lines = if (phone) phoneRows else if (landscape) rows else rows + 1
         val size = columns * lines
         val pages = ((items.size + size - 1) / size).coerceAtLeast(1)
         var page by rememberSaveable { mutableIntStateOf(0) }
@@ -213,8 +243,8 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, cell: @Composable (T, Mo
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (c in 0 until columns) {
                         val m = Modifier.weight(1f).fillMaxHeight()
-                        val item = content.getOrNull(r * columns + c)
-                        if (item != null) cell(item, m) else Spacer(m)
+                        val i = r * columns + c
+                        if (i < content.size) cell(content[i], m) else Spacer(m)
                     }
                 }
             }
@@ -231,7 +261,13 @@ fun PageButtons(
     back: String, next: String, middle: String, canBack: Boolean, canNext: Boolean,
     onBack: () -> Unit, onNext: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    if (narrow()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(middle, Modifier.padding(bottom = 6.dp), color = Ink, fontSize = 20.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigButton("◀ $back", Modifier.weight(1f), enabled = canBack, size = 19, onClick = onBack)
+            BigButton("$next ▶", Modifier.weight(1f), enabled = canNext, size = 19, onClick = onNext)
+        }
+    } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         BigButton("◀  $back", Modifier.weight(1f), enabled = canBack, onClick = onBack)
         Text(middle, Modifier.weight(0.7f), color = Ink, fontSize = 22.sp, textAlign = TextAlign.Center)
         BigButton("$next  ▶", Modifier.weight(1f), enabled = canNext, onClick = onNext)
@@ -248,10 +284,10 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
         if (state.maxValue in 1 until Int.MAX_VALUE) {
             val step = (state.viewportSize * 0.8f).toInt()
             Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
-                BigButton("▲  Weiter oben", Modifier.weight(1f), enabled = state.canScrollBackward) {
+                BigButton("▲  Weiter oben", Modifier.weight(1f), size = 20, enabled = state.canScrollBackward) {
                     scope.launch { state.animateScrollTo(state.value - step) }
                 }
-                BigButton("▼  Weiter unten", Modifier.weight(1f), enabled = state.canScrollForward) {
+                BigButton("▼  Weiter unten", Modifier.weight(1f), size = 20, enabled = state.canScrollForward) {
                     scope.launch { state.animateScrollTo(state.value + step) }
                 }
             }
@@ -261,6 +297,6 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 /** White card used for everything that can be tapped and is not a plain button. */
 @Composable
-fun Card(modifier: Modifier = Modifier, rim: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
-    GlassButton(onClick, modifier, radius = 28.dp, rim = rim, content = content)
+fun Card(modifier: Modifier = Modifier, rim: Color? = null, tint: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
+    GlassButton(onClick, modifier, radius = 28.dp, tint = tint, rim = rim, content = content)
 }

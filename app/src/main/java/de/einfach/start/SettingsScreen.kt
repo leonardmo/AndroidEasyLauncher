@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -51,7 +52,7 @@ fun SettingsScreen() {
                 Triple("Als Startbildschirm festlegen", context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)) {
                     role.launch(context.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME))
                 },
-                Triple("Bluetooth, Kontakte, Anrufe und Fotos", permissions.all { has(context, it) }) { ask.launch(permissions) },
+                Triple("Bluetooth, Kontakte, Telefon und Fotos", permissions.all { has(context, it) }) { ask.launch(permissions) },
                 Triple("Nachrichten anzeigen (Benachrichtigungszugriff)", Notices.allowed(context)) {
                     Apps.start(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     Unit
@@ -64,46 +65,52 @@ fun SettingsScreen() {
                     Apps.start(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                     Unit
                 },
+                Triple("Hotspot schalten (Systemeinstellungen ändern)", Hotspot.allowed(context)) {
+                    Apps.start(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
+                    Unit
+                },
             )
         }.forEach { (label, ok, action) ->
             Line(if (ok) "✓  $label" else "✗  $label") { if (!ok) TextButton(action) { Small("Erlauben") } }
         }
 
-        Section("2. Ort für das Wetter: ${Prefs.place?.name ?: "fehlt"}")
+        Section("2. Ort für das Wetter: ${Config.now.place?.name ?: "fehlt"}")
         PlaceSearch()
 
-        Section("3. Kacheln auf der Startseite (${Prefs.tiles.size} von ${Prefs.MAX_TILES})")
+        val tiles = Config.now.tiles
+        Section("3. Kacheln auf der Startseite (${tiles.size})")
         val apps = remember(Device.visits) { Apps.all(context) }
-        Prefs.tiles.forEachIndexed { i, id ->
-            Line("${i + 1}. ${Apps.label(context, id)}") {
-                TextButton({ Prefs.saveTiles(Prefs.tiles.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) { Small("Nach vorn") }
-                TextButton({ Prefs.saveTiles(Prefs.tiles - id) }) { Small("Entfernen") }
+        tiles.forEachIndexed { i, t ->
+            Line("${i + 1}. ${t.label ?: Apps.label(context, t.id)}") {
+                TextButton({ Config.saveTiles(tiles.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) { Small("Nach vorn") }
+                TextButton({ Config.saveTiles(tiles.map { if (it.id == t.id) it.copy(wide = !it.wide) else it }) }) { Small(if (t.wide) "Schmal" else "Breit") }
+                TextButton({ Config.saveTiles(tiles - t) }, enabled = t.id != Tiles.ALL) { Small("Entfernen") }
             }
         }
         var adding by remember { mutableStateOf(false) }
         TextButton({ adding = !adding }) { Small(if (adding) "Liste schließen" else "Kachel hinzufügen …") }
         if (adding) {
-            (Tiles.builtIn + apps.map { it.pkg }).filter { it !in Prefs.tiles }.forEach { id ->
+            (Tiles.builtIn + apps.map { it.pkg }).filter { id -> tiles.none { it.id == id } }.forEach { id ->
                 Line(Apps.label(context, id)) {
-                    TextButton({ Prefs.saveTiles(Prefs.tiles + id) }, enabled = Prefs.tiles.size < Prefs.MAX_TILES) { Small("Hinzufügen") }
+                    TextButton({ Config.saveTiles(tiles.dropLast(1) + TileSpec(id) + tiles.last()) }) { Small("Hinzufügen") }
                 }
             }
         }
 
         Section("4. Nachrichten anzeigen von")
-        val senders = (Prefs.seen + Tiles.WHATSAPP).sortedBy { Apps.label(context, it).lowercase() }
+        val senders = (Config.seen + Tiles.WHATSAPP).sortedBy { Apps.label(context, it).lowercase() }
         senders.forEach { pkg ->
-            Line(Apps.label(context, pkg)) { Switch(pkg !in Prefs.muted, { Prefs.setMuted(pkg, !it) }) }
+            Line(Apps.label(context, pkg)) { Switch(pkg !in Config.now.muted, { Config.setMuted(pkg, !it) }) }
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 
         Section("5. Knopfleiste und Start-Knopf in anderen Apps")
-        Line("Anzeigen") { Switch(Prefs.homeButton, { Prefs.saveHomeButton(it, Prefs.homeButtonLeft) }) }
-        Line("Am linken statt am rechten Rand") { Switch(Prefs.homeButtonLeft, { Prefs.saveHomeButton(Prefs.homeButton, it) }) }
+        Line("Anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
+        Line("Am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
 
         Section("6. Anruf üben")
-        Small("Zeigt den Anruf-Bildschirm, ohne dass jemand angerufen wird. Bei 10 Sekunden bleibt Zeit, das Tablet auszuschalten.")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Small("Zeigt den Anruf-Bildschirm, ohne dass jemand angerufen wird. Bei 10 Sekunden bleibt Zeit, den Bildschirm auszuschalten.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Calls.practice(context, 0) }) { Small("Probeanruf jetzt") }
             TextButton({ Calls.practice(context, 10) }) { Small("Probeanruf in 10 Sekunden") }
         }
@@ -119,18 +126,27 @@ fun SettingsScreen() {
         TextButton({ if (!Apps.launch(context, RemoteHelp.HOST)) Nav.go(Screen.Missing(RemoteHelp.HOST)) }) { Small("TeamViewer Host öffnen") }
 
         Section("8. Android")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }) { Small("Android-Einstellungen") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Small("Hörgerät koppeln (Bluetooth)") }
+            TextButton({ Hotspot.openSettings() }) { Small("Hotspot: Name und Passwort") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
+        }
+
+        Section("9. Konfigurationsdatei")
+        Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
+        Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
+        var sure by remember { mutableStateOf(false) }
+        TextButton({ if (sure) Config.reset(); sure = !sure }) {
+            Small(if (sure) "Wirklich alles auf den Grundzustand setzen?" else "Auf den Grundzustand zurücksetzen …")
         }
     }
 }
 
 private val permissions = arrayOf(
     Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.READ_CONTACTS,
-    Manifest.permission.CALL_PHONE, Manifest.permission.READ_EXTERNAL_STORAGE,
-)
+    Manifest.permission.READ_EXTERNAL_STORAGE,
+) + Phone.permissions
 
 @Composable
 private fun PlaceSearch() {
@@ -151,7 +167,7 @@ private fun PlaceSearch() {
     found.forEach { p ->
         Line(p.name) {
             TextButton({
-                Prefs.savePlace(p)
+                Config.savePlace(p)
                 Weather.refresh(true)
                 found = emptyList()
                 text = ""

@@ -35,7 +35,7 @@ object Weather {
     fun init(@Suppress("UNUSED_PARAMETER") context: Context) = refresh()
 
     fun refresh(force: Boolean = false) {
-        val place = Prefs.place ?: return
+        val place = Config.now.place ?: return
         val old = forecast
         val fresh = old != null && old.place == place &&
             SystemClock.elapsedRealtime() - old.loadedAt < 20 * 60_000
@@ -44,7 +44,7 @@ object Weather {
             val result = runCatching { load(place) }
             main.post {
                 failed = result.isFailure
-                result.onSuccess { if (Prefs.place == place) forecast = it }
+                result.onSuccess { if (Config.now.place == place) forecast = it }
             }
         }
     }

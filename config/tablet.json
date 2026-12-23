@@ -1,0 +1,18 @@
+{
+  "device": "tablet",
+  "columns": 5,
+  "messages": "list",
+  "bar": ["start", "back", "hearing", "speaker", "quieter", "louder"],
+  "tiles": [
+    "@people",
+    "com.whatsapp",
+    "@weather",
+    "@tv",
+    "com.zdf.android.mediathek",
+    "de.swr.avp.ard",
+    "@photos",
+    "@camera",
+    "com.openai.chatgpt",
+    "@all"
+  ]
+}

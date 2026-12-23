@@ -26,11 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 
 sealed interface Screen {
     data object Home : Screen
     data class Message(val notice: Notice) : Screen
+    data object Messages : Screen
     data object People : Screen
+    data object Dial : Screen
+    data object Recent : Screen
+    data object Radio : Screen
+    data object AlarmList : Screen
+    data class AlarmEdit(val alarm: Alarm, val step: AlarmStep) : Screen
     data class OnePerson(val person: Person) : Screen
     data object Weather : Screen
     data object Photos : Screen
@@ -48,6 +57,8 @@ object Nav {
 
     fun go(s: Screen) { stack.add(s) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** Same page with changed content, so "Zurück" does not undo every single tap. */
+    fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
@@ -58,6 +69,14 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
+            LaunchedEffect(Unit) {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        Config.reload()
+                        delay(1000)
+                    }
+                }
+            }
             MaterialTheme(lightColorScheme(primary = Blue, onSurface = Ink)) { StartApp() }
         }
     }
@@ -103,17 +122,23 @@ class MainActivity : ComponentActivity() {
 private fun StartApp() {
     // Our text is already large; a huge system font on top would push buttons off the screen.
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, 1.15f))) {
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, 1.15f) * Config.now.textScale)) {
         BackHandler { Nav.back() }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding()) {
-            Box(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Box(Modifier.weight(1f).padding(horizontal = if (narrow()) 12.dp else 20.dp, vertical = if (narrow()) 8.dp else 12.dp)) {
                 val screen = Nav.current
                 key(screen::class) {
                     when (screen) {
                         Screen.Home -> HomeScreen()
                         is Screen.Message -> MessageScreen(screen.notice)
+                        Screen.Messages -> MessagesScreen()
                         Screen.People -> PeopleScreen()
+                        Screen.Dial -> DialScreen()
+                        Screen.Recent -> RecentScreen()
+                        Screen.Radio -> RadioScreen()
+                        Screen.AlarmList -> AlarmListScreen()
+                        is Screen.AlarmEdit -> AlarmEditScreen(screen.alarm, screen.step)
                         is Screen.OnePerson -> PersonScreen(screen.person)
                         Screen.Weather -> WeatherScreen()
                         Screen.Photos -> PhotosScreen()

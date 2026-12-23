@@ -30,7 +30,7 @@ object Notices {
     var service: NoticeService? = null
 
     /** What the user sees: without the apps the helper has muted. */
-    val visible get() = all.filter { it.pkg !in Prefs.muted }
+    val visible get() = all.filter { it.pkg !in Config.now.muted }
 
     fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)
 
@@ -100,6 +100,7 @@ class NoticeService : NotificationListenerService() {
     private fun ringing(sbn: StatusBarNotification): Ringing? {
         val n = sbn.notification
         if (sbn.packageName == packageName || n.category != Notification.CATEGORY_CALL) return null
+        if (Phone.handles(this, sbn.packageName)) return null
         val extras = n.extras
         fun action(vararg words: String) = n.actions?.firstOrNull { a ->
             words.any { a.title?.contains(it, ignoreCase = true) == true }
@@ -118,7 +119,7 @@ class NoticeService : NotificationListenerService() {
         val photo = runCatching {
             (n.getLargeIcon() ?: person?.icon)?.loadDrawable(this)?.toBitmap(600, 600)?.asImageBitmap()
         }.getOrNull()
-        return Ringing(sbn.key, name.toString(), Apps.label(this, sbn.packageName), photo, answer, decline)
+        return Ringing(sbn.key, name.toString(), Apps.label(this, sbn.packageName), photo, { Notices.send(it, answer) }, { Notices.send(it, decline) })
     }
 
     @Suppress("DEPRECATION")
@@ -142,7 +143,7 @@ class NoticeService : NotificationListenerService() {
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.takeIf { it.isNotBlank() },
         )
         if (title.isBlank() && lines.isEmpty()) return null
-        Prefs.markSeen(sbn.packageName)
+        Config.markSeen(sbn.packageName)
         return Notice(
             sbn.key, sbn.packageName, Apps.label(this, sbn.packageName), title, lines, sbn.postTime, call,
             n.contentIntent,

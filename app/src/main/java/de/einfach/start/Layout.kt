@@ -1,0 +1,109 @@
+package de.einfach.start
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Place(val name: String, val lat: Double, val lon: Double)
+data class Station(val name: String, val stream: String)
+data class Channel(val name: String, val stream: String, val app: String, val page: String)
+
+/** [color] fills the whole tile; [wide] gives it two columns. Both optional, like [label]. */
+data class TileSpec(val id: String, val label: String? = null, val color: Long? = null, val wide: Boolean = false)
+
+/** Everything config/(any).json can say. docs/config.md explains each field. */
+data class Layout(
+    val phone: Boolean = false,
+    val columns: Int = 5,
+    val tiles: List<TileSpec> = listOf(TileSpec(Tiles.ALL)),
+    val bar: List<String> = emptyList(),
+    val messageStrip: Boolean = false,
+    val textScale: Float = 1f,
+    val place: Place? = null,
+    val muted: Set<String> = emptySet(),
+    val barInApps: Boolean = true,
+    val startButtonLeft: Boolean = false,
+    val callsOnSpeaker: Boolean = false,
+    val ringerAlwaysLoud: Boolean = false,
+    val channels: List<Channel> = emptyList(),
+    val stations: List<Station> = emptyList(),
+    val snoozeMinutes: Int = 10,
+    val radioMinutes: Int = 3,
+)
+
+/** Later objects win, field by field. A field set to null counts as "not set". */
+fun mergeConfig(vararg layers: JSONObject): JSONObject {
+    val out = JSONObject()
+    layers.forEach { layer -> layer.keys().forEach { k -> if (!layer.isNull(k)) out.put(k, layer.get(k)) } }
+    return out
+}
+
+/** Strict on purpose: a typo is reported instead of silently producing a strange screen. */
+fun parseLayout(o: JSONObject): Layout {
+    val tiles = o.getJSONArray("tiles").items().map { t ->
+        if (t is JSONObject) TileSpec(
+            t.getString("id"), t.optString("label").ifBlank { null },
+            t.optString("color").ifBlank { null }?.let(::parseColor), t.optBoolean("wide"),
+        ) else TileSpec(t as String)
+    }.distinctBy { it.id }
+    val bar = o.getJSONArray("bar").items().map { it as String }
+    bar.firstOrNull { it !in barButtons }?.let { error("Unbekannter Knopf in \"bar\": $it") }
+    tiles.firstOrNull { it.id.startsWith("@") && it.id !in Tiles.builtIn && it.id != Tiles.ALL }
+        ?.let { error("Unbekannte Kachel: ${it.id}") }
+    val alarm = o.optJSONObject("alarm") ?: JSONObject()
+    return Layout(
+        phone = o.getString("device") == "phone",
+        columns = o.optInt("columns", 5).coerceIn(1, 8),
+        // Without "Alle Apps" nobody could reach the settings any more.
+        tiles = if (tiles.any { it.id == Tiles.ALL }) tiles else tiles + TileSpec(Tiles.ALL),
+        bar = bar,
+        messageStrip = o.optString("messages") == "strip",
+        textScale = o.optDouble("textScale", 1.0).toFloat().coerceIn(0.7f, 1.6f),
+        place = o.optJSONObject("weatherPlace")
+            ?.let { Place(it.getString("name"), it.getDouble("lat"), it.getDouble("lon")) },
+        muted = o.optJSONArray("mutedApps")?.items()?.map { it as String }?.toSet().orEmpty(),
+        barInApps = o.optBoolean("barInApps", true),
+        startButtonLeft = o.optBoolean("startButtonLeft"),
+        callsOnSpeaker = o.optBoolean("callsOnSpeaker"),
+        ringerAlwaysLoud = o.optBoolean("ringerAlwaysLoud"),
+        channels = o.objects("tvChannels").map {
+            Channel(it.getString("name"), it.getString("stream"), it.optString("app"), it.optString("page"))
+        },
+        stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) },
+        snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
+        radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),
+    )
+}
+
+val barButtons = setOf("start", "back", "hearing", "speaker", "quieter", "louder")
+
+/** Fills rows from left to right; a wide tile that no longer fits starts the next row. */
+fun tileRows(tiles: List<TileSpec>, columns: Int): List<List<TileSpec>> {
+    val rows = mutableListOf(mutableListOf<TileSpec>())
+    var used = 0
+    for (t in tiles) {
+        val span = t.span(columns)
+        if (used + span > columns) {
+            rows += mutableListOf<TileSpec>()
+            used = 0
+        }
+        rows.last() += t
+        used += span
+    }
+    return rows.filter { it.isNotEmpty() }
+}
+
+fun TileSpec.span(columns: Int) = if (wide) minOf(2, columns) else 1
+
+fun TileSpec.toJson(): Any = if (label == null && color == null && !wide) id else JSONObject().put("id", id).apply {
+    label?.let { put("label", it) }
+    color?.let { put("color", "#%06X".format(it and 0xFFFFFF)) }
+    if (wide) put("wide", true)
+}
+
+private fun parseColor(s: String): Long {
+    require(Regex("#[0-9a-fA-F]{6}").matches(s)) { "Farbe muss wie #137545 aussehen: $s" }
+    return 0xFF000000L or s.drop(1).toLong(16)
+}
+
+private fun JSONArray.items(): List<Any> = List(length()) { get(it) }
+private fun JSONObject.objects(key: String) = optJSONArray(key)?.items()?.map { it as JSONObject }.orEmpty()

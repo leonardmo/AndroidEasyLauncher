@@ -1,0 +1,58 @@
+# Changing the layout
+
+The app contains default layouts: `config/common.json` for everything, plus `config/phone.json` or
+`config/tablet.json`. Each device can have its own file on top, which only lists what should be different.
+A change shows within a second, without building or restarting:
+
+```sh
+scripts/config.sh edit <serial>              # opens the device's own file in $EDITOR
+scripts/config.sh push <serial> my.json      # or sends one
+scripts/config.sh show <serial>              # the complete layout in use
+scripts/config.sh reset <serial>             # back to the defaults
+```
+
+The device needs USB debugging. The app's own helper settings ("Alle Apps", hold "Für Helfer") write to the
+same file. If a file has a mistake, the script says which one and the last good layout stays on screen.
+Changing the files in `config/` changes the defaults and does need a build.
+
+## Example
+
+```json
+{
+  "columns": 2,
+  "tiles": [
+    { "id": "@people", "label": "Anrufen", "color": "#137545", "wide": true },
+    "@alarm",
+    "@radio",
+    "com.whatsapp",
+    "@all"
+  ]
+}
+```
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `device` | `"phone"`, `"tablet"` or `"auto"` (default: by screen size). Picks the default layout |
+| `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
+| `columns` | Tiles per row; a wide tile takes two |
+| `bar` | Buttons at the bottom: `start`, `back`, `hearing`, `speaker`, `quieter`, `louder` |
+| `messages` | `"list"` (messages beside the tiles) or `"strip"` (one button above them) |
+| `textScale` | `1.0` is normal, `0.7` to `1.6` |
+| `barInApps` | Show the button bar over other apps |
+| `startButtonLeft` | Floating Start button in full-screen video on the left edge |
+| `callsOnSpeaker` | Calls she makes start on the loudspeaker |
+| `ringerAlwaysLoud` | Undo "silent" and set the ringtone to full volume (phone default: on) |
+| `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |
+| `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
+| `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
+| `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
+| `mutedApps` | Apps whose notifications are hidden |
+
+## Tile ids
+
+`@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
+clock · `@radio` radio · `@weather` · `@tv` live TV · `@photos` · `@camera` · `@all` all apps (always present).
+Any other app by its package name, for example `com.whatsapp`; list them with
+`adb -s <serial> shell pm list packages -3`.

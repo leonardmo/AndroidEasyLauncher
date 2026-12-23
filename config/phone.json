@@ -1,0 +1,17 @@
+{
+  "device": "phone",
+  "columns": 2,
+  "messages": "strip",
+  "bar": ["start", "back", "quieter", "louder"],
+  "ringerAlwaysLoud": true,
+  "tiles": [
+    { "id": "@people", "label": "Anrufen", "color": "#137545", "wide": true },
+    "@dial",
+    "@recent",
+    { "id": "@hotspot", "wide": true },
+    "@alarm",
+    "com.whatsapp",
+    "@photos",
+    "@all"
+  ]
+}

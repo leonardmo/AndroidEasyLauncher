@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -72,7 +73,7 @@ fun MessageScreen(notice: Notice) {
     result?.let {
         Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Title(it)
-            BigButton("Fertig", Modifier.width(320.dp), color = Green) { Nav.back() }
+            BigButton("Fertig", Modifier.widthIn(max = 320.dp).fillMaxWidth(), color = Green) { Nav.back() }
         }
         return
     }
@@ -106,17 +107,22 @@ fun MessageScreen(notice: Notice) {
             }
         } else {
             val speak = rememberSpeaker()
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (n.reply != null) BigButton("Antworten", Modifier.weight(1f), R.drawable.ic_chat, Green) { writing = true }
-                BigButton("Vorlesen", Modifier.weight(1f), R.drawable.ic_speaker) {
-                    speak((listOf(n.title) + n.lines).joinToString(". "))
-                }
-                BigButton("${n.app} öffnen", Modifier.weight(1f)) {
-                    if (Notices.open(context, n)) Nav.home()
-                }
-                BigButton("Gelesen, weg damit", Modifier.weight(1f), color = Color(0xFF55607A)) {
-                    Notices.dismiss(n)
-                    Nav.back()
+            val buttons = listOfNotNull<@Composable (Modifier) -> Unit>(
+                if (n.reply == null) null else { m -> BigButton("Antworten", m, R.drawable.ic_chat, Green, size = 22) { writing = true } },
+                { m ->
+                    BigButton("Vorlesen", m, R.drawable.ic_speaker, size = 22) { speak((listOf(n.title) + n.lines).joinToString(". ")) }
+                },
+                { m -> BigButton("${n.app} öffnen", m, size = 22) { if (Notices.open(context, n)) Nav.home() } },
+                { m ->
+                    BigButton("Gelesen, weg damit", m, color = Color(0xFF55607A), size = 22) {
+                        Notices.dismiss(n)
+                        Nav.back()
+                    }
+                },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                buttons.chunked(if (narrow()) 2 else 4).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { line.forEach { it(Modifier.weight(1f)) } }
                 }
             }
         }
@@ -147,24 +153,37 @@ private fun rememberSpeaker(): (String) -> Unit {
 @Composable
 fun PeopleScreen() {
     val context = LocalContext.current
-    val people by produceState<List<Person>?>(null, Device.visits) {
+    val people by produceState<Contacts?>(null, Device.visits) {
         value = withContext(Dispatchers.IO) { People.load(context) }
     }
+    var everybody by rememberSaveable { mutableStateOf(false) }
     Column {
         Title("Wen möchten Sie anrufen?")
-        val list = people ?: return@Column
-        if (list.isEmpty()) {
-            Info("Hier erscheinen Kontakte mit WhatsApp. Ein Helfer kann sie in der Kontakte-App anlegen und mit einem Stern markieren.")
+        val known = people ?: return@Column
+        if (known.all.isEmpty()) {
+            Info(
+                if (Phone.possible(context)) "Hier erscheinen die Kontakte. Ein Helfer kann sie in der Kontakte-App anlegen und mit einem Stern markieren."
+                else "Hier erscheinen Kontakte mit WhatsApp. Ein Helfer kann sie in der Kontakte-App anlegen und mit einem Stern markieren.",
+            )
             return@Column
         }
-        PagedGrid(list, 4, 2) { p, m ->
-            Card(m, onClick = { Nav.go(Screen.OnePerson(p)) }) {
-                Column(Modifier.fillMaxSize().padding(10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                    Portrait(p, Modifier.weight(1f))
-                    FitText(p.name, 26)
+        val some = known.favourites.isNotEmpty() && known.favourites.size < known.all.size
+        val list = if (known.favourites.isEmpty() || everybody) known.all else known.favourites
+        Box(Modifier.weight(1f)) {
+            PagedGrid(list, 4, 2) { p, m ->
+                Card(m, onClick = { Nav.go(Screen.OnePerson(p)) }) {
+                    Column(Modifier.fillMaxSize().padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                        Portrait(p, Modifier.weight(1f))
+                        FitText(p.name, if (narrow()) 22 else 26)
+                    }
                 }
             }
         }
+        // On a phone the whole address book has to be in reach, on the tablet the favourites are enough.
+        if (some && Phone.possible(context)) BigButton(
+            if (everybody) "Nur die Wichtigsten zeigen" else "Alle Kontakte zeigen", Modifier.padding(top = 12.dp).fillMaxWidth(),
+            color = Color(0xFF55607A), size = 22,
+        ) { everybody = !everybody }
     }
 }
 
@@ -182,7 +201,7 @@ private fun Portrait(p: Person, modifier: Modifier) {
     }
     Box(modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFF3B82CC), Blue))), contentAlignment = Alignment.Center) {
         photo?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            ?: Text(p.name.take(1).uppercase(), color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold)
+            ?: Text(p.name.take(1).uppercase(), color = Color.White, fontSize = if (narrow()) 40.sp else 60.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -190,19 +209,26 @@ private fun Portrait(p: Person, modifier: Modifier) {
 fun PersonScreen(p: Person) {
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
-            Portrait(p, Modifier.weight(1f, fill = false).heightIn(max = 340.dp))
-            Spacer(Modifier.height(12.dp))
-            FitText(p.name, 42, lines = 2)
-        }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) {
-            val m = Modifier.fillMaxWidth().heightIn(min = 104.dp)
-            BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
-            BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
-            BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null) { failed = !People.chat(context, p) }
-            if (failed) Text("Das hat nicht geklappt. Bitte WhatsApp öffnen.", color = Red, fontSize = 24.sp)
-        }
+    val picture = @Composable { size: Int ->
+        Portrait(p, Modifier.height(size.dp))
+        Spacer(Modifier.height(12.dp))
+        FitText(p.name, if (narrow()) 34 else 42, lines = 2)
+        if (p.number != null) Text(Phone.pretty(p.number), color = Soft, fontSize = 22.sp, lineHeight = 30.sp)
+    }
+    val buttons = @Composable { height: Int ->
+        val m = Modifier.fillMaxWidth().heightIn(min = height.dp)
+        if (p.number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, p.number) }
+        if (p.number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
+        if (p.number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
+        if (p.number == null || p.chat != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null) { failed = !People.chat(context, p) }
+        if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", color = Red, fontSize = 24.sp)
+    }
+    if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { picture(170) }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { buttons(92) }
+    } else Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) { picture(320) }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) { buttons(104) }
     }
 }
 
@@ -216,21 +242,22 @@ fun WeatherScreen() {
             Title("Wetter")
             Info(
                 when {
-                    Prefs.place == null -> "Der Ort fehlt noch. Ein Helfer kann ihn in den Einstellungen eintragen."
+                    Config.now.place == null -> "Der Ort fehlt noch. Ein Helfer kann ihn in den Einstellungen eintragen."
                     Weather.failed -> "Das Wetter konnte nicht geladen werden. Bitte später noch einmal versuchen."
                     else -> "Wetter wird geladen …"
                 },
             )
-            if (Prefs.place != null && Weather.failed) {
-                BigButton("Noch einmal versuchen", Modifier.padding(top = 20.dp).width(420.dp)) { Weather.refresh(true) }
+            if (Config.now.place != null && Weather.failed) {
+                BigButton("Noch einmal versuchen", Modifier.padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth()) { Weather.refresh(true) }
             }
             return@Column
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
-            Text(Weather.symbol(f.code, f.isDay), fontSize = 72.sp, lineHeight = 84.sp)
-            Text("${f.temp} °C", color = Ink, fontSize = 64.sp, lineHeight = 72.sp, fontWeight = FontWeight.Bold)
+        val big = if (narrow()) 44 else 72
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (narrow()) 10.dp else 20.dp), Alignment.CenterVertically) {
+            Text(Weather.symbol(f.code, f.isDay), fontSize = big.sp, lineHeight = (big * 1.17f).sp)
+            Text("${f.temp} °C", color = Ink, fontSize = (big * 0.88f).sp, lineHeight = big.sp, fontWeight = FontWeight.Bold)
             Column(Modifier.weight(1f)) {
-                Text(Weather.words(f.code), color = Ink, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+                Text(Weather.words(f.code), color = Ink, fontSize = if (narrow()) 24.sp else 32.sp, lineHeight = if (narrow()) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                 Text("Jetzt in ${f.place.name}", color = Ink, fontSize = 22.sp, lineHeight = 28.sp)
             }
         }
@@ -241,30 +268,37 @@ fun WeatherScreen() {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            f.parts.forEach { WeatherCell(it.name, it.code, "${it.temp} °C", it.rain, Modifier.weight(1f)) }
+        val days = f.days.drop(1).take(if (narrow()) 4 else 5).map { d ->
+            val name = if (d.date == LocalDate.now().plusDays(1)) "Morgen"
+            else d.date.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.GERMANY)
+            Cell(name, d.code, "${d.min} bis ${d.max} °C", d.rain)
         }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            f.days.drop(1).take(5).forEach { d ->
-                val name = if (d.date == LocalDate.now().plusDays(1)) "Morgen"
-                else d.date.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.GERMANY)
-                WeatherCell(name, d.code, "${d.min} bis ${d.max} °C", d.rain, Modifier.weight(1f))
+        val parts = f.parts.map { Cell(it.name, it.code, "${it.temp} °C", it.rain) }
+        val lines = if (narrow()) parts.chunked(2) + days.chunked(2) else listOf(parts, days)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
+            lines.forEach { line ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    line.forEach { WeatherCell(it, Modifier.weight(1f)) }
+                }
             }
         }
     }
 }
 
+private class Cell(val name: String, val code: Int, val temp: String, val rain: Int)
+
 @Composable
-private fun WeatherCell(name: String, code: Int, temp: String, rain: Int, modifier: Modifier) {
-    Column(
-        modifier.fillMaxHeight().glass(24.dp, raised = false).padding(8.dp),
-        Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
-    ) {
-        FitText(name, 23)
-        Text(Weather.symbol(code), fontSize = 38.sp, lineHeight = 44.sp)
-        FitText(temp, 25)
-        FitText("Regen $rain %", 18, FontWeight.Normal)
+private fun WeatherCell(c: Cell, modifier: Modifier) {
+    val box = modifier.fillMaxHeight().glass(24.dp, raised = false).padding(8.dp)
+    if (narrow()) Column(box, Arrangement.Center, Alignment.CenterHorizontally) {
+        FitText(c.name, 19)
+        FitText("${Weather.symbol(c.code)} ${c.temp}", 21)
+        FitText("Regen ${c.rain} %", 16, FontWeight.Normal)
+    } else Column(box, Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
+        FitText(c.name, 23)
+        Text(Weather.symbol(c.code), fontSize = 38.sp, lineHeight = 44.sp)
+        FitText(c.temp, 25)
+        FitText("Regen ${c.rain} %", 18, FontWeight.Normal)
     }
 }
 

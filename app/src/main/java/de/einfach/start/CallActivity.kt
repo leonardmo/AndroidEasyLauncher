@@ -1,7 +1,6 @@
 package de.einfach.start
 
 import android.app.KeyguardManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
@@ -51,14 +50,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** A ringing call as announced by WhatsApp or another phone app. Both buttons are that app's own. */
+/** A ringing call, either an ordinary one ([Phone]) or announced by WhatsApp, whose own buttons are used. */
 data class Ringing(
     val key: String, val name: String, val app: String, val photo: ImageBitmap?,
-    val answer: PendingIntent?, val decline: PendingIntent?, val practice: Boolean = false,
+    val answer: ((Context) -> Boolean)?, val decline: ((Context) -> Boolean)?, val practice: Boolean = false,
 )
 
 object Calls {
@@ -66,16 +66,28 @@ object Calls {
     var ringing by mutableStateOf<Ringing?>(null); private set
     var screenShown = false
     var inFront = false
+    var alarmInFront = false
+
+    /** One of our own full-screen pages is showing, so neither bar nor Start button may cover it. */
+    val fullScreen get() = inFront || alarmInFront
+    val phoneRinging get() = ringing?.key == "phone"
+
+    /** An ordinary call: rings, or (null) is answered or over. It wins over anything a notification says. */
+    fun phone(context: Context, now: Ringing?) {
+        if (now != null) announce(context, now) else if (phoneRinging) ringing = null
+    }
 
     /** Called with every notification change: shows, updates or closes the call screen. */
     fun update(context: Context, now: Ringing?) {
+        if (phoneRinging) return
+        if (now != null) announce(context, now) else if (ringing?.practice != true) ringing = null
+    }
+
+    private fun announce(context: Context, now: Ringing) {
         val before = ringing
-        if (now == null) {
-            if (before?.practice != true) ringing = null
-            return
-        }
         ringing = now
         if (before?.key == now.key) return
+        AlarmService.pauseForCall()
         show(context)
         // With the screen locked, the phone app opens its own page too; ours has to end up in front.
         listOf(1200L, 2500L, 4500L).forEach { wait ->
@@ -144,13 +156,13 @@ class CallActivity : ComponentActivity() {
     private fun answer(call: Ringing): Boolean {
         if (call.practice) return true
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val sent = Notices.send(this, call.answer)
+        val sent = call.answer?.invoke(this) == true
         // Without a PIN this just opens the lock screen, so the call picture is visible.
         if (sent && locked) getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null)
         return sent
     }
 
-    private fun decline(call: Ringing): Boolean = call.practice || Notices.send(this, call.decline)
+    private fun decline(call: Ringing): Boolean = call.practice || call.decline?.invoke(this) == true
 }
 
 @Composable
@@ -165,13 +177,13 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
     }
     if (call.practice) PracticeRingtone(!pressed)
     Column(
-        Modifier.fillMaxSize().backdrop().safeDrawingPadding().padding(28.dp),
+        Modifier.fillMaxSize().backdrop().safeDrawingPadding().padding(if (narrow()) 16.dp else 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Android's own small call banner covers the top edge for a moment, so nothing important goes there.
-        Spacer(Modifier.weight(0.25f))
+        Spacer(Modifier.weight(if (narrow()) 0.6f else 0.25f))
         Box(
-            Modifier.weight(1.3f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape)
+            (if (narrow()) Modifier.height(210.dp) else Modifier.weight(1.3f, fill = false)).aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Color(0xFF3B82CC), Blue))),
             contentAlignment = Alignment.Center,
         ) {
@@ -179,10 +191,10 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
             else Text(call.name.take(1).uppercase(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(18.dp))
-        FitText(call.name, 60, lines = 2)
-        Text(message ?: "ruft an (${call.app})", color = Soft, fontSize = 30.sp, lineHeight = 38.sp)
+        FitText(call.name, if (narrow()) 42 else 60, lines = 2)
+        Text(message ?: "ruft an (${call.app})", color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth().weight(0.75f), Arrangement.spacedBy(48.dp)) {
+        Row(Modifier.fillMaxWidth().weight(0.75f), Arrangement.spacedBy(if (narrow()) 18.dp else 48.dp)) {
             CallButton("Ablehnen", Red, call.practice || call.decline != null, pressed, Modifier.weight(1f)) {
                 pressed = true
                 message = if (decline(call)) "Anruf abgelehnt" else "Das hat nicht geklappt."
@@ -199,12 +211,18 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
 private fun CallButton(text: String, color: Color, possible: Boolean, pressed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     if (!possible) return
     GlassButton(onClick, modifier.fillMaxSize(), radius = 40.dp, tint = color, enabled = !pressed) {
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        val icon = @Composable {
             Icon(
                 painterResource(R.drawable.ic_call), null,
                 Modifier.height(60.dp).aspectRatio(1f)
                     .then(if (color == Red) Modifier.rotate(135f) else Modifier),
             )
+        }
+        if (narrow()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            icon()
+            FitText(text, 25)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon()
             FitText(text, 44)
         }
     }

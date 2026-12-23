@@ -32,9 +32,9 @@ object HomeButton {
     fun refresh(context: Context) {
         val service = BarService.instance
         val c: Context = service ?: context.applicationContext
-        val wanted = !launcherVisible && !Calls.inFront && Prefs.homeButton && service?.covering != true &&
+        val wanted = !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
-        val state = if (wanted) Triple(service, Notices.visible.size, Prefs.homeButtonLeft) else null
+        val state = if (wanted) Triple(service, Notices.visible.size, Config.now.startButtonLeft) else null
         if (state == shownState) return
         view?.let { old -> runCatching { owner?.removeView(old) } }
         view = null
@@ -43,7 +43,7 @@ object HomeButton {
         shownCount = Notices.visible.size
         val wm = c.getSystemService(WindowManager::class.java)
         val v = build(c)
-        val side = if (Prefs.homeButtonLeft) Gravity.START else Gravity.END
+        val side = if (Config.now.startButtonLeft) Gravity.START else Gravity.END
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             if (service != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -71,7 +71,7 @@ object HomeButton {
                 colors = if (shownCount > 0) intArrayOf(0xFFD0453C.toInt(), 0xFFA31F18.toInt())
                 else intArrayOf(0xFF2F74BE.toInt(), 0xFF124A88.toInt())
                 setStroke(dp(2), Color.WHITE)
-                cornerRadii = if (Prefs.homeButtonLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                cornerRadii = if (Config.now.startButtonLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
                 else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
             }
             contentDescription = "Zurück zur Startseite"

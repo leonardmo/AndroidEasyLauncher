@@ -56,7 +56,7 @@ class BarService : AccessibilityService() {
         addBar()
         // Repaint when sound output or the number of messages changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Prefs.homeButton) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Config.now, Phone.inCall) }
                 .collect { fill(); update() }
         }
         scope.launch {
@@ -99,7 +99,7 @@ class BarService : AccessibilityService() {
             .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
         if (height < dp(32)) return // swipe navigation: there is no button bar to replace
         val view = LinearLayout(this).apply {
-            setPadding(dp(10), dp(3), dp(10), dp(3))
+            setPadding(dp(if (small) 3 else 10), dp(3), dp(if (small) 3 else 10), dp(3))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(0xFFDCEBF8.toInt(), 0xFFF3EEF6.toInt(), 0xFFFBEBDD.toInt()),
@@ -127,12 +127,12 @@ class BarService : AccessibilityService() {
         bar = null
     }
 
-    val covering get() = bar != null && Prefs.homeButton && systemBarVisible
+    val covering get() = bar != null && Config.now.barInApps && systemBarVisible
 
     fun update() {
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         // Only drawn see-through instead of removed: a removed window would no longer hear about the bar.
-        val show = covering && !HomeButton.launcherVisible && !Calls.inFront && !locked
+        val show = covering && !HomeButton.launcherVisible && !Calls.fullScreen && !locked
         bar?.let { v ->
             if ((v.alpha == 1f) != show) {
                 v.alpha = if (show) 1f else 0f
@@ -151,16 +151,26 @@ class BarService : AccessibilityService() {
         val news = Notices.visible.size
         val blue = 0xFF1558A0.toInt()
         val green = 0xFF137545.toInt()
+        val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
-        button(v, if (news > 0) "Start · $news neu" else "Start", R.drawable.ic_home, if (news > 0) 0xFFB3261E.toInt() else blue) { goHome(this) }
-        button(v, "Zurück", R.drawable.ic_back, blue) { performGlobalAction(GLOBAL_ACTION_BACK) }
-        gap(v)
-        button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
-        button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
-        gap(v)
-        button(v, "– Leiser", null, blue) { Sound.quieter() }
-        button(v, "+ Lauter", null, blue) { Sound.louder() }
+        if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_call, red) { Phone.hangUp(this) }
+        Config.now.bar.forEachIndexed { i, name ->
+            if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
+            when (name) {
+                "start" -> button(
+                    v, if (news == 0) "Start" else if (small) "$news neu" else "Start · $news neu",
+                    R.drawable.ic_home, if (news > 0) red else blue,
+                ) { goHome(this) }
+                "back" -> button(v, "Zurück", R.drawable.ic_back, blue) { performGlobalAction(GLOBAL_ACTION_BACK) }
+                "hearing" -> button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
+                "speaker" -> button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
+                "quieter" -> button(v, "– Leiser", null, blue) { Sound.quieter() }
+                "louder" -> button(v, "+ Lauter", null, blue) { Sound.louder() }
+            }
+        }
     }
+
+    private val small get() = resources.configuration.screenWidthDp < 600
 
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
@@ -175,7 +185,7 @@ class BarService : AccessibilityService() {
             gravity = Gravity.CENTER
             background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, null)
             contentDescription = label
-            if (icon != null) addView(ImageView(context).apply {
+            if (icon != null && !small) addView(ImageView(context).apply {
                 setImageResource(icon)
                 setColorFilter(ink)
             }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })

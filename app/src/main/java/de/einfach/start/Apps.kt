@@ -15,12 +15,18 @@ object Tiles {
     const val PHOTOS = "@photos"
     const val TV = "@tv"
     const val CAMERA = "@camera"
+    const val DIAL = "@dial"
+    const val RECENT = "@recent"
+    const val HOTSPOT = "@hotspot"
+    const val ALARM = "@alarm"
+    const val RADIO = "@radio"
+    const val ALL = "@all"
     const val WHATSAPP = "com.whatsapp"
     const val ZDF = "com.zdf.android.mediathek"
     const val ARD = "de.swr.avp.ard"
     const val CHATGPT = "com.openai.chatgpt"
 
-    val builtIn = listOf(PEOPLE, WEATHER, TV, PHOTOS, CAMERA)
+    val builtIn = listOf(PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, PHOTOS, CAMERA)
 }
 
 data class AppInfo(val pkg: String, val label: String)
@@ -40,6 +46,12 @@ object Apps {
 
     fun label(context: Context, id: String): String = when (id) {
         Tiles.PEOPLE -> "Familie anrufen"
+        Tiles.DIAL -> "Nummer wählen"
+        Tiles.RECENT -> "Letzte Anrufe"
+        Tiles.HOTSPOT -> "Internet für das Tablet"
+        Tiles.ALARM -> "Wecker"
+        Tiles.RADIO -> "Radio"
+        Tiles.ALL -> "Alle Apps"
         Tiles.WEATHER -> "Wetter"
         Tiles.PHOTOS -> "Fotos"
         Tiles.TV -> "Fernsehen live"

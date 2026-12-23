@@ -79,8 +79,23 @@ object Sound {
 
     fun refresh() {
         connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothOutputs }
-        maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        maxVolume = audio.getStreamMaxVolume(stream)
+        volume = audio.getStreamVolume(stream)
+    }
+
+    /** The volume buttons follow what she is hearing: the voice during a call, everything else otherwise. */
+    private val stream get() = when (audio.mode) {
+        AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
+        else -> AudioManager.STREAM_MUSIC
+    }
+
+    /** A phone silenced by accident would miss every call ("ringerAlwaysLoud" in the config). */
+    fun loudRinger() {
+        if (!Config.now.ringerAlwaysLoud) return
+        runCatching {
+            audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+            audio.setStreamVolume(AudioManager.STREAM_RING, audio.getStreamMaxVolume(AudioManager.STREAM_RING), 0)
+        }
     }
 
     /** Switches Bluetooth directly; if the system refuses, opens its Bluetooth page instead. */
@@ -121,7 +136,7 @@ object Sound {
     fun quieter() = adjust(AudioManager.ADJUST_LOWER)
 
     private fun adjust(direction: Int) {
-        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
+        audio.adjustStreamVolume(stream, direction, 0)
         refresh()
     }
 }

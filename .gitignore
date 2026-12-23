@@ -1,7 +1,12 @@
 .gradle/
+.kotlin/
+.idea/
 build/
 local.properties
-.idea/
-.kotlin/
 *.apk
+.DS_Store
+# Private test emulators and screenshots
 .avd/
+# Notes about one real installation (names, serials, towns) never belong in the repo
+CLAUDE.local.md
+config/*.local.json

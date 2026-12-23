@@ -1,19 +1,33 @@
 #!/bin/sh
 # Installs Einfach Start on ONE explicitly named device and grants everything it needs.
-#   ./setup.sh <serial> [--no-lockscreen]      (serials: adb devices -l)
-# --no-lockscreen removes the swipe/PIN screen: anyone holding the tablet can use it.
+#   scripts/setup.sh <serial> [--no-lockscreen]      (serials: adb devices -l)
+# Works for phone and tablet; safe to repeat after every update.
+# --no-lockscreen removes the swipe/PIN screen: anyone holding the device can use it.
 set -eu
 [ $# -ge 1 ] || { sed -n '2,5p' "$0"; exit 1; }
 SERIAL=$1
 APP=de.einfach.start
-APK="$(dirname "$0")/app/build/outputs/apk/debug/app-debug.apk"
-on() { adb -s "$SERIAL" "$@"; }
+APK="$(cd "$(dirname "$0")/.." && pwd)/app/build/outputs/apk/debug/app-debug.apk"
+on() { adb -s "$SERIAL" "$@" </dev/null; }
 
+[ -f "$APK" ] || { echo "Build it first: ./gradlew assembleDebug"; exit 1; }
 echo "Device: $(on shell getprop ro.product.manufacturer) $(on shell getprop ro.product.model)"
 on install -r -g "$APK"
 on shell cmd notification allow_listener $APP/$APP.NoticeService
 on shell appops set $APP SYSTEM_ALERT_WINDOW allow
-# Our button bar is an accessibility service; keep any others (e.g. TeamViewer's) switched on.
+# Lets the hotspot button switch the hotspot (Android 12 to 15): Android hides that one call from normal
+# apps, so exactly this class is exempted. Survives restarts, not a factory reset.
+on shell appops set $APP WRITE_SETTINGS allow
+SDK=$(on shell getprop ro.build.version.sdk | tr -d '\r')
+if [ "$SDK" -le 35 ] && on shell pm list features | grep -q android.hardware.telephony; then
+  OLD=$(on shell settings get global hidden_api_blacklist_exemptions | tr -d '\r')
+  case "$OLD" in *TetheringManager*) ;; null|"") on shell settings put global hidden_api_blacklist_exemptions Landroid/net/TetheringManager ;;
+    *) on shell settings put global hidden_api_blacklist_exemptions "$OLD,Landroid/net/TetheringManager" ;; esac
+  on shell am force-stop $APP # only a freshly started app sees it
+fi
+# Our button bar covers Android's three-button bar, so that one has to be switched on.
+on shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+# The bar is an accessibility service; keep any others (e.g. TeamViewer's) switched on.
 BAR=$APP/$APP.BarService
 CUR=$(on shell settings get secure enabled_accessibility_services | tr -d '\r')
 case "$CUR" in *"$BAR"*) ;; null|"") on shell settings put secure enabled_accessibility_services $BAR ;;
@@ -34,4 +48,4 @@ on shell cmd role add-role-holder android.app.role.HOME $APP
 if [ "${2:-}" = "--no-lockscreen" ]; then on shell locksettings set-disabled true; fi
 # Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
 on shell am start -W -n $APP/.MainActivity >/dev/null
-echo "Done. Weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."
+echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."

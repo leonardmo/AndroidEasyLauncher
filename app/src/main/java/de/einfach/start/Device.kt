@@ -31,6 +31,8 @@ object Device {
         now = LocalDateTime.now()
         visits++
         Sound.refresh()
+        Sound.loudRinger()
+        Hotspot.refresh()
         Weather.refresh()
     }
 

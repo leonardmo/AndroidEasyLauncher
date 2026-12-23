@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
+private val phoneDate = DateTimeFormatter.ofPattern("EEEE,\nd. MMMM", Locale.GERMANY)
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)
 
 @Composable
@@ -95,8 +96,8 @@ private fun Header() {
             val size = if (phone) 54 else 64
             Text(timeFormat.format(Device.now), color = Ink, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Bold)
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                FitText(dateFormat.format(Device.now), 19, align = TextAlign.End)
-                FitText(battery, 17, if (low) FontWeight.Bold else FontWeight.Normal, modifier = warn, align = TextAlign.End, color = if (low) Color.White else Soft)
+                FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
+                FitText(battery, 16, if (low) FontWeight.Bold else FontWeight.Normal, modifier = warn, align = TextAlign.End, color = if (low) Color.White else Soft)
             } else {
                 Box(Modifier.weight(1f)) { FitText(dateFormat.format(Device.now), 30, align = TextAlign.Start) }
                 offline(Modifier)
@@ -240,12 +241,13 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             if (flat && spec.wide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 TilePicture(spec.id, room.coerceAtMost(58.dp), plain = solid != null, color)
                 // While a call or the radio takes some of the height, the state moves beside the name.
-                val beside = room < 54.dp
+                val beside = room < 44.dp
+                val small = room < 56.dp
                 Column(Modifier.weight(1f)) {
-                    TileLabel(label, if (solid != null && note == null) 30 else 24, 1, TextAlign.Start)
-                    if (note != null && !beside) FitText(note, 18, FontWeight.Normal, align = TextAlign.Start)
+                    TileLabel(label, if (solid != null && note == null) 30 else if (small) 21 else 24, 1, TextAlign.Start)
+                    if (note != null && !beside) FitText(note, if (small) 16 else 18, FontWeight.Normal, align = TextAlign.Start)
                 }
-                if (note != null && beside) Text(note.replace(" ", "\n"), fontSize = 16.sp, lineHeight = 19.sp, textAlign = TextAlign.End)
+                if (note != null && beside) Text(note, fontSize = 16.sp, maxLines = 1, softWrap = false)
             } else if (flat) {
                 TilePicture(spec.id, (room - 29.dp).coerceIn(20.dp, 44.dp), plain = solid != null, color)
                 if (note != null) Text(

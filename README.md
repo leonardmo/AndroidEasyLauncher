@@ -42,7 +42,7 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
   The tone is a 520 Hz square wave, which wakes hard-of-hearing people far better than a high beep.
 - A radio alarm changes to the tone when the station cannot be heard for 12 seconds or nobody reacts for 3 minutes.
 - "Lautsprecher" switches Bluetooth off completely, so a Bluetooth keyboard would disconnect too.
-- `setup.sh` allows TeamViewer Host to connect without confirmation, if it is installed.
+- `setup.sh <serial> --teamviewer` allows TeamViewer Host to connect without confirmation on the device.
 - Weather comes from open-meteo.com; only the town's coordinates are sent.
 
 ## Development

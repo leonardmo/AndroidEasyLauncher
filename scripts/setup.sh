@@ -1,11 +1,13 @@
 #!/bin/sh
 # Installs Einfach Start on ONE explicitly named device and grants everything it needs.
-#   scripts/setup.sh <serial> [--no-lockscreen]      (serials: adb devices -l)
+#   scripts/setup.sh <serial> [--no-lockscreen] [--teamviewer]      (serials: adb devices -l)
 # Works for phone and tablet; safe to repeat after every update.
 # --no-lockscreen removes the swipe/PIN screen: anyone holding the device can use it.
+# --teamviewer lets TeamViewer Host connect without anybody confirming on the device.
 set -eu
-[ $# -ge 1 ] || { sed -n '2,5p' "$0"; exit 1; }
+[ $# -ge 1 ] || { sed -n '2,6p' "$0"; exit 1; }
 SERIAL=$1
+OPTIONS=" $* "
 APP=de.einfach.start
 APK="$(cd "$(dirname "$0")/.." && pwd)/app/build/outputs/apk/debug/app-debug.apk"
 on() { adb -s "$SERIAL" "$@" </dev/null; }
@@ -37,7 +39,7 @@ on shell dumpsys deviceidle whitelist +$APP >/dev/null
 # No "swipe down to leave full screen" hint over the home screen.
 on shell settings put secure immersive_mode_confirmations confirmed
 # TeamViewer Host: connect without the "share screen?" question, and never put it to sleep.
-if on shell pm path com.teamviewer.host.market >/dev/null 2>&1; then
+if [ "${OPTIONS#* --teamviewer }" != "$OPTIONS" ] && on shell pm path com.teamviewer.host.market >/dev/null 2>&1; then
   on shell appops set com.teamviewer.host.market PROJECT_MEDIA allow
   for T in com.teamviewer.host.market com.teamviewer.quicksupport.addon.universal; do
     on shell dumpsys deviceidle whitelist +$T >/dev/null || true
@@ -45,7 +47,7 @@ if on shell pm path com.teamviewer.host.market >/dev/null 2>&1; then
   done
 fi
 on shell cmd role add-role-holder android.app.role.HOME $APP
-if [ "${2:-}" = "--no-lockscreen" ]; then on shell locksettings set-disabled true; fi
+if [ "${OPTIONS#* --no-lockscreen }" != "$OPTIONS" ]; then on shell locksettings set-disabled true; fi
 # Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
 on shell am start -W -n $APP/.MainActivity >/dev/null
 echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."

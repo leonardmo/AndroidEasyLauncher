@@ -7,7 +7,6 @@ import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -66,7 +65,7 @@ object Nav {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        lightEdges()
         window.isNavigationBarContrastEnforced = false
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
@@ -123,7 +122,7 @@ class MainActivity : ComponentActivity() {
 private fun StartApp() {
     // Our text is already large; a huge system font on top would push buttons off the screen.
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, 1.15f) * Config.now.textScale)) {
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, if (narrow()) 1f else 1.15f) * Config.now.textScale)) {
         BackHandler { Nav.back() }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding()) {

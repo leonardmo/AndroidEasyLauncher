@@ -1,6 +1,9 @@
 package de.einfach.start
 
 import android.graphics.Paint
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -63,6 +66,12 @@ fun deep(c: Color) = lerp(c, Color.Black, 0.25f)
 val Legible = FontFamily(listOf(FontWeight.Normal, FontWeight.Bold).map {
     Font(R.font.open_sans, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
 })
+
+/** Our pages are always light, so the clock and symbols at the top must be dark even in the system's dark mode. */
+fun ComponentActivity.lightEdges() {
+    val style = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    enableEdgeToEdge(style, style)
+}
 
 @Composable
 fun Look(content: @Composable () -> Unit) = MaterialTheme(lightColorScheme(primary = Blue, onSurface = Ink)) {

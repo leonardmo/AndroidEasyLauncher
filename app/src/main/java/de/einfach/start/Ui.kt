@@ -204,7 +204,7 @@ private fun BarButton(text: String, icon: Int?, sign: String?, modifier: Modifie
             else Box(Modifier.height(32.dp).wrapContentHeight(unbounded = true)) {
                 Text(sign.orEmpty(), fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
             }
-            FitText(text, 18)
+            FitText(text, 18, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 }

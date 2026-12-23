@@ -28,5 +28,5 @@ scripts/config.sh reset $S; sleep 2; A shell input keyevent HOME; sleep 1; check
 echo '{"tiles":["@people","@alarm",{"id":"@hotspot","label":"Tablet"},"@all"]}' > $T/h.json; scripts/config.sh push $S $T/h.json; sleep 2
 case "$(U list)" in *"✓ an"*) U tap Tablet >/dev/null; sleep 6 ;; esac
 U tap Tablet >/dev/null; sleep 5; check "hostapd runs" "$(A shell pidof hostapd >/dev/null && echo yes)" yes; check "one tap switches the hotspot on" "$(U list)" "✓ an"
-U tap Tablet >/dev/null; sleep 5; check "and off" "$(U list)" "Wecker | Tablet"; U shot .avd/radio-5.png; scripts/config.sh reset $S
+U tap Tablet >/dev/null; sleep 5; check "and off" "$(U list | grep -c "✓ an") $(A shell dumpsys tethering | grep -c "TetheredState - lastError")" "0 0"; U shot .avd/radio-5.png; scripts/config.sh reset $S
 A logcat -d | grep -E "EinfachWecker|EinfachHotspot" | cut -c1-220; A logcat -d -b crash | head -20; rm -r "$T"

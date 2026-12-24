@@ -83,7 +83,7 @@ fun SearchScreen(where: Where, text: String) {
             if (!typing()) speak(Modifier.fillMaxWidth())
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             field(Modifier.weight(2.4f))
-            speak(Modifier.weight(1f))
+            if (!speakingBelow()) speak(Modifier.weight(1f))
         }
         Box(Modifier.weight(1f)) { Hits(context, where, Search.essence(text)) }
         // Above the keyboard of the phone there is only room for the answers.
@@ -107,8 +107,13 @@ fun SearchField(text: String, hint: String, set: (String) -> Unit, modifier: Mod
     keyboardActions = KeyboardActions(onSearch = { done() }),
 )
 
+/** A keyboard takes half of the page. The row of words above a real one does not. */
 @Composable
-fun typing() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+fun typing() = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() > 200.dp }
+
+/** Our keyboard has its own "Sprechen": two of them at once would do different things. */
+@Composable
+fun speakingBelow() = WindowInsets.ime.getBottom(LocalDensity.current) > 0 && typingChosen(LocalContext.current)
 
 @Composable
 private fun Hits(context: Context, where: Where, words: String) {

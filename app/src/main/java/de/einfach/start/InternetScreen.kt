@@ -74,7 +74,7 @@ fun InternetScreen(text: String) {
             if (!typing()) SpeakButton(Where.Internet, Modifier.fillMaxWidth())
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             field(Modifier.weight(2.4f))
-            SpeakButton(Where.Internet, Modifier.weight(1f))
+            if (!speakingBelow()) SpeakButton(Where.Internet, Modifier.weight(1f))
         }
         if (text.isNotBlank()) BigButton(
             if (Internet.website(text) == null) "Bei Google suchen" else "Öffnen", Modifier.fillMaxWidth(),

@@ -21,6 +21,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
 | `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model, which also answers questions; confirmation pages |
+| `Dictation.kt`, `DictationUi.kt` | The one way of speaking: "Sprechen", think as long as you like, "Fertig", then text; its button and sign for our pages |
+| `TypingService.kt`, `Words.kt`, `assets/words/` | The keyboard in all apps: "Sprechen" and large words above the keys (alone when a real keyboard is attached); what it suggests and learns (made by `scripts/dev/words/build.py`) |
 | `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
@@ -47,6 +49,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Material 3, flat: surfaces differ by tone (`pale`/`deep`), never by border, gradient or shadow.
 - Buttons of the bar lie where a hand holds the device: they use `onlyMeant()` (no brush, no resting hand, no second tap).
   What cannot be undone ("Alles zu") asks first, away from the bar. Never ask for a double tap.
+- Speaking always works the same: "Sprechen" begins, "Fertig" in the same place ends. Never Android's listening window, never an end
+  by itself after a pause, and only one "Sprechen" on the screen at a time (`speakingBelow`).
 - Messages open in the app they came from; there is no second page for reading or answering them.
 - Nothing half-finished is handed to her: if sending fails, her text is still there, with the one tap that is left.
 - Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.
@@ -58,8 +62,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 
 - `targetSdk` stays 32: from 33 on Android ignores `BluetoothAdapter.enable()/disable()`. `minSdk` stays 31
   (Galaxy S10, Android 12), so newer APIs need a version check.
-- Do not rename or move `MainActivity`, `BarService` or `NoticeService`: Android stores these names when the
-  home app, accessibility service and notification access are granted, and a new name loses the grant.
+- Do not rename or move `MainActivity`, `BarService`, `NoticeService` or `TypingService`: Android stores these names when the
+  home app, accessibility service, notification access and keyboard are granted, and a new name loses the grant (so does `am force-stop`, for bar and keyboard).
 - After Bluetooth was switched off by a button Android connects nothing again, and apps may not ask for it. `HearingAid.kt`
   taps the device on Android's Bluetooth page behind a sign. Samsung puts invisible characters around the name there.
 - Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
@@ -76,6 +80,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or
   TeamViewer shows the screen, and must never carry calls or "Zuhören". `adb logcat -s Both` shows what it does.
+- `Dictation` records with the built-in microphone only (a hearing aid would change to its telephone channel). Recordings are never kept or
+  written to the diary, and what the keyboard learned (`no_backup/said.json`) never leaves the device. Test without key and voice:
+  `scripts/dev/fake-openrouter.py <emulator> "sentence"` or `--fail`.
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
 - Websites are for reading: no downloads, other apps, windows or permissions. No website's script may run in the article page

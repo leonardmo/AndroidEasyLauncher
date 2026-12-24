@@ -27,6 +27,8 @@ data class Layout(
     val messageApps: Set<String> = emptySet(),
     val callPeople: List<String>? = null,
     val assistantModel: String = "",
+    /** Turns what she said into text. */
+    val voiceModel: String = "",
     val telephone: Boolean = true,
     val landline: Boolean = false,
     val barInApps: Boolean = true,
@@ -82,6 +84,7 @@ fun parseLayout(o: JSONObject): Layout {
         messageApps = o.optJSONArray("messageApps")?.items()?.map { it as String }?.toSet().orEmpty(),
         callPeople = o.optJSONArray("callPeople")?.items()?.map { (it as String).trim() }?.filter { it.isNotEmpty() },
         assistantModel = o.optString("assistantModel"),
+        voiceModel = o.optString("voiceModel"),
         telephone = o.optBoolean("telephone", true),
         landline = o.optBoolean("landline"),
         barInApps = o.optBoolean("barInApps", true),

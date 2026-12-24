@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,13 @@ fun SettingsScreen() {
                 Triple("WhatsApp darf Kontakte lesen (Anrufe ohne Umweg über den Chat)",
                     context.packageManager.checkPermission(Manifest.permission.READ_CONTACTS, Tiles.WHATSAPP) == PackageManager.PERMISSION_GRANTED) {
                     Apps.start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Tiles.WHATSAPP}")))
+                    Unit
+                },
+                Triple("Einfach Tastatur: große Wörter und „Sprechen“ in jeder App", typingChosen(context)) {
+                    val all = context.getSystemService(InputMethodManager::class.java)
+                    // Has to be allowed once; after that it can be chosen.
+                    if (all.enabledInputMethodList.any { it.packageName == context.packageName }) all.showInputMethodPicker()
+                    else Apps.start(context, Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                     Unit
                 },
                 Triple("Hotspot schalten (Systemeinstellungen ändern)", Hotspot.allowed(context)) {
@@ -175,6 +183,9 @@ fun SettingsScreen() {
         }
     }
 }
+
+fun typingChosen(c: Context) =
+    Settings.Secure.getString(c.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().startsWith(c.packageName + "/")
 
 private val permissions = arrayOf(
     Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.READ_CONTACTS,

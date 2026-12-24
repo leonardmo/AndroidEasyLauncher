@@ -1,12 +1,6 @@
 package de.einfach.start
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.os.SystemClock
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,33 +26,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
-private val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
-    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Bitte sprechen")
-
-/** The same everywhere: opens the listening window at once, then does what was said. */
+/** The same everywhere: listens at once until "Fertig", then does what was said. */
 @Composable
 fun SpeakButton(where: Where, modifier: Modifier) =
     BigButton("Sprechen", modifier, R.drawable.ic_mic, Green) { Nav.go(Screen.Assistant(where)) }
-
-private var listeningSince = 0L
-
-@Composable
-private fun rememberListener(onHeard: (String) -> Unit, onDeaf: () -> Unit): () -> Unit {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val heard = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (r.resultCode == Activity.RESULT_OK && !heard.isNullOrBlank()) onHeard(heard)
-    }
-    return {
-        // A second window would take the microphone away from the first.
-        val now = SystemClock.elapsedRealtime()
-        if (now - listeningSince > 1000) {
-            listeningSince = now
-            if (runCatching { launcher.launch(speech) }.isFailure) onDeaf()
-        }
-    }
-}
 
 /** Listens, understands, and leads to the page where the wish comes true. Whatever is no command is searched for in [where]. */
 @Composable
@@ -69,8 +40,8 @@ fun AssistantScreen(where: Where, said: String) {
     var answer by remember { mutableStateOf<String?>(null) }
     var emergency by remember { mutableStateOf<String?>(null) }
     var reply by remember { mutableStateOf<String?>(null) }
-    val listen = rememberListener({ heard = it; turn++ }, { answer = "Sprechen geht auf diesem Gerät nicht." })
-    LaunchedEffect(Unit) { if (said.isEmpty()) listen() }
+    val speaking = rememberSpeaking { heard = it; turn++ }
+    LaunchedEffect(Unit) { if (said.isEmpty()) speaking.toggle() }
     LaunchedEffect(turn, heard) {
         if (heard.isEmpty()) return@LaunchedEffect
         answer = null
@@ -93,6 +64,11 @@ fun AssistantScreen(where: Where, said: String) {
         val told = reply
         val m = Modifier.widthIn(max = 520.dp).fillMaxWidth()
         when {
+            speaking.busy || speaking.problem != null -> {
+                SpeakingSign(speaking)
+                SpeakingButton(speaking, m.heightIn(min = 120.dp))
+                if (speaking.problem != null) SearchButton(where, m)
+            }
             number != null -> {
                 Title("Notruf")
                 if (Phone.cellular(context)) BigButton(number, m.heightIn(min = 120.dp), R.drawable.ic_call, Green, size = 48) { Phone.call(context, number) }
@@ -106,12 +82,12 @@ fun AssistantScreen(where: Where, said: String) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val half = Modifier.weight(1f).heightIn(min = 100.dp)
                     BigButton(if (narrow()) "Internet" else "Im Internet suchen", half, R.drawable.ic_globe) { Nav.go(Screen.Web(Internet.find(heard))) }
-                    BigButton("Sprechen", half, R.drawable.ic_mic, Green, size = 30, onClick = listen)
+                    SpeakingButton(speaking, half)
                 }
             }
             answer != null || heard.isEmpty() -> {
                 answer?.let { Info(it) }
-                BigButton("Sprechen", m.heightIn(min = 120.dp), R.drawable.ic_mic, Green, size = 34, onClick = listen)
+                SpeakingButton(speaking, m.heightIn(min = 120.dp))
                 SearchButton(where, m)
             }
             else -> {
@@ -187,22 +163,23 @@ private fun ring(w: Wish.Ring): Alarm {
 fun WriteScreen(p: Person, text: String, again: Boolean) {
     val context = LocalContext.current
     var failed by remember(again) { mutableStateOf(if (again) "Das hat nicht geklappt." else null) }
-    val listen = rememberListener({ Nav.replace(Screen.Write(p, it.replaceFirstChar(Char::uppercase))) }, { failed = "Sprechen geht auf diesem Gerät nicht." })
+    val speaking = rememberSpeaking { failed = null; Nav.replace(Screen.Write(p, it.replaceFirstChar(Char::uppercase))) }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Portrait(p, Modifier.height(88.dp), 40)
             FitText("An ${p.name}", if (narrow()) 28 else 36, modifier = Modifier.weight(1f, fill = false))
         }
         ScrollArea(Modifier.weight(1f).fillMaxWidth()) {
-            if (text.isEmpty()) Info("Was möchten Sie schreiben?", Modifier.padding(top = 24.dp))
+            if (speaking.busy || speaking.problem != null) SpeakingSign(speaking, Modifier.padding(top = 24.dp).fillMaxWidth())
+            else if (text.isEmpty()) Info("Was möchten Sie schreiben?", Modifier.padding(top = 24.dp))
             else Text(text, Modifier.fillMaxWidth().panel(24.dp).padding(20.dp), color = Ink, fontSize = 32.sp, lineHeight = 44.sp)
         }
         failed?.let { Info(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val m = Modifier.weight(1f).heightIn(min = 100.dp)
-            if (text.isEmpty()) BigButton("Sprechen", m, R.drawable.ic_mic, Green, size = 30, onClick = listen)
+            if (text.isEmpty() || speaking.busy) SpeakingButton(speaking, m)
             else {
-                BigButton("Neu", m, R.drawable.ic_mic, size = 30, onClick = listen)
+                SpeakingButton(speaking, m, "Neu", strong = false)
                 BigButton("Senden", m, R.drawable.ic_chat, Green, size = 30) {
                     if (WhatsApp.send(context, p, text)) Nav.home() else failed = "Das hat nicht geklappt."
                 }

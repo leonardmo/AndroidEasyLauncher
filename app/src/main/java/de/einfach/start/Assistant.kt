@@ -178,7 +178,10 @@ class Rules(private val names: List<String>, private val layout: Layout, private
  * Sent are the sentence, the time and the names of channels and stations, never contacts or messages of others.
  */
 object Ai {
-    private const val HOST = "https://openrouter.ai/api/v1"
+    /** Tests on an emulator bring their own server, see scripts/dev/fake-openrouter.py; never anything but this very device. */
+    private val host get() = other?.takeIf { it.startsWith("http://localhost:") } ?: "https://openrouter.ai/api/v1"
+    private val other get() = File(file.path + "-host").takeIf { it.exists() }?.readText()?.trim()
+    val testing get() = other != null
     private lateinit var file: File
     private var stamp = 0L
     private var saved = ""
@@ -202,6 +205,15 @@ object Ai {
         wish(JSONObject(http("/chat/completions", question(spoken, layout, now))), layout)
     }.getOrNull()
 
+    /** What was said in a recording; "" if nothing. Blocking, and throws if there was no answer. */
+    fun transcribe(wav: ByteArray, model: String): String = JSONObject(
+        http(
+            "/audio/transcriptions", JSONObject().put("model", model).put("language", "de")
+                .put("input_audio", JSONObject().put("format", "wav").put("data", java.util.Base64.getEncoder().encodeToString(wav))),
+            wait = 15_000 + wav.size / 100, // a long recording takes longer
+        ),
+    ).optString("text")
+
     /** For the helper: what the key is good for, in words. Blocking. */
     fun check(): String = runCatching {
         val d = JSONObject(http("/key", null)).getJSONObject("data")
@@ -213,10 +225,10 @@ object Ai {
 
     private class Refused(val code: Int) : Exception()
 
-    private fun http(path: String, body: JSONObject?): String {
-        val c = URL(HOST + path).openConnection() as HttpURLConnection
+    private fun http(path: String, body: JSONObject?, wait: Int = 15_000): String {
+        val c = URL(host + path).openConnection() as HttpURLConnection
         c.connectTimeout = 8_000
-        c.readTimeout = 15_000
+        c.readTimeout = wait
         c.setRequestProperty("Authorization", "Bearer $key")
         try {
             if (body != null) {

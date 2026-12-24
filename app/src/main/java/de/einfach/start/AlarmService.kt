@@ -51,6 +51,9 @@ class AlarmService : Service() {
         fun radio(c: Context, station: Station) = start(c, RADIO, station)
         fun off() { instance?.finish() }
 
+        /** Silent while she speaks, but it goes on. */
+        fun hush(on: Boolean) { if (playing is Playing.Radio) runCatching { instance?.player?.setVolume(if (on) 0f else 1f, if (on) 0f else 1f) } }
+
         fun snooze() {
             val a = (playing as? Playing.Ringing)?.alarm ?: return
             Alarms.postpone(a, Config.now.snoozeMinutes)

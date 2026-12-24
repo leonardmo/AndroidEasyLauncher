@@ -1,0 +1,2 @@
+<!-- Unencrypted only to this device itself, where the tests put their stand-in for OpenRouter. -->
+<network-security-config><domain-config cleartextTrafficPermitted="true"><domain>localhost</domain></domain-config></network-security-config>

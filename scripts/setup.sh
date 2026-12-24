@@ -33,6 +33,9 @@ if [ "$SDK" -le 35 ] && on shell pm list features | grep -q android.hardware.tel
 fi
 # Our button bar covers Android's three-button bar, so that one has to be switched on.
 on shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+# Our keyboard: large words, "Sprechen" in every app. Android's own one stays installed; back to it: Android's settings, keyboards.
+on shell ime enable $APP/.TypingService >/dev/null
+on shell ime set $APP/.TypingService >/dev/null
 # The bar is an accessibility service; keep any others (e.g. TeamViewer's) switched on.
 BAR=$APP/$APP.BarService
 CUR=$(on shell settings get secure enabled_accessibility_services | tr -d '\r')

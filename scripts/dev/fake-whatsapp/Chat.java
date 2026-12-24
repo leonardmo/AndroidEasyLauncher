@@ -99,17 +99,6 @@ public class Chat extends Activity {
             .addAction(new Notification.Action.Builder(null, "Auflegen", end).build()).build());
     }
 
-    /** Stands in for the listening window too: hears what "adb shell setprop debug.said ..." says. */
-    public static class Speech extends Activity {
-        @Override protected void onCreate(Bundle b) {
-            super.onCreate(b);
-            String said = "";
-            try { said = new String(Runtime.getRuntime().exec("getprop debug.said").getInputStream().readAllBytes()).trim(); } catch (Exception e) { }
-            setResult(RESULT_OK, new Intent().putStringArrayListExtra("android.speech.extra.RESULTS", new java.util.ArrayList<>(java.util.List.of(said))));
-            finish();
-        }
-    }
-
     public static class HangUp extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             c.getSystemService(NotificationManager.class).cancel(1);

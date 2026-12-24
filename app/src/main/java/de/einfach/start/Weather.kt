@@ -14,7 +14,6 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -24,14 +23,14 @@ data class HourForecast(val time: LocalDateTime, val temp: Double, val code: Int
 data class DayForecast(
     val date: LocalDate, val code: Int, val max: Int, val min: Int, val rain: Int,
     /** The strongest of the day, in km/h. */
-    val wind: Int, val sunrise: LocalTime, val sunset: LocalTime,
+    val wind: Int,
 )
 data class Forecast(
     val place: Place, val temp: Int, val feels: Int, val wind: Int, val code: Int, val isDay: Boolean,
     val hours: List<HourForecast>, val days: List<DayForecast>, val loadedAt: Long,
 ) {
-    /** 24 hours from the one that is running at [start], with both ends. */
-    fun day(start: LocalDateTime) = start.truncatedTo(ChronoUnit.HOURS).let { from -> hours.filter { !it.time.isBefore(from) }.take(25) }
+    /** So many hours from the one that is running at [start], with both ends. */
+    fun hours(start: LocalDateTime, count: Int) = start.truncatedTo(ChronoUnit.HOURS).let { from -> hours.filter { !it.time.isBefore(from) }.take(count + 1) }
 }
 
 /** Forecast from open-meteo.com: free, no account, no key. Only the chosen town is sent. */
@@ -92,7 +91,7 @@ object Weather {
             "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
                 "&current=temperature_2m,apparent_temperature,wind_speed_10m,weather_code,is_day" +
                 "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
-                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max" +
                 "&timezone=auto&forecast_days=7",
         ),
         p, SystemClock.elapsedRealtime(),
@@ -123,8 +122,6 @@ object Weather {
                 d.getJSONArray("temperature_2m_min").getDouble(i).roundToInt(),
                 d.getJSONArray("precipitation_probability_max").optInt(i, 0),
                 d.getJSONArray("wind_speed_10m_max").optDouble(i, 0.0).roundToInt(),
-                LocalDateTime.parse(d.getJSONArray("sunrise").getString(i)).toLocalTime(),
-                LocalDateTime.parse(d.getJSONArray("sunset").getString(i)).toLocalTime(),
             )
         }.filter { !it.date.isBefore(today) }
         return Forecast(

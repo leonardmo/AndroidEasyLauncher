@@ -27,14 +27,13 @@ class WeatherTest {
                 JSONObject().put("time", list(6) { start.plusDays(it.toLong()).toString() }).put("weather_code", list(6) { 0 })
                     .put("temperature_2m_max", list(6) { 9.0 }).put("temperature_2m_min", list(6) { 1.0 })
                     .put("precipitation_probability_max", list(6) { if (it == 1) 80 else 0 })
-                    .put("wind_speed_10m_max", list(6) { if (it == 2) 70.0 else 10.0 })
-                    .put("sunrise", list(6) { "${start.plusDays(it.toLong())}T07:02" }).put("sunset", list(6) { "${start.plusDays(it.toLong())}T18:05" }),
+                    .put("wind_speed_10m_max", list(6) { if (it == 2) 70.0 else 10.0 }),
             ),
         Place("Musterstadt", 50.0, 8.0), 0,
     )
 
     @Test fun nowBeginsWithTheRunningHourAndCrossesMidnight() {
-        val hours = forecast.day(LocalDateTime.parse("2026-03-01T17:45"))
+        val hours = forecast.hours(LocalDateTime.parse("2026-03-01T17:45"), 24)
         assertEquals(25, hours.size)
         assertEquals(LocalDateTime.parse("2026-03-01T17:00"), hours.first().time)
         assertEquals(LocalDateTime.parse("2026-03-02T17:00"), hours.last().time)
@@ -45,10 +44,10 @@ class WeatherTest {
     }
 
     @Test fun anotherDayGoesFromMidnightToMidnight() {
-        val hours = forecast.day(start.plusDays(1).atStartOfDay())
+        val hours = forecast.hours(start.plusDays(1).atStartOfDay(), 24)
         assertEquals(listOf(0, 0), listOf(hours.first().time.hour, hours.last().time.hour))
-        assertEquals(24, forecast.day(start.plusDays(5).atStartOfDay()).size) // the last one has no next midnight
-        assertEquals("18:05", forecast.days[1].sunset.toString())
+        assertEquals(24, forecast.hours(start.plusDays(5).atStartOfDay(), 24).size) // the last one has no next midnight
+        assertEquals(13, forecast.hours(LocalDateTime.parse("2026-03-01T17:45"), 12).size)
     }
 
     @Test fun adviceFitsTheDay() {

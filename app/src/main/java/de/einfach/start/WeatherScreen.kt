@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -55,12 +54,11 @@ private val NightSky = Color(0xFFCDD3EA)
 private val Advice = Color(0xFFFFE9A8)
 private val Warm = Color(0xFFB8420A)
 private val Haze = Color(0xFF7C8598)
-private val clock = DateTimeFormatter.ofPattern("H:mm")
 private val fullDate = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)
 
 /**
  * One day at a time: what it is like, how temperature and rain go on, and below the days to choose from.
- * "Jetzt" is the next 24 hours. The same on phone and tablet; every place stays where it is when the day changes.
+ * "Jetzt" is the next 12 hours, every other day the whole of it. The same on phone and tablet; every place stays where it is when the day changes.
  */
 @Composable
 fun WeatherScreen() {
@@ -97,7 +95,7 @@ fun WeatherScreen() {
                 advice(Modifier.fillMaxWidth())
             }
         }
-        Graph(f.day(if (now) Device.now else d.date.atStartOfDay()), Modifier.weight(1f).fillMaxWidth())
+        Graph(if (now) f.hours(Device.now, 12) else f.hours(d.date.atStartOfDay(), 24), Modifier.weight(1f).fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 5.dp else 10.dp)) {
             days.forEachIndexed { i, day -> DayButton(day, today, i == at, Modifier.weight(1f)) { chosen = i } }
         }
@@ -142,14 +140,16 @@ private fun Summary(f: Forecast, d: DayForecast, now: Boolean, modifier: Modifie
 @Composable
 private fun Facts(f: Forecast, d: DayForecast, now: Boolean, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(6.dp)) {
     val wind = if (now) f.wind else d.wind
-    @Composable fun fact(symbol: String, value: String, what: String, wide: Float = 1f) = Column(Modifier.weight(wide), horizontalAlignment = Alignment.CenterHorizontally) {
-        FitText("$symbol $value", if (narrow()) 16 else 24)
-        FitText(what, if (narrow()) 14 else 18, FontWeight.Normal, color = Soft)
+    // The phone has one line for each, the tablet two.
+    @Composable fun fact(symbol: String, value: String, what: String) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (narrow()) FitText("$symbol $what $value", 19)
+        else {
+            FitText("$symbol $value", 24)
+            FitText(what, 18, FontWeight.Normal, color = Soft)
+        }
     }
-    if (now) fact("🌡️", "${f.feels}°", "gefühlt", 0.85f) else fact("☔", "${d.rain} %", "Regen", 0.85f)
-    fact("💨", "$wind km/h", Weather.windWords(wind), 1.15f)
-    fact("🌅", clock.format(d.sunrise), "Sonne auf")
-    fact("🌇", clock.format(d.sunset), "Sonne unter", 1.05f)
+    if (now) fact("🌡️", "${f.feels}°", "gefühlt") else fact("☔", "${d.rain} %", "Regen")
+    fact("💨", "$wind km/h", if (narrow()) "Wind" else Weather.windWords(wind))
 }
 
 /** Green is the day shown above. */
@@ -182,33 +182,28 @@ private fun DayButton(d: DayForecast, today: LocalDate, active: Boolean, modifie
     }
 }
 
-/**
- * The temperature as a line, darker behind it at night, and below how likely rain is. Two pictures above one clock,
- * each with its own numbers, so nobody has to read a scale.
- */
+/** Hours in six columns: the time on top, below it the weather and how likely rain is, then the temperature as one line. */
 @Composable
 private fun Graph(hours: List<HourForecast>, modifier: Modifier) {
     val phone = narrow()
-    val measure = rememberTextMeasurer(128)
-    if (hours.size < 2) return Box(modifier)
+    val measure = rememberTextMeasurer(64)
+    val each = (hours.size - 1) / 6
+    if (each < 1) return Box(modifier)
     val coldest = hours.minOf { it.temp }
     val warmest = hours.maxOf { it.temp }
     val said = "Temperatur ${coldest.roundToInt()}° bis ${warmest.roundToInt()}°, Regen bis ${hours.maxOf { it.rain }} %"
     Canvas(modifier.panel(28.dp, DaySky).semantics { contentDescription = said }) {
-        val step = size.width / 24
+        val step = size.width / hours.lastIndex
         fun x(i: Int) = step * i
-        // Night
-        hours.forEachIndexed { i, h -> if (!h.isDay) drawRect(NightSky, Offset(x(i), 0f), Size(step + 1f, size.height)) }
+        hours.dropLast(1).forEachIndexed { i, h -> if (!h.isDay) drawRect(NightSky, Offset(x(i), 0f), Size(step + 1f, size.height)) }
 
-        val shown = 2..minOf(22, hours.lastIndex) step (if (step * 2 < 72.dp.toPx()) 4 else 2)
-        val clockTop = size.height - (if (phone) 30 else 40).dp.toPx()
-        val rainTextTop = clockTop - (if (phone) 24 else 30).dp.toPx()
-        val rainBottom = rainTextTop - 2.dp.toPx()
-        val rainHeight = size.height * 0.16f
-        val symbolHeight = (if (phone) 34 else 44).dp.toPx()
-        val textHeight = (if (phone) 28 else 34).dp.toPx()
-        val top = symbolHeight + textHeight + 8.dp.toPx()
-        val bottom = rainBottom - rainHeight - 14.dp.toPx()
+        val symbol = if (phone) 28 else 46
+        val clockTop = (if (phone) 8 else 14).dp.toPx()
+        val symbolTop = clockTop + (if (phone) 28 else 42).dp.toPx()
+        val rainTop = symbolTop + (symbol * 1.3f).sp.toPx()
+        val textHeight = (if (phone) 30 else 44).dp.toPx()
+        val bottom = size.height - (if (phone) 14 else 26).dp.toPx()
+        val top = minOf(rainTop + textHeight * 1.9f, bottom)
 
         // Never less than 6 degrees from top to bottom: a calm day has to look calm.
         val middle = (coldest + warmest) / 2
@@ -223,34 +218,22 @@ private fun Graph(hours: List<HourForecast>, modifier: Modifier) {
                 cubicTo(x(i) + step / 3, y(i) + slope, x(i + 1) - step / 3, y(i + 1) - next, x(i + 1), y(i + 1))
             }
         }
-        val below = Path().apply {
-            addPath(line)
-            lineTo(x(hours.lastIndex), rainBottom - rainHeight)
-            lineTo(0f, rainBottom - rainHeight)
-            close()
-        }
-        drawPath(below, Warm.copy(alpha = 0.13f))
-        drawPath(line, Warm, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(line, Warm, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-        // Rain
-        val gap = 2.dp.toPx()
-        hours.take(24).forEachIndexed { i, h ->
-            val high = rainHeight * h.rain / 100
-            if (h.rain > 0) drawRoundRect(Blue, Offset(x(i) + gap, rainBottom - high), Size(step - 2 * gap, high), CornerRadius(minOf(4.dp.toPx(), high / 2)))
-        }
-
-        shown.forEach { i ->
+        repeat(6) { column ->
+            val i = column * each + each / 2
             val h = hours[i]
-            val symbol = if (phone) 24 else 32
-            if (h.code in Weather.fog) fog(Offset(x(i), 4.dp.toPx() + symbol.sp.toPx() * 0.6f), symbol.sp.toPx())
-            else write(measure, Weather.symbol(h.code, h.isDay), x(i), 4.dp.toPx(), symbol)
-            drawCircle(DaySky, 7.dp.toPx(), Offset(x(i), y(i)))
-            drawCircle(Warm, 5.dp.toPx(), Offset(x(i), y(i)))
+            // A column stands for all its hours, so rain in one of them must not be lost.
+            val wettest = hours.subList(column * each, (column + 1) * each).maxBy { it.rain }
+            val sky = if (wettest.rain >= 50) wettest else h
+            write(measure, if (phone) "${h.time.hour}:00" else "${h.time.hour} Uhr", x(i), clockTop, if (phone) 19 else 28, if (phone) FontWeight.Normal else FontWeight.Bold)
+            if (sky.code in Weather.fog) fog(Offset(x(i), symbolTop + symbol.sp.toPx() * 0.6f), symbol.sp.toPx())
+            else write(measure, Weather.symbol(sky.code, h.isDay), x(i), symbolTop, symbol)
+            write(measure, "${wettest.rain} %", x(i), rainTop, if (phone) 19 else 26, if (wettest.rain >= 50) FontWeight.Bold else FontWeight.Normal, deep(Blue))
+            drawCircle(if (h.isDay) DaySky else NightSky, 9.dp.toPx(), Offset(x(i), y(i)))
+            drawCircle(Warm, 6.dp.toPx(), Offset(x(i), y(i)))
             // Above whatever the line does beside it.
-            write(measure, "${h.temp.roundToInt()}°", x(i), minOf(y(i - 1), y(i), y(i + 1)) - textHeight - 5.dp.toPx(), if (phone) 21 else 26, FontWeight.Bold)
-            val wet = h.rain >= 50
-            write(measure, "💧${h.rain}%", x(i), rainTextTop, if (phone) 16 else 21, if (wet) FontWeight.Bold else FontWeight.Normal, if (wet) deep(Blue) else Ink)
-            write(measure, if (phone) "${h.time.hour}:00" else "${h.time.hour} Uhr", x(i), clockTop, if (phone) 18 else 26)
+            write(measure, "${h.temp.roundToInt()}°", x(i), minOf(y(i - 1), y(i), y(i + 1)) - textHeight - 6.dp.toPx(), if (phone) 24 else 32, FontWeight.Bold)
         }
     }
 }

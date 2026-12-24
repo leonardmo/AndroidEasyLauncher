@@ -15,7 +15,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet); the hearing aid is connected again by itself
 - **Keyboard** of the tablet cover on or off with one button: off, its keys do nothing and the one on the screen appears
-- **Weather**: now and the next days; temperature and rain of the day as a graph, one tap for another day
+- **Weather**: now and the next days; time, symbol and rain in six columns above one temperature line, one tap for another day
 - **WhatsApp chats** as faces: one tap leads straight into the chat
 - **Television**: live, news and favourite programmes with one tap, fills the screen with its own bar (sound, pause, skip, back)
   and goes on where she stopped

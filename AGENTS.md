@@ -14,6 +14,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `CallMenu.kt` | "Anrufen", the one calling page (favourites, recent, all by first letter, search), and the page of one person |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
+| `CallSound.kt`, `cpp/callsound.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
@@ -58,6 +59,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - The phone only calls over its SIM card. The tablet always says which way it calls: "Festnetz" or "WhatsApp".
 - The landline is shared with ordinary telephones: never send a refusal (`decline`, `terminate` while ringing), it could
   silence them too. "Ablehnen" is only silent here. Test with `scripts/dev/festnetz-test/fake-exchange.py`, which reports it.
+- In a landline call the hearing aid may only be used over its music channel (A2DP). Over the telephone channel (SCO) Samsung
+  records from the hearing aid, while Android still reports the tablet's microphone. Only the driver's log tells the truth:
+  `adb logcat | grep audio_hw_route` (recording: "mic" or "speaker-mic", never "bt-sco-headset-in"; playing: "bt-a2dp-headphone").
+  With a hearing aid the call therefore stays in `MODE_NORMAL`: in `MODE_IN_COMMUNICATION` Samsung plays it on the loudspeaker.
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
 - Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.

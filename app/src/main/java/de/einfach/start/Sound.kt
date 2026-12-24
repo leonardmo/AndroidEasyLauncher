@@ -94,7 +94,7 @@ object Sound {
     fun lastName(c: Context) = store(c).getString("last", null)
 
     /** The volume buttons follow what she is hearing: the voice during a call, everything else otherwise. */
-    private val stream get() = when (audio.mode) {
+    private val stream get() = if (CallSound.music) AudioManager.STREAM_MUSIC else when (audio.mode) {
         AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
         else -> AudioManager.STREAM_MUSIC
     }

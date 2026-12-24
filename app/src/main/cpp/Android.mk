@@ -1,5 +1,14 @@
 LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
+LOCAL_MODULE := callsound
+LOCAL_SRC_FILES := callsound.c
+LOCAL_CFLAGS := -Wall -Wextra -Werror
+LOCAL_LDLIBS := -llog
+# "global": libraries loaded later find our functions before Android's.
+LOCAL_LDFLAGS := -Wl,-z,global
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
 LOCAL_MODULE := listen
 LOCAL_SRC_FILES := listen.c $(addprefix rnnoise/, denoise.c rnn.c pitch.c kiss_fft.c celt_lpc.c nnet.c nnet_default.c parse_lpcnet_weights.c rnnoise_data.c rnnoise_tables.c)
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/rnnoise

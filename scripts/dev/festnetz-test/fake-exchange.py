@@ -8,9 +8,12 @@
 
 For a real tablet in the same Wi-Fi: HOST=<address of this computer> fake-exchange.py, and that address as server.
 
+HD=1 in front speaks G.722 first, as Telekom does for HD calls (then without loudness).
+
 Numbers ending in 99 are busy. Everything said is echoed back. Whatever the app answers is printed; REFUSED would stop the other telephones ringing.
 """
 import hashlib
+import math
 import os
 import re
 import socket
@@ -20,18 +23,21 @@ import time
 
 HOST, SIP, CONTROL, RTP = os.environ.get("HOST", "10.0.2.2"), 5070, 5071, 41000
 LISTEN = "127.0.0.1" if HOST == "10.0.2.2" else HOST
+HD = os.environ.get("HD") == "1"
 PASSWORD, REALM, NONCE = "geheim", "tel.t-online.de", "abc123"
 
 if len(sys.argv) > 1:
     socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(sys.argv[1].encode(), ("127.0.0.1", CONTROL))
     sys.exit()
 
-SDP = (f"v=0\r\no=- 1 1 IN IP4 {HOST}\r\ns=-\r\nc=IN IP4 {HOST}\r\nt=0 0\r\nm=audio {RTP} RTP/AVP 8 101\r\n"
+SDP = (f"v=0\r\no=- 1 1 IN IP4 {HOST}\r\ns=-\r\nc=IN IP4 {HOST}\r\nt=0 0\r\nm=audio {RTP} RTP/AVP {'9 8' if HD else '8'} 101\r\n"
+       "a=rtpmap:9 G722/8000\r\n"
        "a=rtpmap:8 PCMA/8000\r\na=rtpmap:101 telephone-event/8000\r\na=sendrecv\r\n")
 phone = None      # socket of the registered app
 contact = ""      # where it wants to be called
 dialog = {}       # the one call there is
 packets = 0
+loud = []         # how loud the app was, packet by packet
 
 
 def say(*words):
@@ -147,6 +153,18 @@ def serve(sock):
                 say("ERROR", repr(error))
 
 
+def level(sound):
+    """Loudness of A-law sound in dB; 0 is the loudest possible, speech is around -30, silence below -60."""
+    total = 0
+    for byte in sound:
+        byte ^= 0x55
+        part, value = (byte & 0x70) >> 4, ((byte & 0x0F) << 4) + 8
+        if part:
+            value = (value + 0x100) << (part - 1)
+        total += value * value
+    return 10 * math.log10(total / max(1, len(sound)) / 32768 ** 2 + 1e-9)
+
+
 def echo():
     global packets
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -154,6 +172,11 @@ def echo():
     while True:
         data, sender = s.recvfrom(4096)
         packets += 1
+        if data[1] & 0x7F == 8:
+            loud.append(level(data[12:]))
+            if len(loud) == 100:
+                say("loudness heard: middle %.0f, loudest %.0f dB" % (sorted(loud)[50], max(loud)))
+                loud.clear()
         s.sendto(data, sender)
 
 

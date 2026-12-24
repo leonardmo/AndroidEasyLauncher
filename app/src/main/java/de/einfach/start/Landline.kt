@@ -9,7 +9,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.CallLog
@@ -103,6 +106,7 @@ object Landline {
     }
 
     private fun connect(login: LandlineLogin) {
+        CallSound // has to be there before the library
         val factory = Factory.instance()
         val c = factory.createCore(null, null, app)
         c.setUserAgent("Einfach Start", "1.0")
@@ -117,6 +121,12 @@ object Landline {
         // Random ports, so that the router never confuses this device with the other telephone.
         c.transports = factory.createTransports().apply { udpPort = 0; tcpPort = -1; tlsPort = 0 }
         c.setAudioPortRange(40100, 40200)
+        // HD first (G.722, 16 kHz), then what every telephone can do.
+        val codecs = c.audioPayloadTypes.toList()
+        Log.i(TAG, "codecs: " + codecs.joinToString { "${it.mimeType}/${it.clockRate}${if (it.enabled()) "" else " off"}" })
+        val order = listOf("G722", "PCMA", "PCMU")
+        codecs.filter { it.mimeType.uppercase() in order }.forEach { it.enable(true) }
+        c.setAudioPayloadTypes(codecs.sortedBy { order.indexOf(it.mimeType.uppercase()).let { i -> if (i < 0) order.size else i } }.toTypedArray())
         c.addListener(listener)
         val own = internationalNumber(login.number)
         val host = login.server.substringBefore(':')
@@ -180,7 +190,12 @@ object Landline {
                     // Asked for again while our page is in front: only then the microphone stays on behind other apps.
                     apply()
                 }
-                state == Call.State.StreamsRunning -> route()
+                state == Call.State.StreamsRunning -> {
+                    val codec = which.currentParams.usedAudioPayloadType
+                    // G.722 says 8000 for historical reasons but carries 16 kHz.
+                    Log.i(TAG, "quality: ${codec?.mimeType}/${codec?.clockRate}" + if (codec?.mimeType.equals("G722", ignoreCase = true)) " (HD)" else "")
+                    route()
+                }
                 over -> finished(which)
             }
         }
@@ -200,6 +215,7 @@ object Landline {
 
     private fun accept(): Boolean {
         type = CallLog.Calls.INCOMING_TYPE
+        CallSound.begin(audio)
         return call?.accept() == 0
     }
 
@@ -218,6 +234,9 @@ object Landline {
         if (type == CallLog.Calls.MISSED_TYPE && which.callLog.status == Call.Status.AcceptedElsewhere) type = CallLog.Calls.INCOMING_TYPE
         remember()
         call = null
+        main.removeCallbacks(settle)
+        CallSound.end()
+        audio.mode = AudioManager.MODE_NORMAL
         talk = if (before != null && before.since == null && before.problem == null) before.copy(problem = why(which.reason)) else null
         Calls.phone(app, null)
     }
@@ -233,6 +252,7 @@ object Landline {
             c == null || !online -> talk = Talk(name, photo, problem = NO_LINE)
             else -> {
                 talk = Talk(name, photo, "Wird angerufen …")
+                CallSound.begin(audio)
                 val address = c.interpretUrl("sip:$number@${login?.server?.substringBefore(':')}", false)
                 if (address == null || c.inviteAddress(address) == null) {
                     call = null
@@ -272,17 +292,50 @@ object Landline {
         else -> NO_LINE
     }
 
-    /** Hearing aid if there is one, otherwise the loudspeaker; always the microphone of the tablet. */
+    private val audio get() = app.getSystemService(AudioManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private val settle = Runnable { check() }
+
+    private fun device(can: AudioDevice.Capabilities, vararg types: AudioDevice.Type): AudioDevice? {
+        val all = core?.extendedAudioDevices.orEmpty()
+        return types.firstNotNullOfOrNull { t -> all.firstOrNull { it.type == t && it.hasCapability(can) } }
+    }
+
+    /**
+     * Hearing aid if there is one, otherwise the loudspeaker; always the microphone of the tablet ([CallSound]).
+     * The telephone channel of a Bluetooth device ("Bluetooth") is the last resort: 8 kHz, and Samsung then records from it.
+     */
     private fun route() {
         val now = call?.takeIf { it.state == Call.State.StreamsRunning } ?: return
-        val all = core?.extendedAudioDevices.orEmpty()
-        fun find(can: AudioDevice.Capabilities, vararg types: AudioDevice.Type) =
-            types.firstNotNullOfOrNull { t -> all.firstOrNull { it.type == t && it.hasCapability(can) } }
-        val out = find(AudioDevice.Capabilities.CapabilityPlay, AudioDevice.Type.HearingAid, AudioDevice.Type.Bluetooth, AudioDevice.Type.Speaker)
-        val mic = find(AudioDevice.Capabilities.CapabilityRecord, AudioDevice.Type.Microphone)
+        val play = AudioDevice.Capabilities.CapabilityPlay
+        val record = AudioDevice.Capabilities.CapabilityRecord
+        val before = CallSound.music
+        CallSound.begin(audio)
+        // On the loudspeaker Samsung records about 40 dB too quietly outside this mode; in it, the hearing aid stays silent.
+        audio.mode = if (CallSound.music) AudioManager.MODE_NORMAL else AudioManager.MODE_IN_COMMUNICATION
+        // The library opens the sound again only for another device, so by way of any other one.
+        if (before != CallSound.music) {
+            device(play, AudioDevice.Type.Unknown)?.let { now.outputAudioDevice = it }
+            device(record, AudioDevice.Type.Unknown)?.let { now.inputAudioDevice = it }
+        }
+        // To the library, the music channel is its loudspeaker.
+        val out = if (CallSound.music) device(play, AudioDevice.Type.Speaker)
+        else device(play, AudioDevice.Type.HearingAid, AudioDevice.Type.Bluetooth, AudioDevice.Type.Speaker)
         if (out != null && out.id != now.outputAudioDevice?.id) now.outputAudioDevice = out
+        val mic = device(record, AudioDevice.Type.Microphone)
         if (mic != null && mic.id != now.inputAudioDevice?.id) now.inputAudioDevice = mic
-        Log.i(TAG, "sound ${out?.type}, microphone ${mic?.type}")
+        Sound.refresh()
+        main.removeCallbacks(settle)
+        main.postDelayed(settle, 1500)
+    }
+
+    /**
+     * For the log. "microphone" is only what Android believes; what Samsung does is in its own lines:
+     * adb logcat | grep set_route_for_capture ("mic" and "speaker-mic" are right, "bt-sco-headset-in" is the hearing aid).
+     */
+    private fun check() {
+        val mics = audio.activeRecordingConfigurations.map { it.audioDevice?.type }
+        Log.i(TAG, "in use: music channel ${CallSound.music}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
     }
 
     // ---------- "Zuletzt" ----------

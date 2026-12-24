@@ -37,14 +37,22 @@ object Notices {
     var talk by mutableStateOf<RunningCall?>(null)
 
     /** What she sees: calls, missed calls and the few apps named in the config. Everything else stays silent. */
-    val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }
+    val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }.let { shown ->
+        if (Landline.on() && Landline.missed.isNotEmpty()) (shown + Landline.missed).sortedWith(newestFirst) else shown
+    }
+
+    /** Running calls before everything else. */
+    val newestFirst = compareByDescending<Notice> { it.isCall }.thenByDescending { it.time }
 
     /** In a group every message needs its sender; in a chat with one person the title already says it. */
     fun withSender(title: String, sender: String?, text: String) =
         if (sender.isNullOrBlank() || title.startsWith(sender)) text else "$sender: $text"
 
     /** Looking at the recent calls is all a missed call asks for. */
-    fun dismissMissedCalls() = all.filter { it.phone && !it.isCall }.forEach(::dismiss)
+    fun dismissMissedCalls() {
+        all.filter { it.phone && !it.isCall }.forEach(::dismiss)
+        Landline.missedSeen()
+    }
 
     fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)
 
@@ -94,7 +102,7 @@ class NoticeService : NotificationListenerService() {
     private fun update() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         Notices.all = active.mapNotNull(::read)
-            .sortedWith(compareByDescending<Notice> { it.isCall }.thenByDescending { it.time })
+            .sortedWith(Notices.newestFirst)
         RemoteHelp.onNotices(active)
         val talk = active.firstNotNullOfOrNull(::talking)
         if (talk?.hangUp != Notices.talk?.hangUp) Notices.talk = talk

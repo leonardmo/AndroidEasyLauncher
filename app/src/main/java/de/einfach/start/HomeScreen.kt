@@ -423,7 +423,8 @@ private fun MessageCard(n: Notice, height: Dp, onClick: () -> Unit) {
                     Portrait(n.from, Modifier.size(64.dp), 32)
                     logo?.let { Image(it, null, Modifier.size(28.dp).align(Alignment.BottomEnd)) }
                 } else logo?.let { Image(it, null, Modifier.size(56.dp).align(Alignment.Center)) }
-                    ?: Box(Modifier.size(56.dp).align(Alignment.Center).background(Blue, CircleShape))
+                    ?: if (n.phone) Icon(painterResource(R.drawable.ic_missed), null, Modifier.size(48.dp).align(Alignment.Center), tint = Red)
+                    else Box(Modifier.size(56.dp).align(Alignment.Center).background(Blue, CircleShape))
             }
             Column(Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

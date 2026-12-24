@@ -35,6 +35,7 @@ import org.linphone.core.Reason
 import org.linphone.core.RegistrationState
 import org.linphone.core.TransportType
 import java.io.File
+import java.util.concurrent.Executors
 
 data class LandlineLogin(val number: String, val user: String, val password: String, val server: String = "tel.t-online.de")
 
@@ -42,6 +43,16 @@ data class LandlineLogin(val number: String, val user: String, val password: Str
 data class Talk(
     val name: String, val photo: ImageBitmap?, val text: String = "", val since: Long? = null, val problem: String? = null,
 )
+
+/** Somebody she has not called back or looked up yet, and how often they tried. */
+data class Missed(val number: String, val time: Long, val times: Int)
+
+/** Of [calls] (number, kind, time; newest first) those still waiting: missed since [seen], and no later call with the same number. */
+fun missedCalls(calls: List<Triple<String, Int, Long>>, seen: Long): List<Missed> =
+    calls.groupBy { (number) -> number.filter { it.isDigit() }.takeLast(9) }.values.mapNotNull { same ->
+        val open = same.takeWhile { (_, type, time) -> type == CallLog.Calls.MISSED_TYPE && time > seen }
+        open.firstOrNull()?.let { Missed(it.first, it.third, open.size) }
+    }
 
 /**
  * A device without a SIM card as one more telephone on the landline (SIP). The other telephones on the line must
@@ -72,6 +83,7 @@ object Landline {
         login = runCatching {
             JSONObject(file.readText()).run { LandlineLogin(getString("number"), getString("user"), getString("password"), getString("server")) }
         }.getOrNull()
+        findMissed()
         apply()
     }
 
@@ -344,16 +356,39 @@ object Landline {
     private fun saved() = runCatching { JSONArray(store.getString("calls", "[]")) }.getOrDefault(JSONArray())
 
     private fun remember() {
-        if (number.isEmpty()) return
         val old = saved()
         val new = JSONArray().put(JSONObject().put("number", number).put("type", type).put("time", System.currentTimeMillis()))
         for (i in 0 until minOf(old.length(), 59)) new.put(old.get(i))
         store.edit().putString("calls", new.toString()).apply()
+        findMissed()
     }
 
-    /** Number, kind and time, newest first. */
-    fun recent(): List<Triple<String, Int, Long>> = saved().let { all ->
+    private fun every(): List<Triple<String, Int, Long>> = saved().let { all ->
         List(all.length()) { all.getJSONObject(it).run { Triple(getString("number"), getInt("type"), getLong("time")) } }
+    }
+
+    /** Number, kind and time, newest first. Without those who hid their number: nobody can call them back. */
+    fun recent() = every().filter { it.first.isNotEmpty() }
+
+    /** Missed calls as messages, until she has looked at the recent calls. */
+    var missed by mutableStateOf(emptyList<Notice>()); private set
+    private val finder = Executors.newSingleThreadExecutor()
+
+    private fun findMissed() = finder.execute {
+        missed = missedCalls(every(), store.getLong("seen", 0)).map { m ->
+            val (name, photo) = Phone.who(app, m.number)
+            Notice(
+                "landline:${m.number}", "", "Festnetz", name, listOf(if (m.times == 1) "Verpasster Anruf" else "${m.times} verpasste Anrufe"),
+                m.time, isCall = false, phone = true, open = null,
+                from = photo?.let { Person(0, name, null, null, null, null, picture = it) },
+            )
+        }
+    }
+
+    fun missedSeen() {
+        if (missed.isEmpty()) return
+        store.edit().putLong("seen", System.currentTimeMillis()).apply()
+        missed = emptyList()
     }
 }
 

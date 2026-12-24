@@ -3,7 +3,7 @@ package de.einfach.start
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.VideoView
+import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,6 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -133,7 +140,7 @@ private enum class TvState { Loading, Running, Failed }
 @Composable
 private fun Player(
     name: String, url: String, attempt: Int, modifier: Modifier, onRetry: () -> Unit, onEnd: () -> Unit,
-    onView: (VideoView?) -> Unit, startAt: () -> Int = { 0 }, more: @Composable () -> Unit = {},
+    onPlayer: (ExoPlayer?) -> Unit, startAt: () -> Int = { 0 }, more: @Composable () -> Unit = {},
 ) {
     var visible by remember { mutableStateOf(true) }
     var state by remember { mutableStateOf(TvState.Loading) }
@@ -152,23 +159,35 @@ private fun Player(
     }
     Box(modifier.background(Color.Black), Alignment.Center) {
         if (visible && state != TvState.Failed) key(url, attempt) {
+            var shape by remember { mutableFloatStateOf(16f / 9f) }
             AndroidView(
                 factory = { c: Context ->
-                    VideoView(c).apply {
+                    SurfaceView(c).apply {
                         keepScreenOn = true
-                        setOnPreparedListener {
-                            state = TvState.Running
-                            startAt().let { if (it > 0) seekTo(it) }
-                            start()
-                            onView(this)
-                        }
-                        setOnErrorListener { _, what, extra -> Diary.note("Fernsehen", "$name GEHT NICHT, Fehler $what/$extra"); state = TvState.Failed; true }
-                        setOnCompletionListener { onEnd() }
-                        setVideoURI(Uri.parse(url))
+                        val player = ExoPlayer.Builder(c)
+                            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true).build()
+                        tag = player
+                        player.setVideoSurfaceView(this)
+                        player.addListener(object : androidx.media3.common.Player.Listener {
+                            override fun onPlaybackStateChanged(now: Int) {
+                                if (now == androidx.media3.common.Player.STATE_READY && state == TvState.Loading) { state = TvState.Running; onPlayer(player) }
+                                if (now == androidx.media3.common.Player.STATE_ENDED) onEnd()
+                            }
+                            override fun onVideoSizeChanged(v: VideoSize) { if (v.width > 0 && v.height > 0) shape = v.width * v.pixelWidthHeightRatio / v.height }
+                            override fun onPlayerError(e: PlaybackException) {
+                                // Live television goes on without us; we only have to catch up.
+                                if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player.seekToDefaultPosition(); player.prepare(); return }
+                                Diary.note("Fernsehen", "$name GEHT NICHT, ${e.errorCodeName}")
+                                state = TvState.Failed
+                            }
+                        })
+                        player.setMediaItem(MediaItem.fromUri(url), startAt().toLong().takeIf { it > 0 } ?: C.TIME_UNSET)
+                        player.playWhenReady = true
+                        player.prepare()
                     }
                 },
-                onRelease = { onView(null); it.stopPlayback() },
-                modifier = Modifier.aspectRatio(16f / 9f),
+                onRelease = { onPlayer(null); (it.tag as ExoPlayer).release() },
+                modifier = Modifier.aspectRatio(shape),
             )
         }
         when (state) {
@@ -245,35 +264,34 @@ fun LiveScreen(selected: Int) {
 fun FilmScreen(f: Film) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
-    var view by remember { mutableStateOf<VideoView?>(null) }
+    var player by remember { mutableStateOf<ExoPlayer?>(null) }
     var playing by remember { mutableStateOf(true) }
     var at by remember { mutableIntStateOf(0) }
     var length by remember { mutableIntStateOf(0) }
-    LaunchedEffect(view) {
-        val v = view ?: return@LaunchedEffect
+    LaunchedEffect(player) {
+        val v = player ?: return@LaunchedEffect
         playing = true
-        length = v.duration
+        length = v.duration.coerceAtLeast(0).toInt()
         while (true) {
             delay(500)
-            // Zero while it is still jumping to the place where she stopped.
-            if (v.currentPosition > 0) at = v.currentPosition
-            playing = v.isPlaying
+            at = v.currentPosition.toInt()
+            playing = v.playWhenReady
             Mediathek.remember(context, f, at, length)
         }
     }
     fun jump(seconds: Int) {
-        val v = view ?: return
+        val v = player ?: return
         at = (at + seconds * 1000).coerceIn(0, (length - 1000).coerceAtLeast(0))
-        v.seekTo(at)
+        v.seekTo(at.toLong())
     }
-    val ready = view != null
+    val ready = player != null
     Watching(
         listOf(
             { m -> Media("Rückwärts", R.drawable.ic_rewind, m, enabled = ready) { jump(-30) } },
             { m ->
                 Media(if (playing) "Pause" else "Weiter", if (playing) R.drawable.ic_pause else R.drawable.ic_play, m, Green, ready) {
-                    view?.let { if (it.isPlaying) it.pause() else it.start() }
-                    playing = view?.isPlaying == true
+                    player?.let { if (it.playWhenReady) it.pause() else it.play() }
+                    playing = player?.playWhenReady == true
                 }
             },
             { m -> Media("Vorwärts", R.drawable.ic_forward, m, enabled = ready) { jump(30) } },
@@ -287,6 +305,6 @@ fun FilmScreen(f: Film) {
             }
         },
     ) { m ->
-        Player(f.title, f.url, attempt, m, { attempt++ }, { Nav.back() }, { view = it }, startAt = { Mediathek.position(context, f) })
+        Player(f.title, f.url, attempt, m, { attempt++ }, { Nav.back() }, { player = it }, startAt = { Mediathek.position(context, f) })
     }
 }

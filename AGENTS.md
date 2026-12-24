@@ -95,6 +95,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   `scripts/dev/fake-openrouter.py <emulator> "sentence"` or `--fail`.
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
+- Films and live television play with Media3 (ExoPlayer), not `VideoView`: Arte sends a format (CMAF) that Android's own player refuses (error -1007).
 - Websites are for reading: no downloads, other apps, windows or permissions. No website's script may run in the article page
   (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.
 - "Keine Fernhilfe" means that TeamViewer's lasting notification is missing for 15 seconds. `RemoteHelp.kt` then connects anew, which makes

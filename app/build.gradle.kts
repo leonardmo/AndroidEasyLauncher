@@ -35,6 +35,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    implementation(libs.media3.exoplayer) // films and live television: Android's own player cannot open what Arte sends
+    implementation(libs.media3.hls)
     implementation(libs.linphone) // telephone over the landline; GPLv3 or commercial
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is only a stub in unit tests

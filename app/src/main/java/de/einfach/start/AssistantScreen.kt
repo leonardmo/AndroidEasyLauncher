@@ -122,7 +122,7 @@ private fun understand(heard: String, where: Where, people: List<Person>): Wish 
 
 /** Nothing here calls, writes or sets an alarm: it only opens the page with the green button for it. */
 private fun fulfil(context: Context, wish: Wish, people: List<Person>) {
-    fun find(name: String) = People.named(name, Config.now.callPeople, people)
+    fun find(name: String) = People.named(name, Config.now.callPeople.orEmpty(), people)
     when (wish) {
         is Wish.Call -> Nav.replace(who(wish.name, find(wish.name), null))
         is Wish.Message -> Nav.replace(who(wish.name, find(wish.name), wish.text))
@@ -153,7 +153,7 @@ private fun who(name: String, found: List<Person>, text: String?) = when (found.
 @Composable
 fun WhichScreen(people: List<Person>, text: String?) = Column {
     Title("Wen meinen Sie?")
-    Faces(people) { p -> Nav.go(if (text == null) Screen.OnePerson(p) else Screen.Write(p, text)) }
+    Names(people) { p -> Nav.go(if (text == null) Screen.OnePerson(p) else Screen.Write(p, text)) }
 }
 
 private fun ring(w: Wish.Ring): Alarm {

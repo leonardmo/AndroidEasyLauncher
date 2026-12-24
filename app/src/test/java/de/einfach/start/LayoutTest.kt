@@ -40,7 +40,7 @@ class LayoutTest {
     }
 
     @Test fun peopleToCallComeFromTheConfig() {
-        assertTrue(layout("phone").callPeople.isEmpty())
+        assertEquals(null, layout("phone").callPeople)
         assertTrue(layout("phone").telephone)
         assertFalse(layout("tablet", """{"telephone": false}""").telephone)
         assertFalse(layout("phone").landline)

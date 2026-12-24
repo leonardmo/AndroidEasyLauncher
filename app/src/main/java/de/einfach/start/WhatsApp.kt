@@ -1,6 +1,9 @@
 package de.einfach.start
 
 import android.content.Context
+import android.provider.CallLog
+import org.json.JSONArray
+import org.json.JSONObject
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
@@ -15,6 +18,7 @@ object WhatsApp {
 
     /** False if it cannot even be tried, so the page can say so. */
     fun call(c: Context, p: Person, video: Boolean): Boolean {
+        WhatsAppCalls.add(c, p.name, CallLog.Calls.OUTGOING_TYPE)
         if (if (video) People.video(c, p) else People.voice(c, p)) return true
         val icon = if (video) R.drawable.ic_video else R.drawable.ic_call
         return inChat(c, p, "Anruf wird gestartet", icon, if (video) "Bitte oben auf die Kamera tippen" else "Bitte oben auf den Hörer tippen") { chat ->
@@ -89,5 +93,31 @@ object WhatsApp {
             delay(150)
         }
         return false
+    }
+}
+
+/** WhatsApp keeps its calls to itself, so "Zuletzt" remembers those that went through this app or rang here. */
+object WhatsAppCalls {
+    private fun store(c: Context) = c.getSharedPreferences("whatsapp", Context.MODE_PRIVATE)
+
+    fun recent(c: Context): List<RecentCall> = runCatching {
+        val all = JSONArray(store(c).getString("calls", "[]"))
+        List(all.length()) { i ->
+            all.getJSONObject(i).run { RecentCall(Person(-1, getString("name"), null, null, null, null), getInt("type"), getLong("time"), "WhatsApp") }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun save(c: Context, calls: List<RecentCall>) = store(c).edit().putString(
+        "calls", JSONArray(calls.take(40).map { JSONObject().put("name", it.person.name).put("type", it.type).put("time", it.time) }).toString(),
+    ).apply()
+
+    fun add(c: Context, name: String, type: Int) =
+        save(c, listOf(RecentCall(Person(-1, name, null, null, null, null), type, System.currentTimeMillis())) + recent(c))
+
+    /** A call counts as missed until it turns out that it was answered or refused. */
+    fun rang(c: Context, type: Int) {
+        val all = recent(c)
+        val last = all.firstOrNull()?.takeIf { it.type == CallLog.Calls.MISSED_TYPE && System.currentTimeMillis() - it.time < 120_000 } ?: return
+        save(c, listOf(last.copy(type = type)) + all.drop(1))
     }
 }

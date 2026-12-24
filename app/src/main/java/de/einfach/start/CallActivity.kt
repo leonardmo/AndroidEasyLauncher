@@ -2,6 +2,7 @@ package de.einfach.start
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.provider.CallLog
 import android.content.Intent
 import android.media.RingtoneManager
 import android.os.Bundle
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -54,7 +56,9 @@ import kotlinx.coroutines.delay
 data class Ringing(
     val key: String, val name: String, val app: String, val photo: ImageBitmap?,
     val answer: ((Context) -> Boolean)?, val decline: ((Context) -> Boolean)?, val practice: Boolean = false,
-)
+) {
+    val whatsApp get() = "|${Tiles.WHATSAPP}|" in key
+}
 
 object Calls {
     private val main = Handler(Looper.getMainLooper())
@@ -82,6 +86,7 @@ object Calls {
         val before = ringing
         ringing = now
         if (before?.key == now.key) return
+        if (now.whatsApp) WhatsAppCalls.add(context, now.name, CallLog.Calls.MISSED_TYPE)
         AlarmService.pauseForCall()
         show(context)
         // With the screen locked, the phone app opens its own page too; ours has to end up in front.
@@ -155,12 +160,17 @@ class CallActivity : ComponentActivity() {
         if (call.practice) return true
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val sent = call.answer?.invoke(this) == true
+        if (sent && call.whatsApp) WhatsAppCalls.rang(this, CallLog.Calls.INCOMING_TYPE)
         // Without a PIN this just opens the lock screen, so the call picture is visible.
         if (sent && locked) getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null)
         return sent
     }
 
-    private fun decline(call: Ringing): Boolean = call.practice || call.decline?.invoke(this) == true
+    private fun decline(call: Ringing): Boolean {
+        val sent = call.practice || call.decline?.invoke(this) == true
+        if (sent && call.whatsApp) WhatsAppCalls.rang(this, CallLog.Calls.REJECTED_TYPE)
+        return sent
+    }
 }
 
 @Composable
@@ -180,16 +190,9 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
     ) {
         // Android's own small call banner covers the top edge for a moment, so nothing important goes there.
         Spacer(Modifier.weight(if (narrow()) 0.6f else 0.25f))
-        Box(
-            (if (narrow()) Modifier.height(210.dp) else Modifier.weight(1.3f, fill = false)).aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape)
-                .background(personColor(call.name)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (call.photo != null) Image(call.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(call.name.take(1).uppercase(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)
-        }
+        CallerFace(call.name, call.photo)
         Spacer(Modifier.height(18.dp))
-        FitText(call.name, if (narrow()) 42 else 60, lines = 2)
+        FitText(call.name, if (narrow()) 48 else 76, lines = 2)
         Text(message ?: if (call.app == "Telefon") "ruft an" else call.app, color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth().weight(0.75f), Arrangement.spacedBy(if (narrow()) 18.dp else 48.dp)) {
@@ -202,6 +205,16 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
                 message = if (answer(call)) "Wird verbunden …" else "Bitte oben auf dem Bildschirm annehmen."
             }
         }
+    }
+}
+
+/** Small, because most people have no picture; the name says who it is. */
+@Composable
+fun CallerFace(name: String, photo: ImageBitmap?) {
+    val size = if (narrow()) 110.dp else 140.dp
+    Box(Modifier.size(size).clip(CircleShape).background(personColor(name)), contentAlignment = Alignment.Center) {
+        if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(name.take(1).uppercase(), color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Bold)
     }
 }
 

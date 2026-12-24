@@ -104,10 +104,14 @@ private fun Header() {
             Text(timeFormat.format(Device.now), color = Ink, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Bold)
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
-                Battery(Modifier.padding(top = 2.dp))
+                Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    LandlineSign()
+                    Battery()
+                }
             } else {
                 Box(Modifier.weight(1f)) { FitText(dateFormat.format(Device.now), 30, align = TextAlign.Start) }
                 offline(Modifier)
+                LandlineSign()
                 Battery()
             }
         }
@@ -168,11 +172,11 @@ fun MessagesScreen() = MessageList(Modifier.fillMaxSize())
 
 fun openTile(context: Context, id: String) {
     when (id) {
-        Tiles.PEOPLE -> Nav.go(Screen.People)
+        Tiles.PEOPLE -> Nav.go(Screen.People())
         Tiles.DIAL -> Nav.go(Screen.Dial)
         Tiles.RECENT -> {
             Notices.dismissMissedCalls()
-            Nav.go(Screen.Recent)
+            Nav.go(Screen.People(CallTab.Recent))
         }
         Tiles.HOTSPOT -> Hotspot.toggle()
         Tiles.ALARM -> Nav.go(Screen.AlarmList)

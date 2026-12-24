@@ -1,0 +1,248 @@
+package de.einfach.start
+
+import android.provider.CallLog
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+enum class CallTab(val word: String, val icon: Int) {
+    Favourites("Favoriten", R.drawable.ic_star), Recent("Zuletzt", R.drawable.ic_recent), All("Alle", R.drawable.ic_people)
+}
+
+/**
+ * The one page for calling, the same on phone and tablet: type a name, or favourites, recent calls and everybody by
+ * the first letter of the last name. What is shown lives in the page itself, so "Zurück" from a person finds it again.
+ */
+@Composable
+fun CallMenu(at: Screen.People) {
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val phone = narrow()
+    val names = Config.now.callPeople
+    val people by produceState<Contacts?>(null, Device.visits, names) {
+        value = withContext(Dispatchers.IO) { People.callable(context, names) }
+    }
+    val calls by produceState<List<RecentCall>?>(null, Device.visits, Phone.inCall) {
+        value = withContext(Dispatchers.IO) { Phone.recent(context) }
+    }
+    val known = people
+    val tab = at.tab ?: if (known?.favourites?.isEmpty() == true) CallTab.All else CallTab.Favourites
+    val typing = typing()
+    if (tab == CallTab.Recent) LaunchedEffect(Unit) { Notices.dismissMissedCalls() }
+
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SearchField(at.text, "Name", { Nav.replace(at.copy(text = it)) }, Modifier.weight(1f)) { keyboard?.hide() }
+            if (Phone.possible(context)) BigButton(
+                "Nummer", Modifier.width(if (phone) 104.dp else 220.dp).height(76.dp), R.drawable.ic_dial, size = if (phone) 17 else 24, above = phone,
+            ) { Nav.go(Screen.Dial) }
+        }
+        // On the phone the keyboard needs this room.
+        if (!(typing && phone)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CallTab.entries.forEach { t ->
+                Tab(t, t == tab && at.text.isBlank(), Modifier.weight(1f)) {
+                    keyboard?.hide()
+                    Nav.replace(Screen.People(t))
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            known ?: return@Box
+            val open = { p: Person -> Nav.go(Screen.OnePerson(p)) }
+            when {
+                at.text.isNotBlank() -> key(at.text) {
+                    val found = known.all.filter { Search.matches(at.text, it.name) }
+                    if (found.isEmpty()) Info("Nichts gefunden.")
+                    else if (typing) Names(found.take(if (phone) 3 else 6), if (phone) 3 else 2, open)
+                    else Names(found, onClick = open)
+                }
+                tab == CallTab.Recent -> calls?.let { list ->
+                    if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> RecentCard(call, m) { open(known.of(call.person)) } }
+                }
+                tab == CallTab.Favourites ->
+                    if (known.favourites.isEmpty()) Info("Noch keine Favoriten.") else key(tab) { Names(known.favourites, onClick = open) }
+                known.all.isEmpty() -> Info("Noch keine Kontakte vorhanden.")
+                // Few enough to see at once: no detour over the letters.
+                at.letter == null && known.all.size > (if (phone) 5 else 12) -> Letters(known.all.map { it.letter }.distinct()) { Nav.go(at.copy(tab = tab, letter = it)) }
+                else -> key(at.letter) { Names(known.all.filter { at.letter == null || it.letter == at.letter }, onClick = open) }
+            }
+        }
+    }
+}
+
+/** Green is where she is. The place of the three never changes. */
+@Composable
+private fun Tab(tab: CallTab, active: Boolean, modifier: Modifier, onClick: () -> Unit) = BigButton(
+    tab.word, modifier.height(76.dp).semantics { selected = active }, tab.icon, if (active) Green else Slate,
+    size = if (narrow()) 18 else 26, above = narrow(), onClick = onClick,
+)
+
+/** Like the register of an old telephone book; only letters that somebody has. */
+@Composable
+private fun Letters(letters: List<Char>, onClick: (Char) -> Unit) {
+    val columns = if (!narrow()) 7 else if (letters.size > 16) 5 else 4
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
+        letters.chunked(columns).forEach { line ->
+            Row(Modifier.weight(1f, fill = false).height(120.dp), Arrangement.spacedBy(10.dp)) {
+                repeat(columns) { i ->
+                    val m = Modifier.weight(1f).fillMaxHeight()
+                    line.getOrNull(i)?.let { Card(m, onClick = { onClick(it) }) { FitText("$it", 44) } } ?: Spacer(m)
+                }
+            }
+        }
+    }
+}
+
+/** Fewer when the buttons for turning pages need their room too. */
+private fun phoneRows(list: List<*>) = if (list.size > 5) 4 else 5
+
+/** People as names, large. The picture is only a small help, most have none. */
+@Composable
+fun Names(list: List<Person>, rows: Int? = null, onClick: (Person) -> Unit) = PagedGrid(list, 3, rows ?: 4, 1, rows ?: phoneRows(list)) { p, m ->
+    NameCard(m, { onClick(p) }, { Portrait(p, Modifier.size(52.dp), 26) }) { PersonName(p) }
+}
+
+@Composable
+private fun NameCard(modifier: Modifier, onClick: () -> Unit, symbol: @Composable () -> Unit, tone: Color? = null, words: @Composable () -> Unit) =
+    Card(modifier, tone, onClick) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 2.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp), Alignment.Center) { symbol() }
+            Column(Modifier.weight(1f)) { words() }
+        }
+    }
+
+/** The last name is bold, because that is what the letters go by. */
+@Composable
+private fun PersonName(p: Person, size: Int = 28) {
+    val from = p.name.lastIndexOf(p.last)
+    val text = buildAnnotatedString {
+        append(p.name)
+        if (from >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), from, from + p.last.length)
+    }
+    Text(
+        text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+        autoSize = TextAutoSize.StepBased(minFontSize = 17.sp, maxFontSize = size.sp, stepSize = 1.sp),
+    )
+}
+
+@Composable
+private fun RecentCard(call: RecentCall, modifier: Modifier, onClick: () -> Unit) {
+    val missed = call.type == CallLog.Calls.MISSED_TYPE
+    // The arrows of every old mobile phone: out, in, missed.
+    val (arrow, what) = when (call.type) {
+        CallLog.Calls.OUTGOING_TYPE -> R.drawable.ic_out to "von Ihnen angerufen"
+        CallLog.Calls.MISSED_TYPE -> R.drawable.ic_missed to "verpasst"
+        CallLog.Calls.REJECTED_TYPE -> R.drawable.ic_missed to "abgelehnt"
+        else -> R.drawable.ic_in to "hat angerufen"
+    }
+    NameCard(modifier, onClick, { Icon(painterResource(arrow), what, Modifier.size(42.dp), tint = if (missed) Red else Green) }, if (missed) Red else null) {
+        FitText(call.person.name, 24, align = TextAlign.Start)
+        FitText(listOfNotNull(ago(call.time), call.over).joinToString(" · "), 17, FontWeight.Normal, align = TextAlign.Start, color = if (missed) deep(Red) else Soft)
+    }
+}
+
+// ---------- One person ----------
+
+/** One way to call. On the tablet it says which: the landline, or WhatsApp with its own sign. */
+@Composable
+private fun WayButton(text: String, icon: Int, whatsApp: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val context = LocalContext.current
+    PanelButton(onClick, modifier, fill = Green, ink = Color.White) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, Modifier.size(44.dp))
+            FitText(text, 34, modifier = Modifier.weight(1f, fill = false))
+            if (whatsApp) Apps.icon(context, Tiles.WHATSAPP)?.let { Image(it, null, Modifier.size(44.dp)) }
+        }
+    }
+}
+
+@Composable
+fun PersonScreen(p: Person) {
+    val context = LocalContext.current
+    val phone = narrow()
+    val mobile = Phone.cellular(context)
+    var failed by remember { mutableStateOf(false) }
+    val people by produceState<Contacts?>(null, Config.now.callPeople) {
+        val names = Config.now.callPeople
+        value = withContext(Dispatchers.IO) { People.callable(context, names) }
+    }
+
+    val name = @Composable {
+        Portrait(p, Modifier.size(if (phone) 64.dp else 88.dp), if (phone) 30 else 42)
+        Spacer(Modifier.height(10.dp))
+        FitText(p.name, if (phone) 42 else 60, lines = 2)
+        if (p.number != null) Text(Phone.pretty(p.number), color = Soft, fontSize = 24.sp, lineHeight = 32.sp)
+    }
+    val favourite = @Composable { m: Modifier ->
+        val on = people?.favourites?.any { it.name == p.name } == true
+        Choice("Favorit", null, R.drawable.ic_star, on, m) {
+            people?.let { Config.savePeople(People.toggled(Config.now.callPeople ?: it.favourites.map(Person::name), it.all, p.name)) }
+        }
+    }
+    val ways = @Composable {
+        val m = Modifier.fillMaxWidth().height(if (phone) 88.dp else 100.dp)
+        val number = p.number?.takeIf { Phone.possible(context) }
+        val chat = People.hasWhatsApp(p)
+        if (number != null) WayButton(if (mobile) "Anrufen" else "Festnetz", R.drawable.ic_call, false, m) { failed = !Phone.call(context, number) }
+        // The phone calls as a phone does; WhatsApp calls belong to the tablet.
+        if (!mobile && chat) {
+            WayButton("WhatsApp", R.drawable.ic_call, true, m) { failed = !WhatsApp.call(context, p, video = false) }
+            WayButton("Mit Bild", R.drawable.ic_video, true, m) { failed = !WhatsApp.call(context, p, video = true) }
+        }
+        if (!mobile && !chat && number == null) BigButton("WhatsApp öffnen", m, R.drawable.ic_chat) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
+        if (chat && (!mobile || p.chat != null || p.chatId != null)) BigButton("Nachricht", m, R.drawable.ic_chat, size = 28) { failed = !People.chat(context, p) }
+        if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
+    }
+    if (phone) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { name() }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ways()
+            favourite(Modifier.fillMaxWidth())
+        }
+    } else Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            name()
+            favourite(Modifier.padding(top = 24.dp).width(260.dp))
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ways() }
+    }
+}

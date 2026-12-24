@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneRow
 import android.telephony.PhoneNumberUtils
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
 
 data class Person(
@@ -16,10 +17,28 @@ data class Person(
     val chatId: String? = null, val picture: ImageBitmap? = null,
     /** WhatsApp is usually on the mobile number, which need not be the one to call. */
     val mobile: String? = null,
-)
+    /** What the letters in the calling menu go by. */
+    val last: String = lastName(name),
+) {
+    /** Umlauts belong to their vowel; whoever has no letter at all, such as a bare number, comes under "#". */
+    val letter: Char get() = Search.plain(last).firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+}
+
+/** The family name from Contacts, otherwise the last word that is a name. "von der" does not count, as in a telephone book. */
+fun lastName(name: String, family: String? = null): String {
+    val words = (family?.ifBlank { null } ?: name.substringBefore(',')).replace(Regex("\\(.*?\\)"), " ")
+        .split(Regex("\\s+")).filter { it.firstOrNull()?.isLetter() == true }
+    if (family.isNullOrBlank()) return words.lastOrNull() ?: name
+    return words.dropWhile { it.lowercase() in particles }.joinToString(" ").ifEmpty { family }
+}
+
+private val particles = setOf("von", "vom", "van", "der", "den", "dem", "de", "zu", "zur", "zum")
 
 /** Favourites are the contacts with a star. [all] also has everybody else who can be reached. */
-data class Contacts(val favourites: List<Person>, val all: List<Person>)
+data class Contacts(val favourites: List<Person>, val all: List<Person>) {
+    /** A recent call knows only number and name; the contact also knows the other ways. The number called stays. */
+    fun of(p: Person) = all.firstOrNull { it.name == p.name }?.let { it.copy(number = p.number ?: it.number) } ?: p
+}
 
 /** Contacts with a telephone number or WhatsApp. The number also leads to the WhatsApp chat. */
 object People {
@@ -31,13 +50,15 @@ object People {
         val found = LinkedHashMap<Long, Person>()
         val starred = HashSet<Long>()
         val main = HashSet<Long>()
-        val types = listOf(CHAT, VOICE, VIDEO, PhoneRow.CONTENT_ITEM_TYPE)
+        val family = HashMap<Long, String>()
+        val types = listOf(CHAT, VOICE, VIDEO, PhoneRow.CONTENT_ITEM_TYPE, StructuredName.CONTENT_ITEM_TYPE)
         runCatching {
             context.contentResolver.query(
                 Data.CONTENT_URI,
                 arrayOf(
                     Data._ID, Data.CONTACT_ID, Data.DISPLAY_NAME, Data.PHOTO_URI, Data.STARRED, Data.MIMETYPE,
                     PhoneRow.NUMBER, Data.IS_SUPER_PRIMARY, PhoneRow.TYPE,
+                    StructuredName.FAMILY_NAME,
                 ),
                 "${Data.MIMETYPE} IN (${types.joinToString(",") { "?" }})", types.toTypedArray(),
                 "${Data.DISPLAY_NAME} COLLATE LOCALIZED ASC",
@@ -45,6 +66,10 @@ object People {
                 while (c.moveToNext()) {
                     val id = c.getLong(1)
                     if (c.getInt(4) == 1) starred += id
+                    if (c.getString(5) == StructuredName.CONTENT_ITEM_TYPE) {
+                        c.getString(9)?.let { family.putIfAbsent(id, it) }
+                        continue
+                    }
                     val row = ContentUris.withAppendedId(Data.CONTENT_URI, c.getLong(0))
                     val p = found[id] ?: Person(
                         id, c.getString(2) ?: "Unbekannt", c.getString(3)?.let(Uri::parse), null, null, null,
@@ -66,7 +91,7 @@ object People {
                 }
             }
         }
-        val all = found.values.toList()
+        val all = found.values.map { it.copy(last = lastName(it.name, family[it.id])) }
         return Contacts(all.filter { it.id in starred }, all)
     }
 
@@ -78,6 +103,25 @@ object People {
         }
         return known + chats.filter { chat -> known.none { it.name == chat.name } }
     }
+
+    /** Everybody this device can call, by last name: the phone calls numbers, the tablet also over WhatsApp. */
+    fun callable(context: Context, names: List<String>?): Contacts {
+        val found = load(context)
+        val all = (if (Phone.cellular(context)) found.all.filter { it.number != null } else everybody(context))
+            .sortedWith(compareBy({ it.letter == '#' }, { Search.plain(it.last) }, { Search.plain(it.name) }))
+        val stars = found.favourites.map { it.id }.toSet()
+        return Contacts(if (names == null) all.filter { it.id in stars } else chosen(names, all), all)
+    }
+
+    /** The favourites with [name] added at the end, or taken out. Somebody who cannot be found just now stays in. */
+    fun toggled(names: List<String>, all: List<Person>, name: String): List<String> {
+        val now = names.flatMap { n -> chosen(listOf(n), all).map { it.name }.ifEmpty { listOf(n) } }.distinct()
+        return if (name in now) now - name else now + name
+    }
+
+    /** Only a guess for somebody without a chat so far: a landline number has no WhatsApp. */
+    fun hasWhatsApp(p: Person) = p.chat != null || p.voice != null || p.chatId != null ||
+        listOfNotNull(p.mobile, p.number).any { n -> internationalNumber(n).let { it.startsWith("+") && (!it.startsWith("+49") || it.startsWith("+491")) } }
 
     /** The people named in the config, in that order: by full name, otherwise everybody with that first or last name. */
     fun chosen(names: List<String>, all: List<Person>): List<Person> = names.flatMap { name ->

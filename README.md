@@ -7,7 +7,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 | --- | --- |
 | ![Phone home screen](docs/phone.png) | ![Tablet home screen](docs/tablet.png) |
 
-- **Calls**: favourites with picture, dial pad, recent calls, incoming calls full screen with two buttons
+- **Calls**: one page on phone and tablet: favourites, recent calls, everybody by the first letter of the last name, search, dial pad; incoming calls full screen with two buttons
 - **Landline on the tablet**: calls and rings as one more telephone on a Telekom line, sound in the hearing aid
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
@@ -31,7 +31,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
    debugging under Developer options. (Switch Samsung's Auto Blocker off first if it is on.)
 2. `./gradlew assembleDebug`
 3. `adb devices -l`, then `scripts/setup.sh <serial>`. It only talks to the device you name.
-4. In Contacts, mark the most important people with a star: they come first under "Anrufen".
+4. Open the most important people under "Anrufen" and tap "Favorit" (a star in Contacts works too, until then).
 5. Alle Apps > hold "Für Helfer" for 2 seconds > set the town for the weather.
 
 **Phone:** to use the hotspot tile, set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect

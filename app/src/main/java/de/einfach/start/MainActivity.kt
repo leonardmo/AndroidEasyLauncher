@@ -40,9 +40,8 @@ sealed interface Screen {
     data object Home : Screen
     data class Message(val notice: Notice) : Screen
     data object Messages : Screen
-    data object People : Screen
+    data class People(val tab: CallTab? = null, val letter: Char? = null, val text: String = "") : Screen
     data object Dial : Screen
-    data object Recent : Screen
     data object Radio : Screen
     data object AlarmList : Screen
     data class AlarmEdit(val alarm: Alarm, val step: AlarmStep) : Screen
@@ -175,9 +174,8 @@ private fun StartApp() {
                         Screen.Home -> HomeScreen()
                         is Screen.Message -> MessageScreen(screen.notice)
                         Screen.Messages -> MessagesScreen()
-                        Screen.People -> PeopleScreen()
+                        is Screen.People -> CallMenu(screen)
                         Screen.Dial -> DialScreen()
-                        Screen.Recent -> RecentScreen()
                         Screen.Radio -> RadioScreen()
                         Screen.AlarmList -> AlarmListScreen()
                         is Screen.AlarmEdit -> AlarmEditScreen(screen.alarm, screen.step)

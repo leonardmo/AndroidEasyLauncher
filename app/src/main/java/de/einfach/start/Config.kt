@@ -62,6 +62,7 @@ object Config {
         change("messageApps", JSONArray((if (show) now.messageApps + pkg else now.messageApps - pkg).sorted()))
     fun savePlace(p: Place) =
         change("weatherPlace", JSONObject().put("name", p.name).put("lat", p.lat).put("lon", p.lon))
+    fun savePeople(names: List<String>) = change("callPeople", JSONArray(names))
     fun saveBarInApps(on: Boolean) = change("barInApps", on)
     fun saveStartButtonLeft(left: Boolean) = change("startButtonLeft", left)
 

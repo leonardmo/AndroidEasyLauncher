@@ -44,7 +44,7 @@
     { "name": "Lokalzeit" }
   ],
   "messageApps": ["com.whatsapp"],
-  "callPeople": [],
+  "callPeople": null,
   "telephone": true,
   "assistantModel": "anthropic/claude-haiku-5.5"
 }

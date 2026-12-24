@@ -10,7 +10,7 @@ object Search {
         "mochte", "will", "mit", "sehen", "schauen", "spiel", "spiele", "nach", "starte",
     )
 
-    private fun plain(s: String) = Normalizer.normalize(s.lowercase().replace("ß", "ss"), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+    fun plain(s: String) = Normalizer.normalize(s.lowercase().replace("ß", "ss"), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
     private fun words(s: String) = plain(s).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
     /** Without the chatter, unless nothing would be left. Keeps the spelling, for the film index. */

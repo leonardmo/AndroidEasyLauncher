@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.CallLog
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.runtime.getValue
@@ -102,6 +103,10 @@ class NoticeService : NotificationListenerService() {
         Notices.all = active.mapNotNull(::read)
             .sortedWith(compareByDescending<Notice> { it.isCall }.thenByDescending { it.time })
         HomeButton.onNotices(this)
+        val talking = { n: StatusBarNotification ->
+            n.packageName == Tiles.WHATSAPP && n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0) == Notification.CallStyle.CALL_TYPE_ONGOING
+        }
+        if (active.any(talking)) WhatsAppCalls.rang(this, CallLog.Calls.INCOMING_TYPE)
         Calls.update(this, active.firstNotNullOfOrNull(::ringing))
     }
 

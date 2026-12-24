@@ -19,7 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 
-data class RecentCall(val person: Person, val type: Int, val time: Long)
+/** [over]: "Festnetz" or "WhatsApp", where there is more than one way. */
+data class RecentCall(val person: Person, val type: Int, val time: Long, val over: String? = null)
 
 /**
  * Ordinary telephone calls. The device's own phone app stays the default one and keeps doing the hard
@@ -45,6 +46,9 @@ object Phone {
 
     /** Can telephone by itself, with a SIM card. */
     fun cellular(c: Context) = Config.now.telephone && c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+
+    /** Telephones over the landline instead. */
+    fun landline(c: Context) = !cellular(c) && Landline.on()
 
     fun possible(c: Context) = cellular(c) || Landline.on()
 
@@ -94,7 +98,7 @@ object Phone {
         val emergency = runCatching {
             c.getSystemService(TelephonyManager::class.java).isEmergencyNumber(number)
         }.getOrDefault(false) || number in setOf("110", "112")
-        if (!cellular(c) && Landline.on()) return if (emergency) Landline.emergency(number) else Landline.dial(number)
+        if (landline(c)) return if (emergency) Landline.emergency(number) else Landline.dial(number)
         // Android only lets the phone app itself call these, so hand over with the number filled in.
         if (emergency) return Apps.start(c, Intent(Intent.ACTION_DIAL, uri))
         return runCatching {
@@ -121,9 +125,12 @@ object Phone {
     }.getOrNull() ?: ((if (number.isNullOrBlank()) "Unbekannte Nummer" else pretty(number)) to null)
 
     /** The latest call with each number, newest first. */
-    fun recent(c: Context): List<RecentCall> = if (!cellular(c)) Landline.recent()
-        .distinctBy { PhoneNumberUtils.normalizeNumber(it.first).takeLast(9) }.take(24)
-        .map { (number, type, time) -> RecentCall(Person(-1, who(c, number).first, null, null, null, null, number), type, time) }
+    fun recent(c: Context): List<RecentCall> = if (!cellular(c)) {
+        val landline = Landline.recent().distinctBy { PhoneNumberUtils.normalizeNumber(it.first).takeLast(9) }.take(24)
+            .map { (number, type, time) -> RecentCall(Person(-1, who(c, number).first, null, null, null, null, number), type, time, "Festnetz") }
+        val whatsApp = WhatsAppCalls.recent(c).distinctBy { it.person.name }
+        (landline + whatsApp).sortedByDescending { it.time }.take(24)
+    }
     else runCatching {
         c.contentResolver.query(
             CallLog.Calls.CONTENT_URI,

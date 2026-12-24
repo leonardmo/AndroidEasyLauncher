@@ -68,23 +68,11 @@ fun SearchScreen(where: Where, text: String) {
 
     val speak = @Composable { m: Modifier -> SpeakButton(where, m) }
     val field = @Composable { m: Modifier ->
-        OutlinedTextField(
-            text, ::set, m.height(76.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
-            textStyle = TextStyle(fontSize = 28.sp, color = Ink, fontFamily = Legible),
-            placeholder = { Text(where.hint, fontSize = if (phone) 22.sp else 26.sp, color = Soft, maxLines = 1) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(start = 8.dp).size(34.dp), tint = Soft) },
-            trailingIcon = if (text.isEmpty()) null else ({
-                PanelButton({ set("") }, Modifier.padding(end = 8.dp).size(56.dp), fill = Surface) {
-                    Icon(painterResource(R.drawable.ic_erase), "Löschen", Modifier.size(34.dp))
-                }
-            }),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboard?.hide()
-                // A whole sentence, typed: the same as if it had been said.
-                if (text.trim().count { it == ' ' } >= 2) Nav.go(Screen.Assistant(where, text))
-            }),
-        )
+        SearchField(text, where.hint, ::set, m) {
+            keyboard?.hide()
+            // A whole sentence, typed: the same as if it had been said.
+            if (text.trim().count { it == ' ' } >= 2) Nav.go(Screen.Assistant(where, text))
+        }
     }
 
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
@@ -100,7 +88,22 @@ fun SearchScreen(where: Where, text: String) {
 }
 
 @Composable
-private fun typing() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+fun SearchField(text: String, hint: String, set: (String) -> Unit, modifier: Modifier, done: () -> Unit) = OutlinedTextField(
+    text, set, modifier.height(76.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
+    textStyle = TextStyle(fontSize = 28.sp, color = Ink, fontFamily = Legible),
+    placeholder = { Text(hint, fontSize = if (narrow()) 22.sp else 26.sp, color = Soft, maxLines = 1) },
+    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(start = 8.dp).size(34.dp), tint = Soft) },
+    trailingIcon = if (text.isEmpty()) null else ({
+        PanelButton({ set("") }, Modifier.padding(end = 8.dp).size(56.dp), fill = Surface) {
+            Icon(painterResource(R.drawable.ic_erase), "Löschen", Modifier.size(34.dp))
+        }
+    }),
+    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    keyboardActions = KeyboardActions(onSearch = { done() }),
+)
+
+@Composable
+fun typing() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 @Composable
 private fun Hits(context: Context, where: Where, words: String) {

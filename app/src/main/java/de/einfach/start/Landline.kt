@@ -158,7 +158,8 @@ object Landline {
                     this@Landline.state = "✗  " + if (message.contains("nauthorized") || message.contains("orbidden")) "Benutzername oder Passwort stimmt nicht."
                     else "Keine Verbindung ($message). Wird von selbst wieder versucht."
                 }
-                else -> {}
+                RegistrationState.Refreshing -> {} // the old sign-in still holds
+                else -> { online = false; this@Landline.state = "Meldet sich an …" }
             }
         }
 
@@ -194,7 +195,7 @@ object Landline {
         type = CallLog.Calls.MISSED_TYPE
         Sound.loudRinger()
         val (name, photo) = Phone.who(app, number)
-        Calls.phone(app, Ringing("phone", name, "Telefon", photo, { accept() }, { silence() }))
+        Calls.phone(app, Ringing("phone", name, "Festnetz", photo, { accept() }, { silence() }))
     }
 
     private fun accept(): Boolean {

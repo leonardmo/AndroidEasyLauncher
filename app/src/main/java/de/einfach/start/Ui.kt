@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -296,7 +297,7 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, p
                 }
             }
             if (pages > 1) {
-                PageButtons("Vorherige Seite", "Nächste Seite", "Seite ${shown + 1} von $pages",
+                PageButtons(if (phone) "Vorige" else "Vorherige Seite", if (phone) "Nächste" else "Nächste Seite", (if (phone) "" else "Seite ") + "${shown + 1} von $pages",
                     shown > 0, shown < pages - 1, { page = shown - 1 }, { page = shown + 1 })
             }
         }
@@ -308,12 +309,10 @@ fun PageButtons(
     back: String, next: String, middle: String, canBack: Boolean, canNext: Boolean,
     onBack: () -> Unit, onNext: () -> Unit,
 ) {
-    if (narrow()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(middle, Modifier.padding(bottom = 6.dp), color = Ink, fontSize = 20.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("◀ $back", Modifier.weight(1f), enabled = canBack, size = 19, onClick = onBack)
-            BigButton("$next ▶", Modifier.weight(1f), enabled = canNext, size = 19, onClick = onNext)
-        }
+    if (narrow()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        BigButton("◀ $back", Modifier.weight(1f), enabled = canBack, size = 20, onClick = onBack)
+        FitText(middle, 20, FontWeight.Normal, modifier = Modifier.weight(0.6f), color = Ink)
+        BigButton("$next ▶", Modifier.weight(1f), enabled = canNext, size = 20, onClick = onNext)
     } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         BigButton("◀  $back", Modifier.weight(1f), enabled = canBack, onClick = onBack)
         Text(middle, Modifier.weight(0.7f), color = Ink, fontSize = 22.sp, textAlign = TextAlign.Center)
@@ -346,6 +345,22 @@ fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 @Composable
 fun Card(modifier: Modifier = Modifier, tone: Color? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
     PanelButton(onClick, modifier, fill = tone?.let(::pale) ?: Surface, content = content)
+}
+
+/** Small beside the battery: a green handset while the landline can be reached, otherwise red and in words. */
+@Composable
+fun LandlineSign(modifier: Modifier = Modifier) {
+    if (!Phone.landline(LocalContext.current)) return
+    var lost by remember { mutableStateOf(false) }
+    LaunchedEffect(Landline.online) {
+        if (!Landline.online) delay(15_000) // signing in again takes a moment and is no news
+        lost = !Landline.online
+    }
+    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        // Without internet the header already says so.
+        if (lost && Device.online) FitText("Kein Telefon", 18, color = Red)
+        Icon(painterResource(R.drawable.ic_call), if (lost) "Telefon nicht verbunden" else "Telefon verbunden", Modifier.size(30.dp), tint = if (lost) Red else Green)
+    }
 }
 
 /** The battery symbol every phone has: fuller is better, red means charge it, a flash means it is charging. */

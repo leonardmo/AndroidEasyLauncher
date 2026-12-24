@@ -56,14 +56,11 @@ fun TalkScreen(talk: Talk) {
                 Modifier.weight(1f).fillMaxWidth().padding(if (narrow()) 16.dp else 24.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
             ) {
-                if (pad) Keys(Modifier.weight(1f)) else Box(
-                    Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).background(personColor(talk.name)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (talk.photo != null) Image(talk.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    else Text(talk.name.take(1).uppercase(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)
+                if (pad) Keys(Modifier.weight(1f)) else Column(Modifier.weight(1f), Arrangement.Center, Alignment.CenterHorizontally) {
+                    CallerFace(talk.name, talk.photo)
                 }
-                FitText(talk.name, if (narrow()) 38 else 50)
+                FitText(talk.name, if (pad) 38 else if (narrow()) 48 else 76, lines = if (pad) 1 else 2)
+                FitText("Festnetz", 24, FontWeight.Normal, color = Soft)
                 Text(
                     talk.problem ?: if (talk.since != null) "%d:%02d".format(seconds / 60, seconds % 60) else talk.text,
                     color = if (talk.problem != null) Ink else Soft, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center,

@@ -54,35 +54,3 @@ fun DialScreen() {
         ) { Phone.call(context, number) }
     }
 }
-
-@Composable
-fun RecentScreen() {
-    val context = LocalContext.current
-    val calls by produceState<List<RecentCall>?>(null, Device.visits, Phone.inCall) {
-        value = withContext(Dispatchers.IO) { Phone.recent(context) }
-    }
-    Column {
-        Title("Zuletzt")
-        val list = calls ?: return@Column
-        if (list.isEmpty()) return@Column Info("Noch keine Anrufe.")
-        PagedGrid(list, 2, 4, 1, 4) { call, m ->
-            val missed = call.type == CallLog.Calls.MISSED_TYPE
-            Card(m, if (missed) Red else null, onClick = { Nav.go(Screen.OnePerson(call.person)) }) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    FitText(call.person.name, 26)
-                    // The arrows of every old mobile phone: out, in, missed.
-                    val (arrow, what) = when (call.type) {
-                        CallLog.Calls.OUTGOING_TYPE -> R.drawable.ic_out to "von Ihnen angerufen"
-                        CallLog.Calls.MISSED_TYPE -> R.drawable.ic_missed to "verpasst"
-                        CallLog.Calls.REJECTED_TYPE -> R.drawable.ic_missed to "abgelehnt"
-                        else -> R.drawable.ic_in to "hat angerufen"
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(arrow), what, Modifier.size(30.dp), tint = if (missed) Red else Green)
-                        Text(ago(call.time), color = if (missed) deep(Red) else Soft, fontSize = 20.sp)
-                    }
-                }
-            }
-        }
-    }
-}

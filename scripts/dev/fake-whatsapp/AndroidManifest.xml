@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whatsapp">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="32" />
+    <application android:label="WhatsApp (Attrappe)" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".Chat" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" android:host="wa.me" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

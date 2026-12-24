@@ -179,7 +179,7 @@ fun PeopleScreen() {
 }
 
 @Composable
-private fun Faces(list: List<Person>, onClick: (Person) -> Unit) = PagedGrid(list, 4, 2) { p, m ->
+fun Faces(list: List<Person>, onClick: (Person) -> Unit) = PagedGrid(list, 4, 2) { p, m ->
     Card(m, onClick = { onClick(p) }) {
         Column(Modifier.fillMaxSize().padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             Portrait(p, Modifier.weight(1f))
@@ -255,16 +255,11 @@ fun PersonScreen(p: Person) {
     val buttons = @Composable { height: Int ->
         val m = Modifier.fillMaxWidth().heightIn(min = height.dp)
         val number = p.number?.takeIf { Phone.possible(context) }
-        val chatOnly = number == null && p.voice == null && p.video == null
-        if (chatOnly) {
-            BigButton("Chat öffnen", m, R.drawable.ic_chat, Green, size = 34) { failed = !People.chat(context, p) }
-            Info("Zum Anrufen im Chat oben auf den Hörer tippen.")
-        } else {
+        val chat = p.chat != null || p.chatId != null || p.number != null
         if (number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, number) }
-        if (number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
-        if (number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
-        if (number == null || p.chat != null || p.chatId != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null || p.chatId != null) { failed = !People.chat(context, p) }
-        }
+        if (number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null || chat) { failed = !WhatsApp.call(context, p, video = true) }
+        if (number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null || chat) { failed = !WhatsApp.call(context, p, video = false) }
+        if (number == null || p.chat != null || p.chatId != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, chat) { failed = !People.chat(context, p) }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
     }
     if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {

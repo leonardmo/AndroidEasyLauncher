@@ -1,11 +1,6 @@
 package de.einfach.start
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,17 +66,7 @@ fun SearchScreen(where: Where, text: String) {
     val phone = narrow()
     fun set(t: String) = Nav.replace(Screen.Search(where, t))
 
-    var deaf by remember { mutableStateOf(false) }
-    val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val heard = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (r.resultCode == Activity.RESULT_OK && !heard.isNullOrBlank()) set(heard)
-    }
-    val speak = @Composable { m: Modifier ->
-        BigButton("Sprechen", m, R.drawable.ic_mic, Green) {
-            keyboard?.hide()
-            deaf = runCatching { listen.launch(speech) }.isFailure
-        }
-    }
+    val speak = @Composable { m: Modifier -> SpeakButton(where, m) }
     val field = @Composable { m: Modifier ->
         OutlinedTextField(
             text, ::set, m.height(76.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
@@ -94,7 +79,11 @@ fun SearchScreen(where: Where, text: String) {
                 }
             }),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            keyboardActions = KeyboardActions(onSearch = {
+                keyboard?.hide()
+                // A whole sentence, typed: the same as if it had been said.
+                if (text.trim().count { it == ' ' } >= 2) Nav.go(Screen.Assistant(where, text))
+            }),
         )
     }
 
@@ -106,7 +95,6 @@ fun SearchScreen(where: Where, text: String) {
             field(Modifier.weight(2.4f))
             speak(Modifier.weight(1f))
         }
-        if (deaf) Info("Sprechen geht auf diesem Gerät nicht. Bitte schreiben.")
         Hits(context, where, Search.essence(text))
     }
 }
@@ -157,7 +145,7 @@ private fun local(context: Context, where: Where, words: String): List<Hit> {
     fun fits(name: String) = Search.matches(words, name)
     val people = if (where == Where.Everything || where == Where.People) People.everybody(context).filter { fits(it.name) }.map(Hit::Human) else emptyList()
     val apps = if (where == Where.Everything || where == Where.Apps) {
-        val own = (Tiles.builtIn - Tiles.SEARCH).filter { Phone.possible(context) || it !in setOf(Tiles.DIAL, Tiles.RECENT, Tiles.HOTSPOT) }
+        val own = (Tiles.builtIn - Tiles.SEARCH - Tiles.ASSISTANT).filter { Phone.possible(context) || it !in setOf(Tiles.DIAL, Tiles.RECENT, Tiles.HOTSPOT) }
         (own.map { Hit.Program(it, Apps.label(context, it)) } + Apps.all(context).map { Hit.Program(it.pkg, it.label) }).filter { fits(it.name) }
     } else emptyList()
     return people + apps
@@ -191,8 +179,3 @@ private fun Result(name: String, what: String, modifier: Modifier, picture: @Com
             FitText(what, 18, FontWeight.Normal)
         }
     }
-
-private val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
-    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Was suchen Sie?")

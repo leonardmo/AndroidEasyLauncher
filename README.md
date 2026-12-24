@@ -17,6 +17,8 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **WhatsApp chats** as faces: one tap leads straight into the chat
 - **Television**: live, news and favourite programmes with one tap, plays inside the app and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed
+- **Speak**: "Ruf Anna an", "Schreib Anna, ich komme später", "Weck mich um halb acht", "Schalte das ZDF ein". Calls,
+  messages and alarms always wait for one tap on a green button
 - Photos, WhatsApp, ZDF, ARD, ChatGPT
 - The same button bar at the bottom of every app
 - **Close all apps** with one tap, from every page and every app
@@ -51,9 +53,14 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 - `setup.sh <serial> --teamviewer` allows TeamViewer Host to connect without confirmation on the device.
 - Weather comes from open-meteo.com; only the town's coordinates are sent.
 - Films are found through mediathekviewweb.de; only the search words are sent (never for contacts or apps alone).
+- WhatsApp calls start directly if WhatsApp may read the contacts. Otherwise the app opens the chat and presses WhatsApp's
+  own call button, after checking the name at the top. The same way it sends a message, only after "Senden".
+- Usual sentences are understood on the device. Longer free ones go to a language model at openrouter.ai if a key is
+  stored (`scripts/config.sh key <serial>` or helper settings, 8.). Set a spending limit for the key there. Sent are
+  the sentence, the time and the names of channels and stations, never contacts or received messages.
 - "Sprechen" uses the speech recognition installed on the device, usually Google's.
 
 ## Development
 
 `./gradlew testDebugUnitTest assembleDebug`. `scripts/dev/emulator.sh phone|tablet` starts a private test device,
-`scripts/dev/ui.py` drives it. Conventions are in [AGENTS.md](AGENTS.md).
+`scripts/dev/ui.py` drives it. `scripts/dev/fake-whatsapp/install.sh` puts a stand-in for WhatsApp on an emulator. Conventions are in [AGENTS.md](AGENTS.md).

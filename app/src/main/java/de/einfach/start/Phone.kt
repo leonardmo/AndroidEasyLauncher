@@ -41,7 +41,7 @@ object Phone {
         inCall = ready(context) && runCatching { telecom(context).isInCall }.getOrDefault(false)
     }
 
-    fun possible(c: Context) = c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+    fun possible(c: Context) = Config.now.telephone && c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
     fun ready(c: Context) = possible(c) &&
         permissions.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }

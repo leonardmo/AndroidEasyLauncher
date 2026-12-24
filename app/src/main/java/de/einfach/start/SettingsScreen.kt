@@ -25,14 +25,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun has(c: Context, p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
@@ -66,7 +71,7 @@ fun SettingsScreen() {
                     Apps.start(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                     Unit
                 },
-                Triple("WhatsApp darf Kontakte lesen (für Anrufe mit einem Tipp)",
+                Triple("WhatsApp darf Kontakte lesen (Anrufe ohne Umweg über den Chat)",
                     context.packageManager.checkPermission(Manifest.permission.READ_CONTACTS, Tiles.WHATSAPP) == PackageManager.PERMISSION_GRANTED) {
                     Apps.start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Tiles.WHATSAPP}")))
                     Unit
@@ -131,7 +136,10 @@ fun SettingsScreen() {
         )
         TextButton({ if (!Apps.launch(context, RemoteHelp.HOST)) Nav.go(Screen.Missing(RemoteHelp.HOST)) }) { Small("TeamViewer Host öffnen") }
 
-        Section("8. Android")
+        Section("8. Sprechen")
+        AssistantKey()
+
+        Section("9. Android")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }) { Small("Android-Einstellungen") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Small("Hörgerät koppeln (Bluetooth)") }
@@ -139,7 +147,7 @@ fun SettingsScreen() {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
         }
 
-        Section("9. Konfigurationsdatei")
+        Section("10. Konfigurationsdatei")
         Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
         Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
         var sure by remember { mutableStateOf(false) }
@@ -153,6 +161,29 @@ private val permissions = arrayOf(
     Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.READ_CONTACTS,
     Manifest.permission.READ_EXTERNAL_STORAGE,
 ) + Phone.permissions
+
+/** The key itself is never shown again. */
+@Composable
+private fun AssistantKey() {
+    var text by remember { mutableStateOf("") }
+    var there by remember { mutableStateOf(Ai.ready) }
+    var state by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun check() {
+        state = "Wird geprüft …"
+        scope.launch { state = withContext(Dispatchers.IO) { Ai.check() } }
+    }
+    Small("Einfache Sätze gehen immer. Für freie Sätze braucht es einen Schlüssel von openrouter.ai; das Ausgabenlimit wird dort gesetzt.")
+    if (there) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Small("✓  Schlüssel gespeichert")
+        TextButton(::check) { Small("Prüfen") }
+        TextButton({ Ai.key = ""; there = false; state = null }) { Small("Entfernen") }
+    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, label = { Text("Schlüssel (sk-or-…)") }, visualTransformation = PasswordVisualTransformation())
+        TextButton({ Ai.key = text; text = ""; there = Ai.ready; check() }, enabled = text.trim().length > 20) { Small("Speichern") }
+    }
+    state?.let { Small(it) }
+}
 
 @Composable
 private fun PlaceSearch() {

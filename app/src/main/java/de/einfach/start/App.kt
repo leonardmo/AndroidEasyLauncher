@@ -28,6 +28,7 @@ class App : Application() {
         if (started) return
         started = true
         Config.init(this)
+        Ai.init(this)
         Sound.init(this)
         Device.init(this)
         Weather.init(this)

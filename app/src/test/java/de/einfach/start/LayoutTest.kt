@@ -41,6 +41,8 @@ class LayoutTest {
 
     @Test fun peopleToCallComeFromTheConfig() {
         assertTrue(layout("phone").callPeople.isEmpty())
+        assertTrue(layout("phone").telephone)
+        assertFalse(layout("tablet", """{"telephone": false}""").telephone)
         assertEquals(listOf("Max", "Erika Muster"), layout("tablet", """{"callPeople": ["Max", " Erika Muster"]}""").callPeople)
         val all = listOf("Erika Muster", "Erika Beispiel", "Max Muster", "Maximilian Test").mapIndexed { i, n -> Person(i.toLong(), n, null, null, null, null) }
         fun names(vararg wanted: String) = People.chosen(wanted.toList(), all).map { it.name }

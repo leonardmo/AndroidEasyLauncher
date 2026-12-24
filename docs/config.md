@@ -50,11 +50,13 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
 | `callPeople` | Who is shown under "Wen anrufen?", in this order, for example `["Erika", "Max Muster"]`: a first name or the full name as in Contacts or WhatsApp. Everybody else is found with "Suchen". Empty (default): the contacts with a star, or all |
+| `telephone` | `false`: call over WhatsApp even if the device could telephone (a tablet with a SIM card, or the tablet emulator) |
+| `assistantModel` | Language model at openrouter.ai for freely spoken sentences. The key is not in this file: helper settings, or `scripts/config.sh key <serial>` |
 | `messageApps` | Apps whose messages are shown (default: WhatsApp). Calls and missed calls are always shown, everything else never |
 
 ## Tile ids
 
 `@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
-clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@search` search · `@photos` · `@camera` · `@all` all apps (always present).
+clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@search` search · `@assistant` speak: call, write, TV, radio, alarm, weather · `@photos` · `@camera` · `@all` all apps (always present).
 Any other app by its package name, for example `com.whatsapp`; list them with
 `adb -s <serial> shell pm list packages -3`.

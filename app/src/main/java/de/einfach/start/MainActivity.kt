@@ -54,6 +54,10 @@ sealed interface Screen {
     data class Films(val show: Show) : Screen
     data class OneFilm(val film: Film) : Screen
     data object Chats : Screen
+    data class Assistant(val where: Where, val said: String = "") : Screen
+    data class Write(val person: Person, val text: String) : Screen
+    data class Which(val people: List<Person>, val text: String?) : Screen
+    data class AlarmAsk(val alarm: Alarm) : Screen
     data class Search(val where: Where, val text: String = "") : Screen
     data class OnePhoto(val index: Int) : Screen
     data object AllApps : Screen
@@ -173,6 +177,10 @@ private fun StartApp() {
                         is Screen.Films -> FilmsScreen(screen.show)
                         is Screen.OneFilm -> FilmScreen(screen.film)
                         Screen.Chats -> ChatsScreen()
+                        is Screen.Assistant -> AssistantScreen(screen.where, screen.said)
+                        is Screen.Write -> WriteScreen(screen.person, screen.text)
+                        is Screen.Which -> WhichScreen(screen.people, screen.text)
+                        is Screen.AlarmAsk -> AlarmAskScreen(screen.alarm)
                         is Screen.Search -> SearchScreen(screen.where, screen.text)
                         is Screen.OnePhoto -> PhotoScreen(screen.index)
                         Screen.AllApps -> AllAppsScreen()

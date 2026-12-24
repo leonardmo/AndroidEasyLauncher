@@ -99,7 +99,10 @@ class BarService : AccessibilityService() {
 
     private val closer = CloseApps(this)
 
-    fun closeApps() { scope.launch { closer.run() } }
+    fun closeApps() = launch { closer.run() }
+
+    /** Goes on while other apps are in front. */
+    fun launch(what: suspend () -> Unit) { scope.launch { what() } }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()
 

@@ -85,6 +85,12 @@ object People {
         }
     }.distinct()
 
+    /** Somebody just mentioned: the exact name first, then with a wrong letter. If several fit, the one she usually calls. */
+    fun named(name: String, usual: List<String>, all: List<Person>): List<Person> {
+        val fit = chosen(listOf(name), all).ifEmpty { all.filter { Search.matches(name, it.name) } }
+        return chosen(usual, all).filter { it in fit }.takeIf { it.size == 1 } ?: fit
+    }
+
     fun chat(c: Context, p: Person) = when {
         p.chatId != null -> Chats.open(c, p.chatId)
         p.chat != null -> open(c, p.chat, CHAT)

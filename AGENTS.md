@@ -14,7 +14,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
-| `Chats.kt` | WhatsApp chats, read as home screen app |
+| `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
+| `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model; confirmation pages |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Hotspot.kt`, `Sound.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, messages, bar over other apps, closing all apps, TeamViewer |
@@ -43,7 +44,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   home app, accessibility service and notification access are granted, and a new name loses the grant.
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.
-- Never place emergency calls in tests.
+- The assistant only opens pages. Calling, sending and setting an alarm always need her tap on the green button.
+- Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.
 
 ## Checking
 

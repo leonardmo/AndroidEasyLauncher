@@ -34,19 +34,19 @@ class CloseApps(private val service: AccessibilityService) {
         try {
             // Closing WhatsApp could end the call that is going on in it.
             if (service.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) {
-                sign = show("Bitte erst auflegen", R.drawable.ic_hangup)
+                sign = service.showSign("Bitte erst auflegen", R.drawable.ic_hangup)
                 delay(2500)
                 return
             }
-            sign = show("Apps werden geschlossen", R.drawable.ic_close_all)
+            sign = service.showSign("Apps werden geschlossen", R.drawable.ic_close_all)
             val done = clear()
             goHome(service)
             delay(400)
-            hide(sign)
-            sign = show(if (done) "Alles geschlossen" else "Das ging leider nicht", R.drawable.ic_close_all)
+            service.hideSign(sign)
+            sign = service.showSign(if (done) "Alles geschlossen" else "Das ging leider nicht", R.drawable.ic_close_all)
             delay(1500)
         } finally {
-            hide(sign)
+            service.hideSign(sign)
             running = false
             HomeButton.paused = false
             HomeButton.refresh(service)
@@ -82,44 +82,45 @@ class CloseApps(private val service: AccessibilityService) {
         val id = getIdentifier("config_recentsComponentName", "string", "android")
         if (id == 0) null else ComponentName.unflattenFromString(getString(id))?.packageName
     }
+}
 
-    private fun show(text: String, icon: Int): View? {
-        fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()
-        val view = LinearLayout(service).apply {
-            orientation = LinearLayout.VERTICAL
+/** Covers the screen while something is pressed in another app, so that nothing flickers and she knows what happens. */
+fun AccessibilityService.showSign(text: String, icon: Int): View? {
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    val view = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setBackgroundColor(Paper.toArgb())
+        addView(ImageView(context).apply {
+            setImageResource(icon)
+            setColorFilter(deep(Blue).toArgb())
+        }, LinearLayout.LayoutParams(dp(96), dp(96)))
+        addView(TextView(context).apply {
+            this.text = text
             gravity = Gravity.CENTER
-            setBackgroundColor(Paper.toArgb())
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                setColorFilter(deep(Blue).toArgb())
-            }, LinearLayout.LayoutParams(dp(96), dp(96)))
-            addView(TextView(context).apply {
-                this.text = text
-                gravity = Gravity.CENTER
-                setPadding(dp(24), dp(20), dp(24), 0)
-                setTextColor(Ink.toArgb())
-                typeface = resources.getFont(R.font.open_sans)
-                fontVariationSettings = "'wght' 700"
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
-            })
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            // Not touchable, or Android would no longer tell us about the page underneath.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            fitInsetsTypes = 0
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "Einfach Start Schließen"
-        }
-        val windows = service.getSystemService(WindowManager::class.java)
-        return view.takeIf { runCatching { windows.addView(it, params) }.isSuccess }
+            setPadding(dp(24), dp(20), dp(24), 0)
+            setTextColor(Ink.toArgb())
+            typeface = resources.getFont(R.font.open_sans)
+            fontVariationSettings = "'wght' 700"
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
+        })
     }
+    val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        // Not touchable, or Android would no longer tell us about the page underneath.
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        fitInsetsTypes = 0
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "Einfach Start Schild"
+    }
+    val windows = getSystemService(WindowManager::class.java)
+    return view.takeIf { runCatching { windows.addView(it, params) }.isSuccess }
+}
 
-    private fun hide(view: View?) {
-        if (view != null) runCatching { service.getSystemService(WindowManager::class.java).removeView(view) }
-    }
+fun AccessibilityService.hideSign(view: View?) {
+    if (view != null) runCatching { getSystemService(WindowManager::class.java).removeView(view) }
 }

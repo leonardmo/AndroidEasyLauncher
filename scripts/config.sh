@@ -5,9 +5,10 @@
 #   scripts/config.sh pull  <serial>            print the device's own settings
 #   scripts/config.sh show  <serial>            print the complete layout in use (defaults + own)
 #   scripts/config.sh reset <serial>            back to the defaults in config/
+#   scripts/config.sh key   <serial>            ask for the OpenRouter key (assistant) and store it on the device
 # Every field is explained in docs/config.md. Only write what should differ from the defaults.
 set -eu
-[ $# -ge 2 ] || { sed -n '2,8p' "$0"; exit 1; }
+[ $# -ge 2 ] || { sed -n '2,9p' "$0"; exit 1; }
 ACTION=$1 SERIAL=$2 APP=de.einfach.start
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 inside() { adb -s "$SERIAL" shell run-as $APP "$@"; }
@@ -30,6 +31,10 @@ case $ACTION in
     cp "$TMP/config.json" "$TMP/before.json"
     ${EDITOR:-nano} "$TMP/config.json"
     if cmp -s "$TMP/config.json" "$TMP/before.json"; then echo "Unchanged."; else send "$TMP/config.json"; fi ;;
+  key)
+    printf 'OpenRouter key (not shown): '; stty -echo; read -r KEY; stty echo; echo
+    printf %s "$KEY" | adb -s "$SERIAL" shell "run-as $APP sh -c 'mkdir -p no_backup && cat > no_backup/openrouter-key'"
+    echo "Stored. Check it on the device: Alle Apps > hold 'Für Helfer' > 8. Sprechen > Prüfen." ;;
   reset) inside rm -f files/config.json </dev/null; echo "Back to the defaults." ;;
-  *) sed -n '2,8p' "$0"; exit 1 ;;
+  *) sed -n '2,9p' "$0"; exit 1 ;;
 esac

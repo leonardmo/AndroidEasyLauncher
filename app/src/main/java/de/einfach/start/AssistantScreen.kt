@@ -111,6 +111,9 @@ fun AssistantScreen(where: Where, said: String) {
 private fun understand(heard: String, where: Where, people: List<Person>): Wish {
     val layout = Config.now
     val now = LocalDateTime.now()
+    if (where == Where.Internet) return Rules(people.map { it.name }, layout, now).understand(heard)
+        // Whatever else she says there is a question for Google: "Wetter in Rom" is not our weather page.
+        ?.takeIf { it is Wish.Emergency || it is Wish.Call || it is Wish.Message || it is Wish.Ring || it is Wish.Web } ?: Wish.Web(heard)
     Rules(people.map { it.name }, layout, now).understand(heard)?.let { wish ->
         // Looking for a person or app, the name of a programme is not meant as a programme.
         if (wish !is Wish.Episodes || where == Where.Everything || where == Where.Films) return wish
@@ -131,6 +134,7 @@ private fun fulfil(context: Context, wish: Wish, people: List<Person>) {
         is Wish.Episodes -> Nav.replace(Screen.Films(wish.show))
         is Wish.Film -> Nav.replace(Screen.Search(Where.Films, wish.words))
         is Wish.Find -> Nav.replace(Screen.Search((Nav.current as? Screen.Assistant)?.where ?: Where.Everything, Search.essence(wish.words)))
+        is Wish.Web -> Nav.replace(Screen.Web(Internet.find(wish.words)))
         is Wish.Radio -> {
             Nav.replace(Screen.Radio)
             wish.station?.let { AlarmService.radio(context, it) }

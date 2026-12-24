@@ -27,6 +27,8 @@ sealed interface Wish {
     data class Open(val tile: String) : Wish
     data class Emergency(val number: String) : Wish
     data class Find(val words: String) : Wish
+    /** Words for Google, or the address of a website. */
+    data class Web(val words: String) : Wish
     data class Say(val text: String) : Wish
 }
 
@@ -35,7 +37,7 @@ class Rules(private val names: List<String>, private val layout: Layout, private
     fun understand(spoken: String): Wish? {
         val s = spoken.trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
             .replace(Regex("^((hallo|hey|bitte|kannst du|kannst du mir|können sie|könntest du|ich möchte|ich will|ich würde gerne?|mal|jetzt)[ ,]+)+", I), "")
-        return emergency(s) ?: alarm(s) ?: message(s) ?: call(s) ?: device(s) ?: watch(s)
+        return emergency(s) ?: web(s) ?: alarm(s) ?: message(s) ?: call(s) ?: device(s) ?: watch(s)
     }
 
     private fun emergency(s: String): Wish? {
@@ -45,6 +47,19 @@ class Rules(private val names: List<String>, private val layout: Layout, private
             Regex("\\b110\\b", I).containsMatchIn(s) || !known && Regex("^(ruf\\w* )?(die )?polizei( an| anrufen| rufen)?$", I).matches(s) -> Wish.Emergency("110")
             else -> null
         }
+    }
+
+    /** Only what clearly means the internet: "Google …", "Suche im Internet nach …", "Öffne chefkoch.de". */
+    private fun web(s: String): Wish? {
+        if (Regex("^((öffne|zeig\\w*|starte)( mir)? )?(das )?internet( öffnen)?$", I).matches(s)) return Wish.Open(Tiles.INTERNET)
+        listOf(
+            "^goog(?:le|el)n? (?:mal |bitte )*(?:nach )?(.+)$",
+            "^(?:such|schau|guck|find)\\w*(?: bitte| mal| mir)* (?:im (?:internet|netz)|(?:bei|in) google) (?:nach )?(.+)$",
+            "^(?:im (?:internet|netz)|bei google) (?:nach )?(.+?) (?:suchen|schauen|gucken)$",
+            "^(.+?) (?:googeln|googlen|im internet suchen)$",
+        ).firstNotNullOfOrNull { Regex(it, I).find(s)?.groupValues?.get(1) }?.let { return Wish.Web(it) }
+        val named = s.replace(Regex("^(öffne|zeig\\w*|geh\\w* auf)( mir)?( die (seite|internetseite|webseite))? ", I), "")
+        return Wish.Web(named).takeIf { Internet.website(named) != null }
     }
 
     private fun alarm(s: String): Wish? {

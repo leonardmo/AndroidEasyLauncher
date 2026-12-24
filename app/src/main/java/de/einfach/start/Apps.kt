@@ -24,12 +24,13 @@ object Tiles {
     const val ALL = "@all"
     const val SEARCH = "@search"
     const val ASSISTANT = "@assistant"
+    const val INTERNET = "@internet"
     const val WHATSAPP = "com.whatsapp"
     const val ZDF = "com.zdf.android.mediathek"
     const val ARD = "de.swr.avp.ard"
     const val CHATGPT = "com.openai.chatgpt"
 
-    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, PHOTOS, CAMERA, LISTEN)
+    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN)
 }
 
 data class AppInfo(val pkg: String, val label: String)
@@ -50,6 +51,7 @@ object Apps {
     fun label(context: Context, id: String): String = when (id) {
         Tiles.SEARCH -> "Suchen"
         Tiles.ASSISTANT -> "Sprechen"
+        Tiles.INTERNET -> "Internet"
         Tiles.PEOPLE -> "Anrufen"
         Tiles.DIAL -> "Nummer wählen"
         Tiles.RECENT -> "Letzte Anrufe"

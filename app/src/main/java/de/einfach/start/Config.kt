@@ -63,6 +63,8 @@ object Config {
     fun savePlace(p: Place) =
         change("weatherPlace", JSONObject().put("name", p.name).put("lat", p.lat).put("lon", p.lon))
     fun savePeople(names: List<String>) = change("callPeople", JSONArray(names))
+    fun saveWebsites(sites: List<Website>) =
+        change("websites", JSONArray(sites.map { JSONObject().put("name", it.name).put("url", it.url) }))
     fun saveBarInApps(on: Boolean) = change("barInApps", on)
     fun saveStartButtonLeft(left: Boolean) = change("startButtonLeft", left)
 

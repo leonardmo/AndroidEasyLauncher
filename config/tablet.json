@@ -5,10 +5,11 @@
   "landline": true,
   "bar": ["hearing", "speaker", "quieter", "louder", "keyboard", "close", "start", "back"],
   "tiles": [
-    { "id": "@people", "wide": true },
+    "@people",
     "com.whatsapp",
     "@weather",
     "@tv",
+    "@internet",
     "@search",
     "@listen",
     "@photos",

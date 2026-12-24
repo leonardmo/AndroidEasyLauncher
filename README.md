@@ -21,6 +21,8 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Television**: live, news and favourite programmes with one tap, fills the screen with its own bar (sound, pause, skip, back)
   and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed
+- **Internet**: Google and favourite websites in one tap. Articles open as one large column of text, without advertising, and can be read
+  aloud; "Original" shows the website itself. Websites fill the screen and are scrolled with the finger. No downloads, a warning before passwords and payments
 - **Speak**: "Ruf Anna an", "Schreib Anna, ich komme später", "Weck mich um halb acht", "Schalte das ZDF ein". Calls,
   messages and alarms always wait for one tap on a green button
 - Photos, WhatsApp, ChatGPT
@@ -63,6 +65,9 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 - `setup.sh <serial> --teamviewer` allows TeamViewer Host to connect without confirmation on the device.
 - Weather comes from open-meteo.com; only the town's coordinates are sent.
 - Films are found through mediathekviewweb.de; only the search words are sent (never for contacts or apps alone).
+- Internet pages run in Android's WebView. Questions typed or spoken on the page "Internet" go to Google only, never to the language model.
+  The article view is Mozilla's Readability (Apache 2.0). Recipes always open as the original, because it loses the ingredients.
+  Banners that only offer "accept" or "settings" have to be answered once per website by a helper.
 - WhatsApp calls start directly if WhatsApp may read the contacts. Otherwise the app opens the chat and presses WhatsApp's
   own call button, after checking the name at the top. A message is handed to WhatsApp already written, and after "Senden"
   its arrow is pressed.

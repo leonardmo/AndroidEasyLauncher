@@ -49,6 +49,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
+| `websites` | Favourites on the page "Internet": `[{ "name", "url" }]`, only `https://`. The button "Favorit" on a website changes this list |
 | `callPeople` | The favourites on the page "Anrufen", in this order, for example `["Erika", "Max Muster"]`: a first name or the full name as in Contacts or WhatsApp. The button "Favorit" on a person's page changes this list. `[]`: none. Not set (default): the contacts with a star |
 | `telephone` | `false`: call over WhatsApp even if the device could telephone (a tablet with a SIM card, or the tablet emulator) |
 | `landline` | A device without a SIM card telephones over the landline (tablet default: on). Does nothing until number and login are entered in the helper settings, 9. Festnetz; they are not in this file |
@@ -58,6 +59,6 @@ Changing the files in `config/` changes the defaults and does need a build.
 ## Tile ids
 
 `@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
-clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@search` search · `@assistant` speak: call, write, TV, radio, alarm, weather · `@listen` microphone of the tablet, without noise, in the hearing aid · `@photos` · `@camera` · `@all` all apps (always present).
+clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@internet` Google and websites · `@search` search · `@assistant` speak: call, write, TV, radio, alarm, weather · `@listen` microphone of the tablet, without noise, in the hearing aid · `@photos` · `@camera` · `@all` all apps (always present).
 Any other app by its package name, for example `com.whatsapp`; list them with
 `adb -s <serial> shell pm list packages -3`.

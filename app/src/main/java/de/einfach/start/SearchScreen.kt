@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 
 /** Where a search looks. The page is always the same one. */
 enum class Where(val hint: String) {
-    Everything("Name, App oder Film"), People("Name"), Apps("App"), Films("Film oder Sendung")
+    Everything("Name, App oder Film"), People("Name"), Apps("App"), Films("Film oder Sendung"), Internet("Frage oder Internetseite")
 }
 
 private sealed interface Hit {
@@ -56,7 +56,7 @@ private sealed interface Hit {
 /** The way into the search from every page that has something to look for. */
 @Composable
 fun SearchButton(where: Where, modifier: Modifier = Modifier) =
-    BigButton("Suchen", modifier, R.drawable.ic_search) { Nav.go(Screen.Search(where)) }
+    BigButton("Suchen", modifier, R.drawable.ic_search) { Nav.go(if (where == Where.Internet) Screen.Internet() else Screen.Search(where)) }
 
 /** Speak or type, then tap the answer. The words live in the page itself, so "Zurück" from a film finds them again. */
 @Composable
@@ -83,7 +83,10 @@ fun SearchScreen(where: Where, text: String) {
             field(Modifier.weight(2.4f))
             speak(Modifier.weight(1f))
         }
-        Hits(context, where, Search.essence(text))
+        Box(Modifier.weight(1f)) { Hits(context, where, Search.essence(text)) }
+        // Above the keyboard of the phone there is only room for the answers.
+        if ((where == Where.Everything || where == Where.Apps) && text.isNotBlank() && !(phone && typing()))
+            BigButton("Im Internet suchen", Modifier.fillMaxWidth(), R.drawable.ic_globe) { keyboard?.hide(); Nav.go(Screen.Web(Internet.find(text))) }
     }
 }
 

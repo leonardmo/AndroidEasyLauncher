@@ -43,6 +43,14 @@
     { "name": "Spielfilme", "search": "Filme in der ARD" },
     { "name": "Lokalzeit" }
   ],
+  "websites": [
+    { "name": "Tagesschau", "url": "https://www.tagesschau.de/" },
+    { "name": "WDR", "url": "https://www1.wdr.de/" },
+    { "name": "Wikipedia", "url": "https://de.wikipedia.org/" },
+    { "name": "Kochrezepte", "url": "https://www.chefkoch.de/" },
+    { "name": "Gesundheit", "url": "https://www.apotheken-umschau.de/" },
+    { "name": "Garten", "url": "https://www.mein-schoener-garten.de/" }
+  ],
   "messageApps": ["com.whatsapp"],
   "callPeople": null,
   "telephone": true,

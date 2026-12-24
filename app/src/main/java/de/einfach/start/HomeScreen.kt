@@ -192,6 +192,7 @@ fun openTile(context: Context, id: String) {
         Tiles.TV -> Nav.go(Screen.Tv)
         Tiles.LISTEN -> Nav.go(Screen.Listen)
         Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
+        Tiles.INTERNET -> Nav.go(Screen.Internet())
         Tiles.ASSISTANT -> Nav.go(Screen.Assistant(Where.Everything))
         Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.Chats)
         Tiles.CAMERA -> Apps.camera(context)
@@ -234,7 +235,7 @@ private fun tileNote(id: String): String? = when (id) {
 /** Each function keeps one colour everywhere, as a second way to recognise it besides place and word. */
 fun tileColor(id: String) = when (id) {
     Tiles.PEOPLE, Tiles.WHATSAPP, Tiles.ASSISTANT -> Green
-    Tiles.DIAL, Tiles.ARD -> Blue
+    Tiles.DIAL, Tiles.ARD, Tiles.INTERNET -> Blue
     Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
     Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN -> Color(0xFF006A6A)
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
@@ -338,6 +339,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.ALL -> R.drawable.ic_apps
         Tiles.SEARCH -> R.drawable.ic_search
         Tiles.ASSISTANT -> R.drawable.ic_mic
+        Tiles.INTERNET -> R.drawable.ic_globe
         else -> null
     }
     if (own != null) return TileIcon(own, color, size, plain)

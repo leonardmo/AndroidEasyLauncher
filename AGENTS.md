@@ -18,6 +18,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
+| `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
 | `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model; confirmation pages |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
@@ -29,6 +30,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 ## Rules for the interface
 
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press.
+  One exception: a website (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take.
 - The same button does the same thing everywhere. Symbol first and large, then one word; no explaining
   sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery (and on the phone "close all").
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
@@ -65,6 +67,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   With a hearing aid the call therefore stays in `MODE_NORMAL`: in `MODE_IN_COMMUNICATION` Samsung plays it on the loudspeaker.
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
+- Websites are for reading: no downloads, other apps, windows or permissions. No website's script may run in the article page
+  (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.
 - Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.
 
 ## Checking

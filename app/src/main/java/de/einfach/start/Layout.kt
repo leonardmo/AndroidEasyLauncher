@@ -9,6 +9,9 @@ data class Station(val name: String, val stream: String)
 data class Show(val name: String, val search: String, val newest: Boolean)
 data class Channel(val name: String, val stream: String, val app: String, val page: String)
 
+/** One of her favourites on the page "Internet". */
+data class Website(val name: String, val url: String)
+
 /** [color] fills the whole tile; [wide] gives it two columns. Both optional, like [label]. */
 data class TileSpec(val id: String, val label: String? = null, val color: Long? = null, val wide: Boolean = false)
 
@@ -33,6 +36,7 @@ data class Layout(
     val channels: List<Channel> = emptyList(),
     val shows: List<Show> = emptyList(),
     val stations: List<Station> = emptyList(),
+    val websites: List<Website> = emptyList(),
     val snoozeMinutes: Int = 10,
     val radioMinutes: Int = 3,
 )
@@ -83,6 +87,9 @@ fun parseLayout(o: JSONObject): Layout {
         },
         shows = o.objects("tvShows").map { Show(it.getString("name"), it.optString("search").ifBlank { it.getString("name") }, it.optBoolean("newest")) },
         stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) },
+        websites = o.objects("websites").map { w ->
+            Website(w.getString("name"), w.getString("url").also { require(it.startsWith("https://")) { "Internetseite muss mit https:// anfangen: $it" } })
+        },
         snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
         radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),
     )

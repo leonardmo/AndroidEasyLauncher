@@ -61,6 +61,8 @@ sealed interface Screen {
     data class Which(val people: List<Person>, val text: String?) : Screen
     data class AlarmAsk(val alarm: Alarm) : Screen
     data class Search(val where: Where, val text: String = "") : Screen
+    data class Internet(val text: String = "") : Screen
+    data class Web(val url: String) : Screen
     data class OnePhoto(val index: Int) : Screen
     data object AllApps : Screen
     data class Missing(val id: String) : Screen
@@ -75,12 +77,18 @@ object Nav {
     /** Television and films fill the whole screen and bring their own bar. */
     val full get() = current is Screen.Live || current is Screen.OneFilm
 
+    /** A website needs all the room as well, but keeps clock and battery. */
+    val ownBar get() = full || current is Screen.Web
+
     /** When the page changed last, see [PanelButton]. */
     var changed = 0L; private set
 
     /** A finger sometimes taps twice; the page opens once. */
     fun go(s: Screen) { if (s != current) { stack.add(s); changed = SystemClock.uptimeMillis() } }
-    fun back() { if (stack.size > 1) { stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
+    /** A page with pages of its own goes back through these first; false when it is at its first one. */
+    var inside: (() -> Boolean)? = null
+
+    fun back() { if (inside?.invoke() != true && stack.size > 1) { stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -179,7 +187,7 @@ private fun StartApp() {
         LaunchedEffect(Keyboard.ignored) { focus.clearFocus() }
         LaunchedEffect(typing) { BarService.typing = typing }
         Column(Modifier.fillMaxSize().then(if (Nav.full) Modifier.background(Color.Black) else Modifier.backdrop()).safeDrawingPadding()) {
-            Box(Modifier.weight(1f).padding(horizontal = if (Nav.full) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.full) 4.dp else if (narrow()) 8.dp else 12.dp)) {
+            Box(Modifier.weight(1f).padding(horizontal = if (Nav.current is Screen.Web) 0.dp else if (Nav.full) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.current is Screen.Web) 0.dp else if (Nav.full) 4.dp else if (narrow()) 8.dp else 12.dp)) {
                 val screen = Nav.current
                 key(screen::class) {
                     when (screen) {
@@ -204,6 +212,8 @@ private fun StartApp() {
                         is Screen.Which -> WhichScreen(screen.people, screen.text)
                         is Screen.AlarmAsk -> AlarmAskScreen(screen.alarm)
                         is Screen.Search -> SearchScreen(screen.where, screen.text)
+                        is Screen.Internet -> InternetScreen(screen.text)
+                        is Screen.Web -> WebScreen(screen.url)
                         is Screen.OnePhoto -> PhotoScreen(screen.index)
                         Screen.AllApps -> AllAppsScreen()
                         is Screen.Missing -> MissingScreen(screen.id)
@@ -212,7 +222,7 @@ private fun StartApp() {
                 }
                 if (!Nav.full) VolumeLevel(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth())
             }
-            if (!typing && !Nav.full) BottomBar()
+            if (!typing && !Nav.ownBar) BottomBar()
         }
     }
 }

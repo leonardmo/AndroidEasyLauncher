@@ -20,7 +20,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model; confirmation pages |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
-| `Hotspot.kt`, `Sound.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, attached keyboard on/off, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
+| `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, attached keyboard on/off, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
 | `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `dev/` (emulators, UI driver) |
 | `docs/` | `config.md`, pictures |
 
@@ -33,6 +33,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
   Text needs a contrast of at least 4.5:1. The page itself stays plain (`Paper`).
 - Material 3, flat: surfaces differ by tone (`pale`/`deep`), never by border, gradient or shadow.
+- Buttons of the bar lie where a hand holds the device: they use `onlyMeant()` (no brush, no resting hand, no second tap).
+  What cannot be undone ("Alles zu") asks first, away from the bar. Never ask for a double tap.
+- Messages open in the app they came from; there is no second page for reading or answering them.
+- Nothing half-finished is handed to her: if sending fails, her text is still there, with the one tap that is left.
 - Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.
 - UI text is German, formal ("Sie"), short. No technical words, except on the helper's settings page.
 - If something fails, say so in words and offer the next step. Never leave her on a page without a way out.
@@ -44,6 +48,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   (Galaxy S10, Android 12), so newer APIs need a version check.
 - Do not rename or move `MainActivity`, `BarService` or `NoticeService`: Android stores these names when the
   home app, accessibility service and notification access are granted, and a new name loses the grant.
+- After Bluetooth was switched off by a button Android connects nothing again, and apps may not ask for it. `HearingAid.kt`
+  taps the device on Android's Bluetooth page behind a sign. Samsung puts invisible characters around the name there.
 - Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.

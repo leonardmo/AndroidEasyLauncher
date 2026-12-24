@@ -40,6 +40,6 @@ else:
         sys.exit(f"NOT FOUND: {rest[0]}")
     text, (x1, y1, x2, y2) = match[0]
     x, y = (x1 + x2) // 2, (y1 + y2) // 2
-    sh("shell", f"input swipe {x} {y} {x} {y} 2600" if command == "hold" else f"input tap {x} {y}")
+    sh("shell", f"input swipe {x} {y} {x} {y} 2600" if command == "hold" else f"input swipe {x} {y} {x} {y} 90")
     time.sleep(1)
     print("ok", text)

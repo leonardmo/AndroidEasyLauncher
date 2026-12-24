@@ -162,9 +162,12 @@ private fun MessageStrip() {
     }
 }
 
-/** A missed call leads to the page where she can call back; a running one straight to it. */
+/** Straight into the chat it came from. A missed call leads to the page where she can call back, a running one to itself. */
 private fun openMessage(context: Context, n: Notice) {
-    if (!n.phone) return Nav.go(Screen.Message(n))
+    if (!n.phone) {
+        if (!Notices.open(context, n)) Nav.go(Screen.Missing(n.pkg))
+        return
+    }
     if (n.isCall) return Phone.showCall(context)
     openTile(context, Tiles.RECENT)
 }

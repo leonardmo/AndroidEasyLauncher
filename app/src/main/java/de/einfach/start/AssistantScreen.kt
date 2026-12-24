@@ -164,9 +164,9 @@ private fun ring(w: Wish.Ring): Alarm {
 
 /** The whole message, large, before it goes out. Without a text it asks for one. */
 @Composable
-fun WriteScreen(p: Person, text: String) {
+fun WriteScreen(p: Person, text: String, again: Boolean) {
     val context = LocalContext.current
-    var failed by remember { mutableStateOf<String?>(null) }
+    var failed by remember(again) { mutableStateOf(if (again) "Das hat nicht geklappt." else null) }
     val listen = rememberListener({ Nav.replace(Screen.Write(p, it.replaceFirstChar(Char::uppercase))) }, { failed = "Sprechen geht auf diesem Gerät nicht." })
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {

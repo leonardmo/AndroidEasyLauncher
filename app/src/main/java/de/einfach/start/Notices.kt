@@ -4,10 +4,8 @@ import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person as Caller
-import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
@@ -23,14 +21,20 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class Notice(
     val key: String, val pkg: String, val app: String, val title: String, val lines: List<String>,
-    val time: Long, val isCall: Boolean, val phone: Boolean, val open: PendingIntent?, val reply: Notification.Action?,
+    val time: Long, val isCall: Boolean, val phone: Boolean, val open: PendingIntent?,
     /** The one who wrote, with the picture from the chat; null if this is no chat. */
     val from: Person? = null,
 )
 
+/** What the notification of a running call offers. */
+class RunningCall(val hangUp: PendingIntent, val show: PendingIntent?)
+
 object Notices {
     var all by mutableStateOf(emptyList<Notice>())
     var service: NoticeService? = null
+
+    /** The WhatsApp call going on right now. */
+    var talk by mutableStateOf<RunningCall?>(null)
 
     /** What she sees: calls, missed calls and the few apps named in the config. Everything else stays silent. */
     val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }
@@ -54,18 +58,6 @@ object Notices {
     fun send(c: Context, intent: PendingIntent?): Boolean = intent != null && runCatching {
         intent.send(c, 0, null, null, null, null, startOptions())
     }.isSuccess
-
-    fun reply(c: Context, n: Notice, text: String): Boolean {
-        val action = n.reply ?: return false
-        val inputs = action.remoteInputs ?: return false
-        val fill = Intent()
-        val values = Bundle()
-        inputs.filter { it.allowFreeFormInput }.forEach { values.putCharSequence(it.resultKey, text) }
-        RemoteInput.addResultsToIntent(inputs, fill, values)
-        val ok = runCatching { action.actionIntent.send(c, 0, fill) }.isSuccess
-        if (ok) dismiss(n)
-        return ok
-    }
 
     fun dismiss(n: Notice) {
         runCatching { service?.cancelNotification(n.key) }
@@ -92,6 +84,7 @@ class NoticeService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         Notices.service = null
         Notices.all = emptyList()
+        Notices.talk = null
         runCatching { requestRebind(ComponentName(this, NoticeService::class.java)) }
     }
 
@@ -102,13 +95,22 @@ class NoticeService : NotificationListenerService() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         Notices.all = active.mapNotNull(::read)
             .sortedWith(compareByDescending<Notice> { it.isCall }.thenByDescending { it.time })
-        HomeButton.onNotices(this)
         RemoteHelp.onNotices(active)
-        val talking = { n: StatusBarNotification ->
-            n.packageName == Tiles.WHATSAPP && n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0) == Notification.CallStyle.CALL_TYPE_ONGOING
-        }
-        if (active.any(talking)) WhatsAppCalls.rang(this, CallLog.Calls.INCOMING_TYPE)
+        val talk = active.firstNotNullOfOrNull(::talking)
+        if (talk?.hangUp != Notices.talk?.hangUp) Notices.talk = talk
+        if (talk != null) WhatsAppCalls.rang(this, CallLog.Calls.INCOMING_TYPE)
         Calls.update(this, active.firstNotNullOfOrNull(::ringing))
+    }
+
+    /** A WhatsApp call she is in, or is waiting to be answered by the other one. */
+    private fun talking(sbn: StatusBarNotification): RunningCall? {
+        val n = sbn.notification
+        if (sbn.packageName != Tiles.WHATSAPP || n.extras.getInt(Notification.EXTRA_CALL_TYPE, 0) == Notification.CallStyle.CALL_TYPE_INCOMING) return null
+        // Current versions use Android's call style, older ones only have a labelled button.
+        val end = n.extras.intent(Notification.EXTRA_HANG_UP_INTENT) ?: n.actions?.firstOrNull { a ->
+            sbn.isOngoing && listOf("auflegen", "anruf beenden", "hang up", "end call").any { a.title?.contains(it, ignoreCase = true) == true }
+        }?.actionIntent
+        return end?.let { RunningCall(it, n.contentIntent) }
     }
 
     /** An incoming call that has not been answered yet, or null. */
@@ -144,7 +146,7 @@ class NoticeService : NotificationListenerService() {
         val n = sbn.notification
         if (sbn.packageName == packageName) return null
         val call = n.category == Notification.CATEGORY_CALL
-        if (!sbn.isClearable && !call) return null
+        if (!sbn.isClearable && !call || talking(sbn) != null) return null
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
         val extras = n.extras
         val title = (extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
@@ -168,7 +170,6 @@ class NoticeService : NotificationListenerService() {
             sbn.key, sbn.packageName, Apps.label(this, sbn.packageName), title, lines, sbn.postTime, call,
             Phone.handles(this, sbn.packageName),
             n.contentIntent,
-            n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true },
             from,
         )
     }

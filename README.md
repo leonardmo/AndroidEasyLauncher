@@ -13,17 +13,18 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
-- **Hearing aid / loudspeaker** as two fixed buttons (tablet)
+- **Hearing aid / loudspeaker** as two fixed buttons (tablet); the hearing aid is connected again by itself
 - **Keyboard** of the tablet cover on or off with one button: off, its keys do nothing and the one on the screen appears
 - **Weather**: now and the next days; temperature and rain of the day as a graph, one tap for another day
 - **WhatsApp chats** as faces: one tap leads straight into the chat
-- **Television**: live, news and favourite programmes with one tap, plays inside the app and goes on where she stopped
+- **Television**: live, news and favourite programmes with one tap, fills the screen with its own bar (sound, pause, skip, back)
+  and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed
 - **Speak**: "Ruf Anna an", "Schreib Anna, ich komme später", "Weck mich um halb acht", "Schalte das ZDF ein". Calls,
   messages and alarms always wait for one tap on a green button
 - Photos, WhatsApp, ChatGPT
 - The same button bar at the bottom of every app
-- **Close all apps** with one tap, from every page and every app
+- **Close all apps**: one tap and a "Ja", from every page and every app
 - **Layout from a file** that can be changed while the app runs: [docs/config.md](docs/config.md)
 
 ## Install
@@ -61,7 +62,9 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 - Weather comes from open-meteo.com; only the town's coordinates are sent.
 - Films are found through mediathekviewweb.de; only the search words are sent (never for contacts or apps alone).
 - WhatsApp calls start directly if WhatsApp may read the contacts. Otherwise the app opens the chat and presses WhatsApp's
-  own call button, after checking the name at the top. The same way it sends a message, only after "Senden".
+  own call button, after checking the name at the top. A message is handed to WhatsApp already written, and after "Senden"
+  its arrow is pressed.
+- A running WhatsApp call can be ended from the bar: "Auflegen" stands in the place of "Alles zu".
 - Usual sentences are understood on the device. Longer free ones go to a language model at openrouter.ai if a key is
   stored (`scripts/config.sh key <serial>` or helper settings, 8.). Set a spending limit for the key there. Sent are
   the sentence, the time and the names of channels and stations, never contacts or received messages.
@@ -70,4 +73,5 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 ## Development
 
 `./gradlew testDebugUnitTest assembleDebug`. `scripts/dev/emulator.sh phone|tablet` starts a private test device,
-`scripts/dev/ui.py` drives it. `scripts/dev/fake-whatsapp/install.sh` puts a stand-in for WhatsApp on an emulator. Conventions are in [AGENTS.md](AGENTS.md).
+`scripts/dev/ui.py` drives it. `scripts/dev/fake-whatsapp/install.sh` puts a stand-in for WhatsApp (and for speech:
+`adb shell setprop debug.said "Schreib Berta ..."`) on an emulator. Conventions are in [AGENTS.md](AGENTS.md).

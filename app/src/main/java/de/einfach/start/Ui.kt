@@ -166,15 +166,18 @@ fun BottomBar(names: List<String> = Config.now.bar) {
 }
 
 @Composable
-private fun BarGroup(names: List<String>, modifier: Modifier) {
+fun BarGroup(names: List<String>, modifier: Modifier) {
+    val context = LocalContext.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
             names.forEach { name ->
-                val m = Modifier.weight(barWeight(name, narrow()))
+                val m = Modifier.weight(barWeight(name, narrow())).then(if (barGroup(name) == 2) Modifier else Modifier.onlyMeant())
                 when (name) {
                     "start" -> BarButton("Start", R.drawable.ic_home, m, strong = true) { Nav.home() }
                     "back" -> BarButton("Zurück", R.drawable.ic_back, m, !Nav.atHome) { Nav.back() }
                     "hearing", "speaker" -> SoundButton(name == "hearing", m)
-                    "close" -> BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null && !Phone.inCall, color = Red) {
+                    // During a call the same place ends the call.
+                    "close" -> if (Phone.inCall) BarButton("Auflegen", R.drawable.ic_hangup, m, strong = true, color = Red) { Phone.hangUp(context) }
+                    else BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null, color = Red) {
                         BarService.instance?.closeApps()
                     }
                     "keyboard" -> BarButton(

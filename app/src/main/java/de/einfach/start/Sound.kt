@@ -24,8 +24,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** One tap on "Leiser" or "Lauter" is always exactly one of these: 8, or fewer where Android itself has fewer. */
-fun levelsFor(max: Int) = max.coerceIn(1, 8)
+/** One tap on "Leiser" or "Lauter" is always exactly one of these: 12, or fewer where Android itself has fewer. */
+fun levelsFor(max: Int) = max.coerceIn(1, 12)
 fun levelOf(volume: Int, max: Int) = (volume * levelsFor(max) / max.coerceAtLeast(1).toFloat()).roundToInt().coerceIn(0, levelsFor(max))
 fun volumeOf(level: Int, max: Int) = (level * max / levelsFor(max).toFloat()).roundToInt()
 
@@ -39,13 +39,12 @@ object Sound {
     private lateinit var app: Context
     private lateinit var audio: AudioManager
     private var adapter: BluetoothAdapter? = null
-    private var restarting = false
 
     /** What was asked for last; follows the real Bluetooth state once that changes. */
     var hearingAidOn by mutableStateOf(false); private set
     var connected by mutableStateOf(false); private set
     var level by mutableIntStateOf(0); private set
-    var levels by mutableIntStateOf(8); private set
+    var levels by mutableIntStateOf(12); private set
 
     fun init(context: Context) {
         app = context.applicationContext
@@ -57,14 +56,12 @@ object Sound {
         app.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                    BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_TURNING_ON -> hearingAidOn = true
-                    BluetoothAdapter.STATE_TURNING_OFF -> hearingAidOn = restarting
-                    BluetoothAdapter.STATE_OFF -> {
-                        val again = restarting
-                        restarting = false
-                        hearingAidOn = again
-                        if (again) useHearingAid(true)
+                    BluetoothAdapter.STATE_TURNING_ON -> hearingAidOn = true
+                    BluetoothAdapter.STATE_ON -> {
+                        hearingAidOn = true
+                        BarService.instance?.let(HearingAid::connect)
                     }
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> hearingAidOn = false
                 }
                 refresh()
             }
@@ -84,10 +81,17 @@ object Sound {
     }
 
     fun refresh() {
-        connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothOutputs }
+        val hearing = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in bluetoothOutputs }
+        if (hearing != null && !connected) store(app).edit().putString("last", hearing.productName.toString()).apply()
+        connected = hearing != null
         levels = levelsFor(audio.getStreamMaxVolume(stream))
         level = levelOf(audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream))
     }
+
+    private fun store(c: Context) = c.getSharedPreferences("sound", Context.MODE_PRIVATE)
+
+    /** What was connected last: there may be more than one thing paired. */
+    fun lastName(c: Context) = store(c).getString("last", null)
 
     /** The volume buttons follow what she is hearing: the voice during a call, everything else otherwise. */
     private val stream get() = when (audio.mode) {
@@ -109,14 +113,11 @@ object Sound {
     @Suppress("DEPRECATION")
     fun useHearingAid(on: Boolean) {
         val a = adapter ?: return
-        if (!on) restarting = false
-        if (on && a.isEnabled && !connected) {
-            // Tapped again because the hearing aid was not found: restart Bluetooth to search afresh.
-            restarting = runCatching { a.disable() }.getOrDefault(false)
-            return
-        }
+        if (!on) HearingAid.stop()
         if (a.isEnabled == on) {
             hearingAidOn = on
+            // Tapped again because the hearing aid was not found.
+            if (on && !connected) BarService.instance?.let(HearingAid::connect) ?: Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             return
         }
         val ok = runCatching { if (on) a.enable() else a.disable() }.getOrDefault(false)

@@ -17,6 +17,7 @@ import android.os.PowerManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.View
 import android.view.WindowInsets
@@ -75,9 +76,9 @@ class BarService : AccessibilityService() {
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         RemoteHelp.connect(this)
         addBar()
-        // Repaint when sound output or the number of messages changes.
+        // Repaint when sound output or a call changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Config.now, Phone.inCall, Keyboard.connected, Keyboard.on) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Config.now, Phone.inCall, Keyboard.connected, Keyboard.on) }
                 .collect { fill(); update() }
         }
         scope.launch { snapshotFlow { Keyboard.ignored }.collect(::ignoreKeyboard) }
@@ -112,10 +113,10 @@ class BarService : AccessibilityService() {
 
     private val closer = CloseApps(this)
 
-    fun closeApps() = launch { closer.run() }
+    fun closeApps() { launch { closer.run() } }
 
     /** Goes on while other apps are in front. */
-    fun launch(what: suspend () -> Unit) { scope.launch { what() } }
+    fun launch(what: suspend CoroutineScope.() -> Unit) = scope.launch(block = what)
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()
 
@@ -178,7 +179,7 @@ class BarService : AccessibilityService() {
 
     private var levelView: View? = null
 
-    /** The same volume display as on the home screen, just above the bar of whatever app is open. */
+    /** The same volume display as on the home screen, at the top, where no app has its buttons for calls and films. */
     private fun showLevel() {
         hideLevel()
         val view = LinearLayout(this).apply {
@@ -206,9 +207,9 @@ class BarService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             fitInsetsTypes = 0
-            y = screen.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom + dp(12)
+            y = screen.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top + dp(12)
             title = "Einfach Start Lautstärke"
         }
         if (runCatching { windows.addView(view, params) }.isSuccess) levelView = view
@@ -241,22 +242,19 @@ class BarService : AccessibilityService() {
     private fun fill() {
         val v = bar ?: return
         v.removeAllViews()
-        val news = Notices.visible.size
         val blue = 0xFF0B57D0.toInt()
         val green = 0xFF146C2E.toInt()
         val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
-        if (Phone.inCall) button(v, "hangup", "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) }
+        val hangUp = { button(v, "hangup", "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) } }
+        if (Phone.inCall && "close" !in Config.now.bar) hangUp()
         Config.now.bar.forEachIndexed { i, name ->
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
-                "start" -> button(
-                    v, name, if (news == 0 || small) "Start" else "Start · $news neu",
-                    R.drawable.ic_home, if (news > 0 && !small) red else blue,
-                ) { goHome(this) }
+                "start" -> button(v, name, "Start", R.drawable.ic_home, blue) { goHome(this) }
                 "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
-                // "Auflegen" needs the room, and closing the call's app would not help her.
-                "close" -> if (!Phone.inCall) button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
+                // Closing the call's app would not help her; the same place ends the call instead.
+                "close" -> if (Phone.inCall) hangUp() else button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
                 "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
                 "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
                 "keyboard" -> button(
@@ -300,9 +298,20 @@ class BarService : AccessibilityService() {
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
             })
             if (enabled) setOnClickListener { onClick() }
+            if (barGroup(name) != 2) onlyMeant()
             isEnabled = enabled
         }
         parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = dp(3); marginEnd = dp(3) })
+    }
+}
+
+/** The same as [Modifier.onlyMeant] for buttons over other apps. */
+@SuppressLint("ClickableViewAccessibility") // it only takes taps away
+fun View.onlyMeant() = setOnTouchListener { v, e ->
+    if (e.actionMasked != MotionEvent.ACTION_UP || Touch.meant(e.eventTime - e.downTime)) false
+    else {
+        v.onTouchEvent(MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL })
+        true
     }
 }
 

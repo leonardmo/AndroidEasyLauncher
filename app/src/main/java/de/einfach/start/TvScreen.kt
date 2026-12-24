@@ -5,8 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -151,7 +147,7 @@ private fun Player(
         delay(20_000)
         if (state == TvState.Loading) state = TvState.Failed
     }
-    Box(modifier.clip(RoundedCornerShape(if (Nav.full) 0.dp else 24.dp)).background(Color.Black), Alignment.Center) {
+    Box(modifier.background(Color.Black), Alignment.Center) {
         if (visible && state != TvState.Failed) key(url, attempt) {
             AndroidView(
                 factory = { c: Context ->
@@ -188,35 +184,42 @@ private fun Player(
 }
 
 /**
- * The picture with its name above and its buttons below. "Vergrößern" leaves only the picture and [large] with the volume;
- * these stand beside or below the picture, wherever it leaves room, and never disappear. [player] keeps its place
- * in both, otherwise the film would start anew.
+ * The picture fills the screen, and its bar is always there: sound on the left, "Zurück" on the right as everywhere,
+ * the buttons for this film or channel ([media]) in between. Where the room is beside the picture (phones), it stands there.
  */
 @Composable
-private fun Watching(name: String, large: @Composable (Modifier, Boolean) -> Unit, player: @Composable (Modifier) -> Unit, small: @Composable () -> Unit) {
-    val full = Nav.full
-    val beside = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp * 1.9f } // phones; not exact, as it may leave out system bars
-    val buttons = @Composable { m: Modifier ->
-        BigButton("Verkleinern", m, R.drawable.ic_smaller, size = 22, above = beside) { Nav.full = false }
-        large(m, beside)
-        BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
-        BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
-    }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (full) 6.dp else 10.dp)) {
-        if (!full) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            FitText(name, if (narrow()) 24 else 28, lines = 2, modifier = Modifier.weight(1f))
-            BigButton("Vergrößern", Modifier.weight(if (narrow()) 0.9f else 0.35f), R.drawable.ic_larger, size = 22, above = narrow()) { Nav.full = true }
+private fun Watching(media: List<@Composable (Modifier) -> Unit>, line: (@Composable () -> Unit)? = null, player: @Composable (Modifier) -> Unit) {
+    val beside = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp * 1.9f } // not exact, as it may leave out system bars
+    val sound = Config.now.bar.filter { barGroup(it) == 1 }
+    val volume = listOf("quieter", "louder")
+    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
+                player(Modifier.fillMaxSize())
+                VolumeLevel(Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth()) // never over the buttons
+            }
+            line?.invoke()
+            if (!beside) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (sound.isNotEmpty()) BarGroup(sound, Modifier.weight(2.5f))
+                BarGroup(volume, Modifier.weight(1.3f))
+                Row(Modifier.weight(3f), Arrangement.spacedBy(10.dp)) { media.forEach { it(Modifier.weight(1f)) } }
+                BarGroup(listOf("back"), Modifier.weight(1.2f))
+            }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            player(Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null) { Nav.full = !Nav.full })
-            if (full && beside) Column(Modifier.width(132.dp), Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f).fillMaxWidth()) }
+        if (beside) Column(Modifier.width(172.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+            media.chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { two.forEach { it(Modifier.weight(1f)) } } }
+            BarGroup(volume, Modifier.fillMaxWidth())
+            BarGroup(listOf("back"), Modifier.fillMaxWidth())
         }
-        if (!full) small()
-        else if (!beside) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
     }
 }
 
-/** Live television inside the launcher, so the bottom bar with hearing aid and volume stays in reach. */
+/** One button of an old video recorder. */
+@Composable
+private fun Media(text: String, icon: Int, modifier: Modifier, color: Color = Blue, enabled: Boolean = true, onClick: () -> Unit) =
+    BigButton(text, modifier.heightIn(max = 76.dp), icon, color, enabled, size = 20, above = true, onClick = onClick)
+
+/** Live television inside the launcher, so that hearing aid and volume stay in reach. */
 @Composable
 fun LiveScreen(selected: Int) {
     val context = LocalContext.current
@@ -224,16 +227,12 @@ fun LiveScreen(selected: Int) {
     // The broadcasters' own public streams (free, viewable in Germany); if one moves, change it in the config.
     val channels = Config.now.channels
     val channel = channels.getOrNull(selected) ?: return Info("Keine Sender eingetragen.")
-    Watching(channel.name, { _, _ -> }, { m ->
+    Watching(channels.mapIndexed { i, c -> { m -> Media(c.name, R.drawable.ic_tv, m, if (i == selected) Green else Blue) { Nav.replace(Screen.Live(i)) } } }) { m ->
         Player(channel.name, channel.stream, attempt, m, { attempt++ }, { attempt++ }, {}) {
             BigButton("In der App ansehen", Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                 val link = Intent(Intent.ACTION_VIEW, Uri.parse(channel.page)).setPackage(channel.app)
                 if (!Apps.start(context, link)) Nav.go(Screen.Missing(channel.app))
             }
-        }
-    }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            channels.forEachIndexed { i, c -> Choice(c.name, null, R.drawable.ic_tv, i == selected, Modifier.weight(1f)) { Nav.replace(Screen.Live(i)) } }
         }
     }
 }
@@ -264,30 +263,27 @@ fun FilmScreen(f: Film) {
         at = (at + seconds * 1000).coerceIn(0, (length - 1000).coerceAtLeast(0))
         v.seekTo(at)
     }
-    val pause = @Composable { m: Modifier, above: Boolean ->
-        BigButton(if (playing) "Pause" else "Weiter", m, if (playing) R.drawable.ic_pause else R.drawable.ic_play, Green, view != null, size = 24, above = above) {
-            view?.let { if (it.isPlaying) it.pause() else it.start() }
-            playing = view?.isPlaying == true
-        }
-    }
-    Watching(f.title, pause, { m ->
-        Player(
-            f.title, f.url, attempt, m, { attempt++ }, { Nav.full = false; Nav.back() }, { view = it },
-            startAt = { Mediathek.position(context, f) },
-        )
-    }) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).height(14.dp).panel(7.dp)) {
-                Box(Modifier.fillMaxWidth(if (length > 0) at.toFloat() / length else 0f).fillMaxHeight().background(TvColor))
+    val ready = view != null
+    Watching(
+        listOf(
+            { m -> Media("Rückwärts", R.drawable.ic_rewind, m, enabled = ready) { jump(-30) } },
+            { m ->
+                Media(if (playing) "Pause" else "Weiter", if (playing) R.drawable.ic_pause else R.drawable.ic_play, m, Green, ready) {
+                    view?.let { if (it.isPlaying) it.pause() else it.start() }
+                    playing = view?.isPlaying == true
+                }
+            },
+            { m -> Media("Vorwärts", R.drawable.ic_forward, m, enabled = ready) { jump(30) } },
+        ),
+        line = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(10.dp).panel(5.dp, Color(0xFF4A4D57))) {
+                    Box(Modifier.fillMaxWidth(if (length > 0) at.toFloat() / length else 0f).fillMaxHeight().background(Color(0xFFD0BCFF)))
+                }
+                Text(if (length > 0) "noch ${(length - at) / 60_000 + 1} Min." else "", color = Color.White, fontSize = 18.sp)
             }
-            Text(if (length > 0) "noch ${(length - at) / 60_000 + 1} Min." else "", color = Ink, fontSize = 20.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val m = Modifier.weight(1f).heightIn(max = 84.dp)
-            val ready = view != null
-            BigButton("Rückwärts", m, R.drawable.ic_rewind, enabled = ready, size = 22, above = narrow()) { jump(-30) }
-            pause(m, narrow())
-            BigButton("Vorwärts", m, R.drawable.ic_forward, enabled = ready, size = 22, above = narrow()) { jump(30) }
-        }
+        },
+    ) { m ->
+        Player(f.title, f.url, attempt, m, { attempt++ }, { Nav.back() }, { view = it }, startAt = { Mediathek.position(context, f) })
     }
 }

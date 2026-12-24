@@ -3,6 +3,7 @@ package de.einfach.start
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowInsets as SystemInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
@@ -26,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +41,6 @@ import kotlinx.coroutines.delay
 
 sealed interface Screen {
     data object Home : Screen
-    data class Message(val notice: Notice) : Screen
     data object Messages : Screen
     data class People(val tab: CallTab? = null, val letter: Char? = null, val text: String = "") : Screen
     data object Dial : Screen
@@ -57,7 +56,7 @@ sealed interface Screen {
     data class OneFilm(val film: Film) : Screen
     data object Chats : Screen
     data class Assistant(val where: Where, val said: String = "") : Screen
-    data class Write(val person: Person, val text: String) : Screen
+    data class Write(val person: Person, val text: String, val failed: Boolean = false) : Screen
     data class Which(val people: List<Person>, val text: String?) : Screen
     data class AlarmAsk(val alarm: Alarm) : Screen
     data class Search(val where: Where, val text: String = "") : Screen
@@ -72,15 +71,18 @@ object Nav {
     val current get() = stack.last()
     val atHome get() = stack.size == 1
 
-    /** A film fills the whole screen. "Zurück" only makes it small again. */
-    var full by mutableStateOf(false)
+    /** Television and films fill the whole screen and bring their own bar. */
+    val full get() = current is Screen.Live || current is Screen.OneFilm
+
+    /** When the page changed last, see [PanelButton]. */
+    var changed = 0L; private set
 
     /** A finger sometimes taps twice; the page opens once. */
-    fun go(s: Screen) { full = false; if (s != current) stack.add(s) }
-    fun back() { if (full) full = false else if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun go(s: Screen) { if (s != current) { stack.add(s); changed = SystemClock.uptimeMillis() } }
+    fun back() { if (stack.size > 1) { stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
-    fun home() { full = false; while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -181,7 +183,6 @@ private fun StartApp() {
                 key(screen::class) {
                     when (screen) {
                         Screen.Home -> HomeScreen()
-                        is Screen.Message -> MessageScreen(screen.notice)
                         Screen.Messages -> MessagesScreen()
                         is Screen.People -> CallMenu(screen)
                         Screen.Dial -> DialScreen()
@@ -197,7 +198,7 @@ private fun StartApp() {
                         is Screen.OneFilm -> FilmScreen(screen.film)
                         Screen.Chats -> ChatsScreen()
                         is Screen.Assistant -> AssistantScreen(screen.where, screen.said)
-                        is Screen.Write -> WriteScreen(screen.person, screen.text)
+                        is Screen.Write -> WriteScreen(screen.person, screen.text, screen.failed)
                         is Screen.Which -> WhichScreen(screen.people, screen.text)
                         is Screen.AlarmAsk -> AlarmAskScreen(screen.alarm)
                         is Screen.Search -> SearchScreen(screen.where, screen.text)
@@ -207,7 +208,7 @@ private fun StartApp() {
                         Screen.Settings -> SettingsScreen()
                     }
                 }
-                VolumeLevel(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth())
+                if (!Nav.full) VolumeLevel(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth())
             }
             if (!typing && !Nav.full) BottomBar()
         }

@@ -164,10 +164,13 @@ object People {
         else -> chatByNumber(c, p.mobile ?: p.number)
     }
 
+    /** The chat with [text] already written into it, which WhatsApp only offers for numbers. */
+    fun draft(c: Context, p: Person, text: String) = chatByNumber(c, p.mobile ?: p.number, text) || chat(c, p)
+
     /** Works without WhatsApp knowing the contact; if the number has no WhatsApp, WhatsApp says so. */
-    private fun chatByNumber(c: Context, number: String?): Boolean {
+    private fun chatByNumber(c: Context, number: String?, text: String? = null): Boolean {
         val full = PhoneNumberUtils.formatNumberToE164(number ?: return false, "DE") ?: return false
-        return Apps.start(c, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${full.drop(1)}")).setPackage(Tiles.WHATSAPP))
+        return Apps.start(c, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${full.drop(1)}" + if (text == null) "" else "?text=${Uri.encode(text)}")).setPackage(Tiles.WHATSAPP))
     }
 
     fun voice(c: Context, p: Person) = open(c, p.voice, VOICE)

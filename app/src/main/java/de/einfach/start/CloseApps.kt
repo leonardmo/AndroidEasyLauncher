@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.res.Resources
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.media.AudioManager
 import android.util.TypedValue
@@ -16,7 +18,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Closes everything with one tap. No app may close another one, so this presses "Alle schließen" on
@@ -38,6 +42,7 @@ class CloseApps(private val service: AccessibilityService) {
                 delay(2500)
                 return
             }
+            if (!service.ask("Alles schließen?", R.drawable.ic_close_all)) return
             sign = service.showSign("Apps werden geschlossen", R.drawable.ic_close_all)
             val done = clear()
             goHome(service)
@@ -84,8 +89,37 @@ class CloseApps(private val service: AccessibilityService) {
     }
 }
 
+/** A question over whatever is open. No answer for a while means no: the button may have been brushed by accident. */
+private suspend fun AccessibilityService.ask(text: String, icon: Int): Boolean {
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    val answer = CompletableDeferred<Boolean>()
+    val sign = showSign(text, icon) {
+        fun choice(word: String, fill: Int, ink: Int, yes: Boolean) = TextView(this@ask).apply {
+            this.text = word
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            typeface = resources.getFont(R.font.open_sans)
+            fontVariationSettings = "'wght' 700"
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
+            background = GradientDrawable().apply { setColor(fill); cornerRadius = dp(28).toFloat() }
+            setOnClickListener { answer.complete(yes) }
+            onlyMeant()
+        }
+        val row = LinearLayout(context).apply {
+            addView(choice("Nein", pale(Blue).toArgb(), deep(Blue).toArgb(), false), LinearLayout.LayoutParams(dp(150), dp(100)))
+            addView(choice("Ja", Red.toArgb(), Color.WHITE, true), LinearLayout.LayoutParams(dp(150), dp(100)).apply { marginStart = dp(24) })
+        }
+        addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(36) })
+    }
+    return try {
+        withTimeoutOrNull(10_000) { answer.await() } == true
+    } finally {
+        hideSign(sign)
+    }
+}
+
 /** Covers the screen while something is pressed in another app, so that nothing flickers and she knows what happens. */
-fun AccessibilityService.showSign(text: String, icon: Int): View? {
+fun AccessibilityService.showSign(text: String, icon: Int, buttons: (LinearLayout.() -> Unit)? = null): View? {
     fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     val view = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -104,12 +138,13 @@ fun AccessibilityService.showSign(text: String, icon: Int): View? {
             fontVariationSettings = "'wght' 700"
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
         })
+        buttons?.invoke(this)
     }
     val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         // Not touchable, or Android would no longer tell us about the page underneath.
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (buttons == null) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0) or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
     ).apply {
@@ -123,4 +158,9 @@ fun AccessibilityService.showSign(text: String, icon: Int): View? {
 
 fun AccessibilityService.hideSign(view: View?) {
     if (view != null) runCatching { getSystemService(WindowManager::class.java).removeView(view) }
+}
+
+/** After going back: the page underneath needs a moment to disappear. */
+fun BarService.hideSignSoon(view: View?) {
+    if (view != null) view.postDelayed({ hideSign(view) }, 500)
 }

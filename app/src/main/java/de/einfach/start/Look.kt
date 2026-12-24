@@ -1,5 +1,6 @@
 package de.einfach.start
 
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -7,6 +8,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -88,6 +93,33 @@ fun Modifier.backdrop() = background(Paper)
 /** A flat Material 3 surface: told apart by its tone alone, without border, gradient or shadow. */
 fun Modifier.panel(radius: Dp, fill: Color = Surface) = clip(RoundedCornerShape(radius)).background(fill)
 
+/**
+ * The bar lies where a hand holds the device, and its buttons lead away from what she is doing. A brush of the hand is
+ * shorter than a real tap, a resting hand longer, and a finger sometimes taps twice: none of these count.
+ */
+object Touch {
+    private var last = 0L
+
+    fun meant(held: Long): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (held !in 40..2000 || now - last < 700) return false
+        last = now
+        return true
+    }
+}
+
+/** For the buttons of the bar, except the volume, which may be tapped quickly. */
+fun Modifier.onlyMeant() = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            val up = e.changes.none { it.pressed }
+            if (up && !Touch.meant(e.changes[0].uptimeMillis - down.uptimeMillis)) e.changes.forEach { it.consume() }
+        } while (!up)
+    }
+}
+
 /** Everything that can be tapped; sinks in slightly while pressed. */
 @Composable
 fun PanelButton(
@@ -100,7 +132,10 @@ fun PanelButton(
     Box(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
             .panel(radius, fill)
-            .clickable(touch, ripple(), enabled, role = Role.Button, onClick = onClick),
+            .clickable(touch, ripple(), enabled, role = Role.Button) {
+                // An unintended second tap must not press what the new page has in the same place.
+                if (SystemClock.uptimeMillis() - Nav.changed > 400) onClick()
+            },
         contentAlignment = align, propagateMinConstraints = false,
     ) { CompositionLocalProvider(LocalContentColor provides ink, content = content) }
 }

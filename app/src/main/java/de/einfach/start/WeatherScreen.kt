@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -80,6 +82,10 @@ fun WeatherScreen() {
         }
     }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (phone) 6.dp else 10.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_place), "Ort", Modifier.size(if (phone) 26.dp else 32.dp), tint = Red)
+            FitText(f.place.name, if (phone) 24 else 30)
+        }
         if (upright()) {
             Summary(f, d, now, Modifier.fillMaxWidth())
             Facts(f, d, now, Modifier.fillMaxWidth())
@@ -128,7 +134,7 @@ private fun Summary(f: Forecast, d: DayForecast, now: Boolean, modifier: Modifie
         Column(Modifier.weight(1f, fill = false)) {
             FitText(if (now) Weather.words(f.code) else "${d.min}° bis ${d.max}°", if (phone) 28 else 38, align = TextAlign.Start)
             if (!now) FitText(Weather.words(d.code), if (phone) 20 else 26, align = TextAlign.Start)
-            FitText(if (now) f.place.name else fullDate.format(d.date), if (phone) 18 else 22, FontWeight.Normal, align = TextAlign.Start, color = Soft)
+            FitText(fullDate.format(d.date), if (phone) 18 else 22, FontWeight.Normal, align = TextAlign.Start, color = Soft)
         }
     }
 }
@@ -195,8 +201,8 @@ private fun Graph(hours: List<HourForecast>, modifier: Modifier) {
         hours.forEachIndexed { i, h -> if (!h.isDay) drawRect(NightSky, Offset(x(i), 0f), Size(step + 1f, size.height)) }
 
         val shown = 2..minOf(22, hours.lastIndex) step (if (step * 2 < 72.dp.toPx()) 4 else 2)
-        val clockTop = size.height - (if (phone) 26 else 32).dp.toPx()
-        val rainTextTop = clockTop - (if (phone) 22 else 26).dp.toPx()
+        val clockTop = size.height - (if (phone) 30 else 40).dp.toPx()
+        val rainTextTop = clockTop - (if (phone) 24 else 30).dp.toPx()
         val rainBottom = rainTextTop - 2.dp.toPx()
         val rainHeight = size.height * 0.16f
         val symbolHeight = (if (phone) 34 else 44).dp.toPx()
@@ -243,8 +249,8 @@ private fun Graph(hours: List<HourForecast>, modifier: Modifier) {
             // Above whatever the line does beside it.
             write(measure, "${h.temp.roundToInt()}°", x(i), minOf(y(i - 1), y(i), y(i + 1)) - textHeight - 5.dp.toPx(), if (phone) 21 else 26, FontWeight.Bold)
             val wet = h.rain >= 50
-            write(measure, "💧${h.rain}%", x(i), rainTextTop, if (phone) 15 else 18, if (wet) FontWeight.Bold else FontWeight.Normal, if (wet) deep(Blue) else Ink)
-            write(measure, "${h.time.hour} Uhr", x(i), clockTop, if (phone) 14 else 19)
+            write(measure, "💧${h.rain}%", x(i), rainTextTop, if (phone) 16 else 21, if (wet) FontWeight.Bold else FontWeight.Normal, if (wet) deep(Blue) else Ink)
+            write(measure, if (phone) "${h.time.hour}:00" else "${h.time.hour} Uhr", x(i), clockTop, if (phone) 18 else 26)
         }
     }
 }

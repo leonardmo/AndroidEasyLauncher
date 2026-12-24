@@ -17,3 +17,4 @@ javac -nowarn -source 11 -target 11 -classpath "$JAR" -d "$T/classes" "$HERE/Cha
 "$TOOLS/zipalign" 4 "$T/app.apk" "$T/aligned.apk"
 "$TOOLS/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android "$T/aligned.apk"
 "$SDK/platform-tools/adb" -s "$1" install -r "$T/aligned.apk"
+"$SDK/platform-tools/adb" -s "$1" shell pm grant com.whatsapp android.permission.POST_NOTIFICATIONS 2>/dev/null || true # before Android 13 nobody asks

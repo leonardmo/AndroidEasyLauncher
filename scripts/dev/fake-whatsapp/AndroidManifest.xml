@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whatsapp">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:label="WhatsApp (Attrappe)" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".Chat" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
@@ -12,5 +13,12 @@
                 <data android:scheme="https" android:host="wa.me" />
             </intent-filter>
         </activity>
+        <activity android:name=".Chat$Speech" android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".Chat$HangUp" android:exported="false" />
     </application>
 </manifest>

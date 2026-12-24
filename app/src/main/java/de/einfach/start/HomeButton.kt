@@ -22,16 +22,10 @@ object HomeButton {
     private var view: View? = null
     private var owner: WindowManager? = null
     private var shownState: Any? = null
-    private var shownCount = 0
     var launcherVisible = false
 
     /** While all apps are being closed a sign covers the screen; no button may lie on top of it. */
     var paused = false
-
-    /** Redraws only when the number of new messages changed. */
-    fun onNotices(context: Context) {
-        if (view != null && Notices.visible.size != shownCount) refresh(context)
-    }
 
     /** Shows the button wherever our bar is not visible; does nothing if it is already right. */
     fun refresh(context: Context) {
@@ -41,13 +35,12 @@ object HomeButton {
             !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val wanted = awake && !paused && !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
-        val state = if (wanted) Triple(service, Notices.visible.size, Config.now.startButtonLeft) else null
+        val state = if (wanted) service to Config.now.startButtonLeft else null
         if (state == shownState) return
         view?.let { old -> runCatching { owner?.removeView(old) } }
         view = null
         shownState = null
         if (state == null) return
-        shownCount = Notices.visible.size
         val wm = c.getSystemService(WindowManager::class.java)
         val v = build(c)
         val side = if (Config.now.startButtonLeft) Gravity.START else Gravity.END
@@ -74,19 +67,20 @@ object HomeButton {
             setPadding(dp(12), dp(14), dp(12), dp(14))
             alpha = 0.9f
             background = GradientDrawable().apply {
-                setColor(if (shownCount > 0) 0xFFB3261E.toInt() else 0xFF0B57D0.toInt())
+                setColor(0xFF0B57D0.toInt())
                 cornerRadii = if (Config.now.startButtonLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
                 else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
             }
             contentDescription = "Zurück zur Startseite"
             addView(ImageView(c).apply { setImageResource(R.drawable.ic_home) }, dp(44), dp(44))
             addView(TextView(c).apply {
-                text = if (shownCount > 0) "Start\n$shownCount neu" else "Start"
+                text = "Start"
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f)
             })
             setOnClickListener { goHome(c) }
+            onlyMeant()
         }
     }
 }

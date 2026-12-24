@@ -150,7 +150,7 @@ class Words(list: Sequence<Pair<String, Int>>, private val said: Said = Said()) 
         """.trimIndent().lines().associate { it.substringBefore('=') to it.substringAfter('=').split(',') }
 
         /** Where nothing better is known: they fit nearly everywhere. */
-        private val common = "und,ist,nicht,auch,ich,die,das,noch,wir".split(',')
+        private val common = "und,ist,nicht,auch,ich,die,das,noch,wir,es,sehr,mit,für,war,so,zu".split(',')
 
         /** Small letters without dots and accents: "fur" finds "für". */
         fun plain(w: String): String {

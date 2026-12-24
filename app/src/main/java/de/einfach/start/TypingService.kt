@@ -93,7 +93,7 @@ class TypingService : InputMethodService() {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(0xFFE3E7F0.toInt())
         strip = LinearLayout(context).apply { setPadding(dp(4), dp(5), dp(4), dp(5)) }
-        addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 104 else 116)))
+        addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 66 else 68)))
         keys = KeysView(context, ::press)
         addView(keys, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 4 * 58 else 4 * 68)))
     }
@@ -161,7 +161,6 @@ class TypingService : InputMethodService() {
         val row = strip ?: return
         row.removeAllViews()
         val mine = Dictation.of(this)
-        val first = if (small) 92 else 210
         when {
             secret -> row.addView(label("Passwort"), room(1f))
             mine && Dictation.state == Dictation.State.Listening -> {
@@ -179,21 +178,32 @@ class TypingService : InputMethodService() {
                 if (trouble != null) {
                     row.addView(label(trouble), room(1f))
                     if (Dictation.canRetry) row.addView(button("Noch einmal", R.drawable.ic_send, pale(Blue).toArgb(), deep(Blue).toArgb()) { Dictation.retry() }, wide(first))
-                } else row.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    repeat(ROWS) { r ->
-                        addView(LinearLayout(context).apply { repeat(places / ROWS) { addView(word(r * places / ROWS + it), room(1f)) } },
-                            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { if (r > 0) topMargin = dp(6) })
-                    }
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                } else row.addView(LinearLayout(this).apply { tag = "words"; fill(this) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             }
         }
         // While she speaks, a stray touch must not type.
         keys?.alpha = if (mine && Dictation.state != Dictation.State.Off) 0.35f else 1f
     }
 
-    /** In two rows, the best first. */
-    private val places get() = if (small) 4 else 8
+    /** How wide "Sprechen" is. */
+    private val first get() = if (small) 92 else 190
+
+    /** One line, the best first: every word takes the room it needs, and as many come as fit. */
+    private fun fill(row: LinearLayout) {
+        row.removeAllViews()
+        val whole = strip?.width?.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        var left = whole - dp(first) - dp(16)
+        for (w in offered) {
+            val v = text(if (small) 18f else 22f, deep(Blue).toArgb()).apply { text = w; background = face(Color.WHITE, 16); tapped { pick(w) } }
+            val width = maxOf(v.paint.measureText(w).toInt() + dp(if (small) 20 else 32), dp(if (small) 48 else 64)).coerceAtMost(whole - dp(first) - dp(24))
+            left -= width + dp(8)
+            if (left < 0) break
+            row.addView(v, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = dp(4); marginEnd = dp(4) })
+        }
+        // What is left over is shared, unless there are only a few words.
+        if (row.childCount < offered.size) for (i in 0 until row.childCount) (row.getChildAt(i).layoutParams as LinearLayout.LayoutParams).weight = 1f
+    }
+
     private fun room(weight: Float) = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight).apply { marginStart = dp(4); marginEnd = dp(4) }
     private fun wide(w: Int) = LinearLayout.LayoutParams(dp(w), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = dp(4); marginEnd = dp(4) }
 
@@ -211,27 +221,12 @@ class TypingService : InputMethodService() {
 
     private fun face(color: Int, round: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(round).toFloat() }
 
-    private fun word(place: Int) = text(if (small) 20f else 24f, deep(Blue).toArgb()).apply {
-        tag = "word$place"
-        setPadding(dp(if (small) 3 else 8), 0, dp(if (small) 3 else 8), 0)
-        setAutoSizeTextTypeUniformWithConfiguration(if (small) 12 else 14, if (small) 20 else 24, 1, TypedValue.COMPLEX_UNIT_DIP)
-        show(this, offered.getOrNull(place))
-        tapped { offered.getOrNull(place)?.let(::pick) }
-    }
-
-    /** An empty place stays where it is, so that the others do not move under her finger. */
-    private fun show(v: TextView, w: String?) {
-        v.text = w.orEmpty()
-        v.background = face(if (w == null) 0xFFEDF0F6.toInt() else Color.WHITE, 14)
-        v.isEnabled = w != null
-    }
-
     private fun button(name: String, icon: Int, color: Int, ink: Int, onTap: () -> Unit) = LinearLayout(this).apply {
         gravity = Gravity.CENTER
         orientation = if (small) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         background = face(color)
         contentDescription = name
-        addView(ImageView(context).apply { setImageResource(icon); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(if (small) 34 else 40), dp(if (small) 34 else 40)))
+        addView(ImageView(context).apply { setImageResource(icon); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(if (small) 32 else 36), dp(if (small) 32 else 36)))
         addView(text(if (small) 14f else 24f, ink).apply { text = name }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (!small) marginStart = dp(8) })
         tapped(onTap)
     }
@@ -286,7 +281,7 @@ class TypingService : InputMethodService() {
         runCatching {
             thinker.execute {
                 if (me != asked) return@execute // already typed on
-                val found = runCatching { list.suggest(text, places) }.getOrDefault(emptyList())
+                val found = runCatching { list.suggest(text, 16) }.getOrDefault(emptyList())
                 main.post { if (me == asked) offer(found) }
             }
         }
@@ -295,7 +290,7 @@ class TypingService : InputMethodService() {
     private fun offer(found: List<String>) {
         if (found == offered) return
         offered = found
-        repeat(places) { i -> strip?.findViewWithTag<TextView>("word$i")?.let { show(it, found.getOrNull(i)) } }
+        strip?.findViewWithTag<LinearLayout>("words")?.let(::fill)
     }
 
     private fun pick(word: String) {
@@ -368,7 +363,6 @@ class TypingService : InputMethodService() {
     }
 
     companion object {
-        private const val ROWS = 2
         const val ERASE = "erase"
         const val ENTER = "enter"
         private var instance: TypingService? = null

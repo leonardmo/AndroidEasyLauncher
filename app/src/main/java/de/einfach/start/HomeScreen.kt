@@ -52,7 +52,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
@@ -369,12 +373,16 @@ private fun MessageList(modifier: Modifier) {
             return@Column
         }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val fitsAll = (maxHeight / 126.dp).toInt().coerceAtLeast(1)
+            // As many as fit above the two buttons share the height; the size stays when the buttons are not needed.
+            val room = maxHeight - 78.dp
+            val beside = (room / 108.dp).toInt().coerceAtLeast(1)
+            val height = (room / beside - 10.dp).coerceIn(98.dp, 120.dp)
+            val fitsAll = ((maxHeight + 10.dp) / (height + 10.dp)).toInt().coerceAtLeast(1)
             val paged = list.size > fitsAll
-            val count = if (paged) ((maxHeight - 88.dp) / 126.dp).toInt().coerceAtLeast(1) else fitsAll
+            val count = if (paged) beside else fitsAll
             val start = first.coerceIn(0, ((list.size - 1) / count) * count)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                list.drop(start).take(count).forEach { n -> MessageCard(n) { openMessage(context, n) } }
+                list.drop(start).take(count).forEach { n -> MessageCard(n, height) { openMessage(context, n) } }
                 if (paged) {
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -388,18 +396,42 @@ private fun MessageList(modifier: Modifier) {
 }
 
 @Composable
-private fun MessageCard(n: Notice, onClick: () -> Unit) {
+private fun MessageCard(n: Notice, height: Dp, onClick: () -> Unit) {
     val context = LocalContext.current
-    Card(Modifier.fillMaxWidth().height(116.dp), if (n.isCall) Green else null, onClick = onClick) {
-        Row(Modifier.fillMaxSize().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Apps.icon(context, n.pkg)?.let { Image(it, null, Modifier.size(52.dp)) }
-                ?: Box(Modifier.size(52.dp).background(Blue, CircleShape))
+    Card(Modifier.fillMaxWidth().height(height), if (n.isCall) Green else null, onClick = onClick) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            // The face first; the small logo says which app it came with.
+            Box(Modifier.size(68.dp)) {
+                val logo = Apps.icon(context, n.pkg)
+                if (n.from != null) {
+                    Portrait(n.from, Modifier.size(64.dp), 32)
+                    logo?.let { Image(it, null, Modifier.size(28.dp).align(Alignment.BottomEnd)) }
+                } else logo?.let { Image(it, null, Modifier.size(56.dp).align(Alignment.Center)) }
+                    ?: Box(Modifier.size(56.dp).align(Alignment.Center).background(Blue, CircleShape))
+            }
             Column(Modifier.weight(1f)) {
-                Text(n.title.ifBlank { n.app }, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(n.lines.lastOrNull().orEmpty(), fontSize = 20.sp, lineHeight = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${n.app}, ${ago(n.time)}", color = Soft, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        n.title.ifBlank { n.app }, Modifier.weight(1f), fontSize = 24.sp, lineHeight = 29.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(arrived(n.time), color = if (n.isCall) Color.Unspecified else Soft, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1)
+                }
+                Text(n.lines.lastOrNull().orEmpty(), fontSize = 20.sp, lineHeight = 25.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** The time of day; for older messages the day. */
+@Composable
+private fun arrived(time: Long): String {
+    Device.now // re-evaluated every minute
+    val at = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+    return when (ChronoUnit.DAYS.between(at.toLocalDate(), LocalDate.now())) {
+        0L -> at.format(DateTimeFormatter.ofPattern("HH:mm"))
+        1L -> "gestern"
+        else -> at.format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))
     }
 }
 

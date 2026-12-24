@@ -3,7 +3,7 @@ package de.einfach.start
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
-import android.app.Person
+import android.app.Person as Caller
 import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
@@ -23,6 +23,8 @@ import androidx.core.graphics.drawable.toBitmap
 data class Notice(
     val key: String, val pkg: String, val app: String, val title: String, val lines: List<String>,
     val time: Long, val isCall: Boolean, val phone: Boolean, val open: PendingIntent?, val reply: Notification.Action?,
+    /** The one who wrote, with the picture from the chat; null if this is no chat. */
+    val from: Person? = null,
 )
 
 object Notices {
@@ -31,6 +33,10 @@ object Notices {
 
     /** What she sees: calls, missed calls and the few apps named in the config. Everything else stays silent. */
     val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }
+
+    /** In a group every message needs its sender; in a chat with one person the title already says it. */
+    fun withSender(title: String, sender: String?, text: String) =
+        if (sender.isNullOrBlank() || title.startsWith(sender)) text else "$sender: $text"
 
     /** Looking at the recent calls is all a missed call asks for. */
     fun dismissMissedCalls() = all.filter { it.phone && !it.isCall }.forEach(::dismiss)
@@ -117,7 +123,7 @@ class NoticeService : NotificationListenerService() {
             ?: action("ablehnen", "decline", "reject")
         if (answer == null || decline == null) return null
         @Suppress("DEPRECATION")
-        val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON) as? Person
+        val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON) as? Caller
         val name = person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE) ?: "Unbekannt"
         val photo = runCatching {
             (n.getLargeIcon() ?: person?.icon)?.loadDrawable(this)?.toBitmap(600, 600)?.asImageBitmap()
@@ -139,19 +145,25 @@ class NoticeService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty()
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         val lines = style?.messages?.takeIf { it.isNotEmpty() }?.takeLast(6)?.map { m ->
-            val who = if (style.isGroupConversation) m.person?.name?.let { "$it: " }.orEmpty() else ""
-            who + (m.text ?: "Bild")
+            Notices.withSender(title, m.person?.name?.toString(), (m.text ?: "Bild").toString())
         } ?: listOfNotNull(
             (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.takeIf { it.isNotBlank() },
         )
         if (title.isBlank() && lines.isEmpty()) return null
         Config.markSeen(sbn.packageName)
+        val from = if (style == null || call) null else {
+            val icon = n.getLargeIcon() ?: style.messages.lastOrNull()?.person?.icon?.toIcon(this)
+            val picture = runCatching { icon?.loadDrawable(this)?.toBitmap(256, 256)?.asImageBitmap() }.getOrNull()
+                ?: if (sbn.packageName == Tiles.WHATSAPP) Chats.load(this).firstOrNull { it.name == title }?.picture else null
+            Person(0, title.ifBlank { "?" }, null, null, null, null, picture = picture)
+        }
         return Notice(
             sbn.key, sbn.packageName, Apps.label(this, sbn.packageName), title, lines, sbn.postTime, call,
             Phone.handles(this, sbn.packageName),
             n.contentIntent,
             n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true },
+            from,
         )
     }
 }

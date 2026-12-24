@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -75,7 +76,10 @@ fun MessageScreen(notice: Notice) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Title(n.title.ifBlank { n.app })
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            n.from?.let { Portrait(it, Modifier.height(64.dp), 32) }
+            FitText(n.title.ifBlank { n.app }, if (narrow()) 28 else 36, modifier = Modifier.weight(1f, fill = false))
+        }
         ScrollArea(Modifier.weight(1f)) {
             n.lines.forEach { line ->
                 Text(
@@ -218,7 +222,7 @@ fun personColor(name: String) = listOf(
 )[Math.floorMod(name.hashCode(), 6)]
 
 @Composable
-fun Portrait(p: Person, modifier: Modifier) {
+fun Portrait(p: Person, modifier: Modifier, letter: Int = if (narrow()) 40 else 60) = key(p) { // never the face of whoever was in this place before
     val context = LocalContext.current
     val photo by produceState(p.picture, p) {
         if (p.photo != null) value = withContext(Dispatchers.IO) {
@@ -231,7 +235,7 @@ fun Portrait(p: Person, modifier: Modifier) {
     }
     Box(modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).background(personColor(p.name)), contentAlignment = Alignment.Center) {
         photo?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            ?: Text(p.name.take(1).uppercase(), color = Color.White, fontSize = if (narrow()) 40.sp else 60.sp, fontWeight = FontWeight.Bold)
+            ?: Text(p.name.take(1).uppercase(), color = Color.White, fontSize = letter.sp, fontWeight = FontWeight.Bold)
     }
 }
 

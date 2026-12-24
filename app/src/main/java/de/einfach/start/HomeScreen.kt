@@ -254,23 +254,26 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(if (narrow() && spec.wide) 12.dp else 8.dp)) {
             val room = maxHeight
+            val beside = if (note == null) maxWidth else maxWidth - 64.dp // a time needs this much
             val flat = room < 130.dp
             // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
             if (flat) {
-                val state: (@Composable () -> Unit)? = if (note != null) ({ Text(note, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
+                val state: (@Composable () -> Unit)? = if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
                     state?.invoke()
                 } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Badged(badge) { TilePicture(spec.id, (room - 33.dp).coerceIn(24.dp, 76.dp), plain = solid != null, color) }
+                        Badged(badge) { TilePicture(spec.id, minOf(room - 33.dp, beside).coerceIn(24.dp, 76.dp), plain = solid != null, color) }
                         state?.invoke()
                     }
                     TileLabel(label, 24, 1, TextAlign.Center)
                 }
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Badged(badge) { TilePicture(spec.id, 84.dp, plain = solid != null, color) }
+                // The words come first: with a second line below, the symbol makes room.
+                val picture = (room - (if (note == null) 46.dp else 72.dp)).coerceIn(24.dp, 84.dp)
+                Badged(badge) { TilePicture(spec.id, picture, plain = solid != null, color) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TileLabel(label, 22, if (note == null) 2 else 1, TextAlign.Center)
                     if (note != null) FitText(note, 19, FontWeight.Normal)

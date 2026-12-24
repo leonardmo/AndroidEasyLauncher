@@ -15,6 +15,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
 - Live TV, weather, photos, WhatsApp, ZDF, ARD, ChatGPT
 - The same button bar at the bottom of every app
+- **Close all apps** with one tap, from every page and every app
 - **Layout from a file** that can be changed while the app runs: [docs/config.md](docs/config.md)
 
 ## Install

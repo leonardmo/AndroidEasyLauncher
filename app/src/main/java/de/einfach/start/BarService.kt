@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color as Tone
 
 /**
  * Lays our own buttons exactly over Android's navigation bar in every app. Where an app hides that
@@ -88,10 +90,17 @@ class BarService : AccessibilityService() {
         }
     }
 
+    private val closer = CloseApps(this)
+
+    val closing get() = closer.running
+
+    fun closeApps() { scope.launch { closer.run() } }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()
 
     /** Asks Android whether its bar is showing; there is no event for a video going full screen. */
     private fun look() {
+        if (bar == null) addBar() // Android had no measurements yet, e.g. right after turning the screen
         systemBarVisible = windows.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.navigationBars())
         update()
     }
@@ -215,43 +224,49 @@ class BarService : AccessibilityService() {
         val green = 0xFF146C2E.toInt()
         val red = 0xFFB3261E.toInt()
         val on = Sound.hearingAidOn
-        if (Phone.inCall) button(v, "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) }
+        if (Phone.inCall) button(v, "hangup", "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) }
         Config.now.bar.forEachIndexed { i, name ->
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
                 "start" -> button(
-                    v, if (news == 0 || small) "Start" else "Start · $news neu",
+                    v, name, if (news == 0 || small) "Start" else "Start · $news neu",
                     R.drawable.ic_home, if (news > 0 && !small) red else blue,
                 ) { goHome(this) }
-                "back" -> button(v, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
-                "hearing" -> button(v, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
-                "speaker" -> button(v, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
-                "quieter" -> button(v, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
-                "louder" -> button(v, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
+                "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
+                // "Auflegen" needs the room, and closing the call's app would not help her.
+                "close" -> if (!Phone.inCall) button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
+                "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
+                "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
+                "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
+                "louder" -> button(v, name, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }
         }
     }
 
+    private val upright get() = !small && resources.configuration.screenWidthDp <= 1000
     private val small get() = resources.configuration.screenWidthDp < 600
 
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
-    private fun button(parent: LinearLayout, label: String, icon: Int, color: Int?, onClick: () -> Unit) {
-        val ink = if (color == null) 0xFF073887.toInt() else Color.WHITE
+    /** [color] is a strong colour; without one the button is pale in [tone]. */
+    private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, onClick: () -> Unit) {
+        val ink = if (color == null) deep(tone).toArgb() else Color.WHITE
+        // Held upright there is only room for the words that are really needed.
+        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && !upright)
         val shape = GradientDrawable().apply {
-            setColor(color ?: 0xFFC0D2ED.toInt())
+            setColor(color ?: pale(tone).toArgb())
             cornerRadius = dp(24).toFloat()
         }
         val b = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = RippleDrawable(ColorStateList.valueOf(if (color == null) 0x330B57D0 else 0x40FFFFFF), shape, null)
+            background = RippleDrawable(ColorStateList.valueOf(if (color == null) ink and 0x33FFFFFF else 0x40FFFFFF), shape, null)
             contentDescription = label
-            // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet.
+            // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet (volume never).
             addView(ImageView(context).apply {
                 setImageResource(icon)
                 setColorFilter(ink)
-            }, LinearLayout.LayoutParams(dp(if (small) 40 else 28), dp(if (small) 40 else 28)).apply { if (!small) marginEnd = dp(8) })
-            if (!small) addView(TextView(context).apply {
+            }, LinearLayout.LayoutParams(dp(if (word) 28 else 40), dp(if (word) 28 else 40)).apply { if (word) marginEnd = dp(8) })
+            if (word) addView(TextView(context).apply {
                 text = label
                 maxLines = 1
                 setTextColor(ink)
@@ -261,7 +276,7 @@ class BarService : AccessibilityService() {
             })
             setOnClickListener { onClick() }
         }
-        parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = dp(3); marginEnd = dp(3) })
     }
 }
 

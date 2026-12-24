@@ -1,0 +1,7 @@
+<!-- Two windows, one behind the other, the front one crossed out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,17H3.5C2.67,17 2,16.33 2,15.5v-12C2,2.67 2.67,2 3.5,2h12C16.33,2 17,2.67 17,3.5V4H4z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M7.5,6h13C21.33,6 22,6.67 22,7.5v13c0,0.83 -0.67,1.5 -1.5,1.5h-13C6.67,22 6,21.33 6,20.5v-13C6,6.67 6.67,6 7.5,6zM18.6,10.8L17.2,9.4 14,12.6 10.8,9.4 9.4,10.8 12.6,14 9.4,17.2 10.8,18.6 14,15.4 17.2,18.6 18.6,17.2 15.4,14z" />
+</vector>

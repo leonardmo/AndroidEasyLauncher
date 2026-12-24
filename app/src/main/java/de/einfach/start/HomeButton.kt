@@ -25,6 +25,9 @@ object HomeButton {
     private var shownCount = 0
     var launcherVisible = false
 
+    /** While all apps are being closed a sign covers the screen; no button may lie on top of it. */
+    var paused = false
+
     /** Redraws only when the number of new messages changed. */
     fun onNotices(context: Context) {
         if (view != null && Notices.visible.size != shownCount) refresh(context)
@@ -36,7 +39,7 @@ object HomeButton {
         val c: Context = service ?: context.applicationContext
         val awake = c.getSystemService(PowerManager::class.java).isInteractive &&
             !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val wanted = awake && !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
+        val wanted = awake && !paused && !launcherVisible && !Calls.fullScreen && service?.closing != true && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
         val state = if (wanted) Triple(service, Notices.visible.size, Config.now.startButtonLeft) else null
         if (state == shownState) return

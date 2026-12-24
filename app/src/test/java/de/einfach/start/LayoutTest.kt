@@ -17,6 +17,9 @@ class LayoutTest {
         val tablet = layout("tablet")
         assertTrue(phone.phone)
         assertFalse("hearing" in phone.bar)
+        // Home and back sit in the bottom right corner, where Samsung has them.
+        assertEquals(listOf("close", "start", "back"), phone.bar.takeLast(3))
+        assertEquals(phone.bar.takeLast(3), tablet.bar.takeLast(3))
         assertTrue("hearing" in tablet.bar)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
@@ -29,7 +32,7 @@ class LayoutTest {
     @Test fun ownFileWinsAndNullMeansDefault() {
         val l = layout("phone", """{"columns": 3, "bar": null, "tiles": ["@alarm"]}""")
         assertEquals(3, l.columns)
-        assertEquals(4, l.bar.size)
+        assertEquals(5, l.bar.size)
         // "Alle Apps" leads to the settings, so it can never get lost.
         assertEquals(listOf(Tiles.ALARM, Tiles.ALL), l.tiles.map { it.id })
     }

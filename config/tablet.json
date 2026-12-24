@@ -2,7 +2,7 @@
   "device": "tablet",
   "columns": 5,
   "messages": "list",
-  "bar": ["start", "back", "hearing", "speaker", "quieter", "louder"],
+  "bar": ["hearing", "speaker", "quieter", "louder", "close", "start", "back"],
   "tiles": [
     "@people",
     "com.whatsapp",

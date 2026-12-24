@@ -125,9 +125,16 @@ fun Info(text: String, modifier: Modifier = Modifier) {
 
 /** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */
 fun barGroup(name: String) = when (name) {
-    "start", "back" -> 0
+    "start", "back", "close", "hangup" -> 0
     "hearing", "speaker" -> 1
     else -> 2
+}
+
+/** How wide a button is: the volume symbols need less room than words. */
+fun barWeight(name: String, phone: Boolean) = when (name) {
+    "quieter", "louder" -> if (phone) 0.85f else 0.55f
+    "hearing", "speaker" -> 1.25f
+    else -> 1f
 }
 
 /** Same bar, same places, on every screen. Which buttons it has comes from "bar" in the config. */
@@ -148,7 +155,7 @@ fun BottomBar() {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 lines.forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (line.size > 2) 28.dp else 20.dp)) {
-                        line.forEach { g -> BarGroup(g, Modifier.weight(g.size * if (barGroup(g[0]) == 1) 1.25f else 1f)) }
+                        line.forEach { g -> BarGroup(g, Modifier.weight(g.map { barWeight(it, phone) }.sum())) }
                     }
                 }
             }
@@ -160,13 +167,16 @@ fun BottomBar() {
 private fun BarGroup(names: List<String>, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
             names.forEach { name ->
-                val m = Modifier.weight(1f)
+                val m = Modifier.weight(barWeight(name, narrow()))
                 when (name) {
                     "start" -> BarButton("Start", R.drawable.ic_home, m, strong = true) { Nav.home() }
                     "back" -> BarButton("Zurück", R.drawable.ic_back, m, !Nav.atHome) { Nav.back() }
                     "hearing", "speaker" -> SoundButton(name == "hearing", m)
-                    "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m) { Sound.quieter() }
-                    "louder" -> BarButton("Lauter", R.drawable.ic_louder, m) { Sound.louder() }
+                    "close" -> BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null && !Phone.inCall, color = Red) {
+                        BarService.instance?.closeApps()
+                    }
+                    "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
+                    "louder" -> BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
                 }
             }
         }
@@ -199,14 +209,18 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
 
 /** On the phone house, arrow and loudspeaker stand alone, as large as possible: everybody knows them. */
 @Composable
-private fun BarButton(text: String, icon: Int, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false, onClick: () -> Unit) {
-    if (!narrow()) return BigButton(text, modifier.heightIn(max = 76.dp), icon, enabled = enabled, strong = strong, onClick = onClick)
+private fun BarButton(
+    text: String, icon: Int, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false,
+    color: Color = Blue, word: Boolean = true, onClick: () -> Unit,
+) {
+    val phone = narrow()
+    if (!phone && word) return BigButton(text, modifier.heightIn(max = 76.dp), icon, color, enabled, strong = strong, onClick = onClick)
     PanelButton(
-        onClick, modifier.height(72.dp), radius = 28.dp, enabled = enabled,
-        fill = if (!enabled) Color.Transparent else if (strong) Blue else pale(Blue),
-        ink = if (!enabled) Color(0xFF6A6F7A) else if (strong) Color.White else deep(Blue),
+        onClick, modifier.height(if (phone) 72.dp else 76.dp), radius = 28.dp, enabled = enabled,
+        fill = if (!enabled) Color.Transparent else if (strong) color else pale(color),
+        ink = if (!enabled) Color(0xFF6A6F7A) else if (strong) Color.White else deep(color),
     ) {
-        Icon(painterResource(icon), text, Modifier.size(50.dp))
+        Icon(painterResource(icon), text, Modifier.size(44.dp))
     }
 }
 

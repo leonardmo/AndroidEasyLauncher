@@ -37,7 +37,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `device` | `"phone"`, `"tablet"` or `"auto"` (default: by screen size). Picks the default layout |
 | `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
 | `columns` | Tiles per row; a wide tile takes two |
-| `bar` | Buttons at the bottom: `start`, `back`, `hearing`, `speaker`, `quieter`, `louder` |
+| `bar` | Buttons at the bottom: from left to right: `hearing`, `speaker`, `quieter`, `louder`, `close` (closes all apps), `start`, `back` |
 | `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (a red number on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |

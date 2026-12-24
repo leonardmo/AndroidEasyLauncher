@@ -14,7 +14,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
-- **Weather**: now, hour by hour for the next 24 hours, and the next days
+- **Weather**: now and the next days; temperature and rain of the day as a graph, one tap for another day
 - **WhatsApp chats** as faces: one tap leads straight into the chat
 - **Television**: live, news and favourite programmes with one tap, plays inside the app and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed

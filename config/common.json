@@ -42,5 +42,6 @@
     { "name": "Spielfilme", "search": "Filme in der ARD" },
     { "name": "Lokalzeit" }
   ],
-  "messageApps": ["com.whatsapp"]
+  "messageApps": ["com.whatsapp"],
+  "callPeople": []
 }

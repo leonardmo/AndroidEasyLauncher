@@ -112,7 +112,7 @@ fun MessageScreen(notice: Notice) {
                 { m ->
                     BigButton("Vorlesen", m, R.drawable.ic_speaker, size = 22) { speak((listOf(n.title) + n.lines).joinToString(". ")) }
                 },
-                { m -> BigButton("${n.app} öffnen", m, size = 22) { if (Notices.open(context, n)) Nav.home() } },
+                { m -> BigButton(if (n.from != null) "Chat öffnen" else "${n.app} öffnen", m, size = 22) { if (Notices.open(context, n)) Nav.home() } },
                 { m ->
                     BigButton("Gelesen, weg damit", m, color = Slate, size = 22) {
                         Notices.dismiss(n)
@@ -154,10 +154,13 @@ private fun rememberSpeaker(): (String) -> Unit {
 fun PeopleScreen() {
     val context = LocalContext.current
     val calls = Phone.possible(context)
-    val people by produceState<Contacts?>(null, Device.visits) {
+    val people by produceState<Contacts?>(null, Device.visits, Config.now.callPeople) {
         value = withContext(Dispatchers.IO) {
             // The tablet calls over WhatsApp, so whoever has a chat there belongs here too.
-            if (calls) People.load(context) else People.load(context).copy(all = People.everybody(context))
+            val all = People.everybody(context)
+            val chosen = People.chosen(Config.now.callPeople, all)
+            if (chosen.isNotEmpty()) Contacts(chosen, chosen)
+            else if (calls) People.load(context) else People.load(context).copy(all = all)
         }
     }
     var everybody by rememberSaveable { mutableStateOf(false) }
@@ -251,15 +254,16 @@ fun PersonScreen(p: Person) {
     }
     val buttons = @Composable { height: Int ->
         val m = Modifier.fillMaxWidth().heightIn(min = height.dp)
-        val chatOnly = p.chatId != null
+        val number = p.number?.takeIf { Phone.possible(context) }
+        val chatOnly = number == null && p.voice == null && p.video == null
         if (chatOnly) {
             BigButton("Chat öffnen", m, R.drawable.ic_chat, Green, size = 34) { failed = !People.chat(context, p) }
             Info("Zum Anrufen im Chat oben auf den Hörer tippen.")
         } else {
-        if (p.number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, p.number) }
-        if (p.number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
-        if (p.number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
-        if (p.number == null || p.chat != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null) { failed = !People.chat(context, p) }
+        if (number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, number) }
+        if (number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
+        if (number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
+        if (number == null || p.chat != null || p.chatId != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null || p.chatId != null) { failed = !People.chat(context, p) }
         }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
     }

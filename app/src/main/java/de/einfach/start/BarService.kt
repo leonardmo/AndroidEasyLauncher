@@ -47,6 +47,13 @@ import androidx.compose.ui.graphics.Color as Tone
 class BarService : AccessibilityService() {
     companion object {
         var instance by mutableStateOf<BarService?>(null)
+
+        /** The keyboard brings Android's bar back even on our own pages, so there ours has to cover it too. */
+        var typing = false
+            set(value) {
+                field = value
+                instance?.update()
+            }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -201,7 +208,8 @@ class BarService : AccessibilityService() {
     fun update() {
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         // Only drawn see-through instead of removed: a removed window would no longer hear about the bar.
-        val show = covering && !HomeButton.launcherVisible && !Calls.fullScreen && !locked
+        val here = if (HomeButton.launcherVisible) typing else covering
+        val show = here && !Calls.fullScreen && !locked
         bar?.let { v ->
             if ((v.alpha == 1f) != show) {
                 v.alpha = if (show) 1f else 0f

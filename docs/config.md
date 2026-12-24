@@ -49,6 +49,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
+| `callPeople` | Who is shown under "Wen anrufen?", in this order, for example `["Erika", "Max Muster"]`: a first name or the full name as in Contacts or WhatsApp. Everybody else is found with "Suchen". Empty (default): the contacts with a star, or all |
 | `messageApps` | Apps whose messages are shown (default: WhatsApp). Calls and missed calls are always shown, everything else never |
 
 ## Tile ids

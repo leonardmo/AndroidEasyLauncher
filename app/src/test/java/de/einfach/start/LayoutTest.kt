@@ -39,6 +39,16 @@ class LayoutTest {
         assertEquals(listOf(Tiles.ALARM, Tiles.ALL), l.tiles.map { it.id })
     }
 
+    @Test fun peopleToCallComeFromTheConfig() {
+        assertTrue(layout("phone").callPeople.isEmpty())
+        assertEquals(listOf("Max", "Erika Muster"), layout("tablet", """{"callPeople": ["Max", " Erika Muster"]}""").callPeople)
+        val all = listOf("Erika Muster", "Erika Beispiel", "Max Muster", "Maximilian Test").mapIndexed { i, n -> Person(i.toLong(), n, null, null, null, null) }
+        fun names(vararg wanted: String) = People.chosen(wanted.toList(), all).map { it.name }
+        assertEquals(listOf("Max Muster", "Erika Muster"), names("max", "Erika Muster"))
+        assertEquals(listOf("Erika Muster", "Erika Beispiel"), names("Erika"))
+        assertEquals(emptyList<String>(), names("Otto"))
+    }
+
     @Test fun typosAreReported() {
         assertTrue(runCatching { layout("phone", """{"tiles": ["@alrm"]}""") }.isFailure)
         assertTrue(runCatching { layout("phone", """{"bar": ["strat"]}""") }.isFailure)

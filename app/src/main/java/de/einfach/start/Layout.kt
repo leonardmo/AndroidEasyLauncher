@@ -22,6 +22,7 @@ data class Layout(
     val textScale: Float = 1f,
     val place: Place? = null,
     val messageApps: Set<String> = emptySet(),
+    val callPeople: List<String> = emptyList(),
     val barInApps: Boolean = true,
     val startButtonLeft: Boolean = false,
     val callsOnSpeaker: Boolean = false,
@@ -66,6 +67,7 @@ fun parseLayout(o: JSONObject): Layout {
         place = o.optJSONObject("weatherPlace")
             ?.let { Place(it.getString("name"), it.getDouble("lat"), it.getDouble("lon")) },
         messageApps = o.optJSONArray("messageApps")?.items()?.map { it as String }?.toSet().orEmpty(),
+        callPeople = o.optJSONArray("callPeople")?.items()?.map { (it as String).trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         barInApps = o.optBoolean("barInApps", true),
         startButtonLeft = o.optBoolean("startButtonLeft"),
         callsOnSpeaker = o.optBoolean("callsOnSpeaker"),

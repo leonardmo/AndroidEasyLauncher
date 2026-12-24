@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneRow
+import android.telephony.PhoneNumberUtils
 import android.provider.ContactsContract.Data
 
 data class Person(
@@ -18,7 +19,7 @@ data class Person(
 /** Favourites are the contacts with a star. [all] also has everybody else who can be reached. */
 data class Contacts(val favourites: List<Person>, val all: List<Person>)
 
-/** Contacts reachable by telephone (if this device can call) or over WhatsApp. */
+/** Contacts with a telephone number or WhatsApp. A tablet cannot dial, there the number leads to the WhatsApp chat. */
 object People {
     private const val CHAT = "vnd.android.cursor.item/vnd.com.whatsapp.profile"
     private const val VOICE = "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
@@ -28,13 +29,15 @@ object People {
         val found = LinkedHashMap<Long, Person>()
         val starred = HashSet<Long>()
         val main = HashSet<Long>()
-        val types = listOfNotNull(CHAT, VOICE, VIDEO, PhoneRow.CONTENT_ITEM_TYPE.takeIf { Phone.possible(context) })
+        val mobile = HashSet<Long>()
+        val calls = Phone.possible(context)
+        val types = listOf(CHAT, VOICE, VIDEO, PhoneRow.CONTENT_ITEM_TYPE)
         runCatching {
             context.contentResolver.query(
                 Data.CONTENT_URI,
                 arrayOf(
                     Data._ID, Data.CONTACT_ID, Data.DISPLAY_NAME, Data.PHOTO_URI, Data.STARRED, Data.MIMETYPE,
-                    PhoneRow.NUMBER, Data.IS_SUPER_PRIMARY,
+                    PhoneRow.NUMBER, Data.IS_SUPER_PRIMARY, PhoneRow.TYPE,
                 ),
                 "${Data.MIMETYPE} IN (${types.joinToString(",") { "?" }})", types.toTypedArray(),
                 "${Data.DISPLAY_NAME} COLLATE LOCALIZED ASC",
@@ -51,7 +54,12 @@ object People {
                         CHAT -> p.copy(chat = p.chat ?: row)
                         VOICE -> p.copy(voice = p.voice ?: row)
                         VIDEO -> p.copy(video = p.video ?: row)
-                        else -> if (p.number == null || (c.getInt(7) != 0 && main.add(id))) p.copy(number = c.getString(6)) else p
+                        else -> {
+                            val better = c.getInt(7) != 0 && main.add(id) ||
+                                // WhatsApp is usually on the mobile number.
+                                !calls && id !in main && c.getInt(8) == PhoneRow.TYPE_MOBILE && mobile.add(id)
+                            if (p.number == null || better) p.copy(number = c.getString(6)) else p
+                        }
                     }
                 }
             }
@@ -60,13 +68,35 @@ object People {
         return Contacts(all.filter { it.id in starred }, all)
     }
 
-    /** Contacts first, then chats with people or groups that are not among them. */
+    /** Contacts, each with their WhatsApp chat if there is one; then chats with people or groups that are no contacts. */
     fun everybody(context: Context): List<Person> {
-        val known = load(context).all
-        return known + Chats.load(context).filter { chat -> known.none { it.name == chat.name } }
+        val chats = Chats.load(context)
+        val known = load(context).all.map { p ->
+            chats.firstOrNull { it.name == p.name }?.let { p.copy(chatId = it.chatId, picture = it.picture) } ?: p
+        }
+        return known + chats.filter { chat -> known.none { it.name == chat.name } }
     }
 
-    fun chat(c: Context, p: Person) = if (p.chatId != null) Chats.open(c, p.chatId) else open(c, p.chat, CHAT)
+    /** The people named in the config, in that order: by full name, otherwise everybody with that first or last name. */
+    fun chosen(names: List<String>, all: List<Person>): List<Person> = names.flatMap { name ->
+        all.filter { it.name.equals(name, ignoreCase = true) }.ifEmpty {
+            val words = name.lowercase().split(" ")
+            all.filter { p -> p.name.lowercase().split(" ", "-", ",").containsAll(words) }
+        }
+    }.distinct()
+
+    fun chat(c: Context, p: Person) = when {
+        p.chatId != null -> Chats.open(c, p.chatId)
+        p.chat != null -> open(c, p.chat, CHAT)
+        else -> chatByNumber(c, p.number)
+    }
+
+    /** Works without WhatsApp knowing the contact; if the number has no WhatsApp, WhatsApp says so. */
+    private fun chatByNumber(c: Context, number: String?): Boolean {
+        val full = PhoneNumberUtils.formatNumberToE164(number ?: return false, "DE") ?: return false
+        return Apps.start(c, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${full.drop(1)}")).setPackage(Tiles.WHATSAPP))
+    }
+
     fun voice(c: Context, p: Person) = open(c, p.voice, VOICE)
     fun video(c: Context, p: Person) = open(c, p.video, VIDEO)
 

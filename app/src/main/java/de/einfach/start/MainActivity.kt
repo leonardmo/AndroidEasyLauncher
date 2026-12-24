@@ -130,6 +130,7 @@ private fun StartApp() {
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, if (narrow()) 1f else 1.15f) * Config.now.textScale)) {
         BackHandler { Nav.back() }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        LaunchedEffect(typing) { BarService.typing = typing }
         Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding()) {
             Box(Modifier.weight(1f).padding(horizontal = if (narrow()) 12.dp else 20.dp, vertical = if (narrow()) 8.dp else 12.dp)) {
                 val screen = Nav.current

@@ -137,7 +137,7 @@ private fun Hits(context: Context, where: Where, words: String) {
         hits.isNotEmpty() -> {
             // Above the keyboard there is room for the best answers only, without buttons to turn pages.
             val typing = typing()
-            PagedGrid(if (typing) hits.take(if (narrow()) 3 else 4) else hits, 4, if (typing) 1 else 2, 1, 3) { hit, m -> HitCard(context, hit, m) }
+            PagedGrid(if (typing) hits.take(if (narrow()) 2 else 4) else hits, 4, if (typing) 1 else 2, 1, if (typing) 2 else 3) { hit, m -> HitCard(context, hit, m) }
         }
         films == null -> Info("Suche läuft …")
         offline -> Info("Kein Internet.")

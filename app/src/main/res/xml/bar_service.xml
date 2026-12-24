@@ -1,9 +1,11 @@
 <!-- Reads window content only to press "close all" on Android's page of recent apps, see CloseApps.kt,
-     and WhatsApp's own call and send buttons after a tap on ours, see WhatsApp.kt. -->
+     and WhatsApp's own call and send buttons after a tap on ours, see WhatsApp.kt.
+     Key events are asked for only while the attached keyboard is switched off, and then dropped, see Keyboard.kt. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/bar_description"
     android:notificationTimeout="100" />

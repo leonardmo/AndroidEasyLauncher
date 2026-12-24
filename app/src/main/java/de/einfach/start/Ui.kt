@@ -124,10 +124,11 @@ fun Info(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.fillMaxWidth(), color = Ink, fontSize = 26.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
 }
 
-/** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */
+/** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud, 3 the keyboard. */
 fun barGroup(name: String) = when (name) {
     "start", "back", "close", "hangup" -> 0
     "hearing", "speaker" -> 1
+    "keyboard" -> 3
     else -> 2
 }
 
@@ -176,6 +177,10 @@ private fun BarGroup(names: List<String>, modifier: Modifier) {
                     "close" -> BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null && !Phone.inCall, color = Red) {
                         BarService.instance?.closeApps()
                     }
+                    "keyboard" -> BarButton(
+                        "Tastatur", R.drawable.ic_keyboard, m, Keyboard.connected && BarService.instance != null,
+                        strong = Keyboard.on, color = if (Keyboard.on) Green else Slate,
+                    ) { Keyboard.toggle() }
                     "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
                     "louder" -> BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
                 }

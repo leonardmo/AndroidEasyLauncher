@@ -32,6 +32,7 @@ class App : Application() {
         Sound.init(this)
         Device.init(this)
         Weather.init(this)
+        Keyboard.init(this)
         Hotspot.init(this)
         Phone.init(this)
         Landline.init(this)

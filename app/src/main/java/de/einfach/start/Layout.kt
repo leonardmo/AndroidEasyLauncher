@@ -88,7 +88,7 @@ fun parseLayout(o: JSONObject): Layout {
     )
 }
 
-val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder")
+val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder", "keyboard")
 
 /** Fills rows from left to right; a wide tile that no longer fits starts the next row. */
 fun tileRows(tiles: List<TileSpec>, columns: Int): List<List<TileSpec>> {

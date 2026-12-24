@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.areNavigationBarsVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -158,13 +161,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StartApp() {
     // Our text is already large; a huge system font on top would push buttons off the screen.
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceIn(1f, if (narrow()) 1f else 1.15f) * Config.now.textScale)) {
         BackHandler { Nav.back() }
-        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        // Typing on an attached keyboard brings Android's bar back too, without one on the screen.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0 ||
+            Keyboard.connected && BarService.instance != null && WindowInsets.areNavigationBarsVisible
+        // Android decides only when a field opens which keyboard it is, so an open one has to be tapped again.
+        val focus = LocalFocusManager.current
+        LaunchedEffect(Keyboard.ignored) { focus.clearFocus() }
         LaunchedEffect(typing) { BarService.typing = typing }
         Column(Modifier.fillMaxSize().then(if (Nav.full) Modifier.background(Color.Black) else Modifier.backdrop()).safeDrawingPadding()) {
             Box(Modifier.weight(1f).padding(horizontal = if (Nav.full) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.full) 4.dp else if (narrow()) 8.dp else 12.dp)) {

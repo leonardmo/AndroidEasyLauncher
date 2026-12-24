@@ -21,6 +21,7 @@ class LayoutTest {
         assertEquals(listOf("close", "start", "back"), phone.bar.takeLast(3))
         assertEquals(phone.bar.takeLast(3), tablet.bar.takeLast(3))
         assertTrue("hearing" in tablet.bar)
+        assertTrue("keyboard" in tablet.bar)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
         assertTrue(tablet.shows.first().newest)

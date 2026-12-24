@@ -16,6 +16,8 @@ import android.graphics.drawable.RippleDrawable
 import android.os.PowerManager
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -75,9 +77,10 @@ class BarService : AccessibilityService() {
         addBar()
         // Repaint when sound output or the number of messages changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Config.now, Phone.inCall) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Notices.visible.size, Config.now, Phone.inCall, Keyboard.connected, Keyboard.on) }
                 .collect { fill(); update() }
         }
+        scope.launch { snapshotFlow { Keyboard.ignored }.collect(::ignoreKeyboard) }
         scope.launch {
             snapshotFlow { Sound.presses }.drop(1).collectLatest {
                 try {
@@ -96,6 +99,16 @@ class BarService : AccessibilityService() {
             }
         }
     }
+
+    /** Asked for only while needed, so that otherwise no key takes the detour through here. */
+    private fun ignoreKeyboard(yes: Boolean) {
+        val filter = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        serviceInfo = (serviceInfo ?: return).apply { flags = if (yes) flags or filter else flags and filter.inv() }
+        softKeyboardController.showMode = if (yes) SHOW_MODE_IGNORE_HARD_KEYBOARD else SHOW_MODE_AUTO
+    }
+
+    /** True: nobody gets to see this key. */
+    override fun onKeyEvent(event: KeyEvent) = Keyboard.ignored && Keyboard.attached(event.device)
 
     private val closer = CloseApps(this)
 
@@ -246,6 +259,9 @@ class BarService : AccessibilityService() {
                 "close" -> if (!Phone.inCall) button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
                 "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
                 "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
+                "keyboard" -> button(
+                    v, name, "Tastatur", R.drawable.ic_keyboard, if (Keyboard.on) green else null, Slate, Keyboard.connected,
+                ) { Keyboard.toggle() }
                 "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
                 "louder" -> button(v, name, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }
@@ -258,12 +274,12 @@ class BarService : AccessibilityService() {
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
     /** [color] is a strong colour; without one the button is pale in [tone]. */
-    private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, onClick: () -> Unit) {
-        val ink = if (color == null) deep(tone).toArgb() else Color.WHITE
+    private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, enabled: Boolean = true, onClick: () -> Unit) {
+        val ink = if (!enabled) OffInk.toArgb() else if (color == null) deep(tone).toArgb() else Color.WHITE
         // Held upright there is only room for the words that are really needed.
-        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && !upright)
+        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) in setOf(0, 3) && !upright)
         val shape = GradientDrawable().apply {
-            setColor(color ?: pale(tone).toArgb())
+            setColor(if (!enabled) OffFill.toArgb() else color ?: pale(tone).toArgb())
             cornerRadius = dp(24).toFloat()
         }
         val b = LinearLayout(this).apply {
@@ -283,7 +299,8 @@ class BarService : AccessibilityService() {
                 fontVariationSettings = "'wght' 700"
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
             })
-            setOnClickListener { onClick() }
+            if (enabled) setOnClickListener { onClick() }
+            isEnabled = enabled
         }
         parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = dp(3); marginEnd = dp(3) })
     }

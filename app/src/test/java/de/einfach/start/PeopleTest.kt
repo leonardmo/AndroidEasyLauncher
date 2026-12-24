@@ -44,4 +44,12 @@ class PeopleTest {
         assertTrue(People.hasWhatsApp(person("A", number = "0170 0000000")))
         assertTrue(People.hasWhatsApp(person("A", number = "+43 660 000000")))
     }
+
+    @Test fun recentShowsEverybodyOnce() {
+        val calls = listOf(
+            RecentCall(person("Erika Muster", number = "030 1"), 1, 10), RecentCall(person("Max Beispiel"), 3, 20),
+            RecentCall(person("Erika Muster"), 2, 30), RecentCall(person("Erika Muster", number = "0170 2"), 1, 5),
+        )
+        assertEquals(listOf("Erika Muster" to 2, "Max Beispiel" to 3), oncePerPerson(calls).map { it.person.name to it.type })
+    }
 }

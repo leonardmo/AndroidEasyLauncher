@@ -3,7 +3,6 @@ package de.einfach.start
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -450,14 +449,6 @@ private fun arrived(time: Long): String {
         1L -> "gestern"
         else -> at.format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))
     }
-}
-
-@Composable
-fun ago(time: Long): String {
-    Device.now // re-evaluated every minute
-    val now = System.currentTimeMillis()
-    if (now - time < 60_000) return "gerade eben"
-    return DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS).toString()
 }
 
 @Composable

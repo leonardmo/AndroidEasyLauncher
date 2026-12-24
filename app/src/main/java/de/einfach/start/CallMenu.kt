@@ -45,12 +45,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class CallTab(val word: String, val icon: Int) {
-    Favourites("Favoriten", R.drawable.ic_star), Recent("Zuletzt", R.drawable.ic_recent), All("Alle", R.drawable.ic_people)
+    Favourites("Favoriten", R.drawable.ic_star), All("Alle", R.drawable.ic_people), Recent("Zuletzt", R.drawable.ic_recent)
 }
 
 /**
- * The one page for calling, the same on phone and tablet: type a name, or favourites, recent calls and everybody by
- * the first letter of the first or last name. What is shown lives in the page itself, so "Zurück" from a person finds it again.
+ * The one page for calling, the same on phone and tablet: type a name, or favourites, everybody by the first letter
+ * of the first or last name, and the people of the last calls. What is shown lives in the page itself, so "Zurück" from a person finds it again.
  */
 @Composable
 fun CallMenu(at: Screen.People) {
@@ -96,7 +96,7 @@ fun CallMenu(at: Screen.People) {
                     else Names(found, onClick = open)
                 }
                 tab == CallTab.Recent -> calls?.let { list ->
-                    if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> RecentCard(call, m) { open(known.of(call.person)) } }
+                    if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> known.of(call.person).let { p -> RecentCard(call, p, m) { open(p) } } }
                 }
                 tab == CallTab.Favourites ->
                     if (known.favourites.isEmpty()) Info("Noch keine Favoriten.") else key(tab) { Names(known.favourites, onClick = open) }
@@ -167,20 +167,13 @@ private fun PersonName(p: Person, letter: Char?, size: Int = 28) {
     )
 }
 
+/** Only who it was. A call she missed is red, until one of them has called again. */
 @Composable
-private fun RecentCard(call: RecentCall, modifier: Modifier, onClick: () -> Unit) {
+private fun RecentCard(call: RecentCall, p: Person, modifier: Modifier, onClick: () -> Unit) {
     val missed = call.type == CallLog.Calls.MISSED_TYPE
-    // The arrows of every old mobile phone: out, in, missed.
-    val (arrow, what) = when (call.type) {
-        CallLog.Calls.OUTGOING_TYPE -> R.drawable.ic_out to "von Ihnen angerufen"
-        CallLog.Calls.MISSED_TYPE -> R.drawable.ic_missed to "verpasst"
-        CallLog.Calls.REJECTED_TYPE -> R.drawable.ic_missed to "abgelehnt"
-        else -> R.drawable.ic_in to "hat angerufen"
-    }
-    NameCard(modifier, onClick, { Icon(painterResource(arrow), what, Modifier.size(42.dp), tint = if (missed) Red else Green) }, if (missed) Red else null) {
-        FitText(call.person.name, 24, align = TextAlign.Start)
-        FitText(listOfNotNull(ago(call.time), call.over).joinToString(" · "), 17, FontWeight.Normal, align = TextAlign.Start, color = if (missed) deep(Red) else Soft)
-    }
+    NameCard(modifier, onClick, {
+        if (missed) Icon(painterResource(R.drawable.ic_missed), "verpasst", Modifier.size(42.dp), tint = Red) else Portrait(p, Modifier.size(52.dp), 26)
+    }, if (missed) Red else null) { PersonName(p, null) }
 }
 
 // ---------- One person ----------

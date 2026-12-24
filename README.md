@@ -7,7 +7,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 | --- | --- |
 | ![Phone home screen](docs/phone.png) | ![Tablet home screen](docs/tablet.png) |
 
-- **Calls**: one page on phone and tablet: favourites, recent calls, everybody by the first letter of the first or last name, search, dial pad that shows whose number it is; incoming calls full screen with two buttons
+- **Calls**: one page on phone and tablet: favourites, everybody by the first letter of the first or last name, the people of the last calls, search, dial pad that shows whose number it is; incoming calls full screen with two buttons
 - **Landline on the tablet**: calls and rings as one more telephone on a Telekom line, sound in the hearing aid
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add

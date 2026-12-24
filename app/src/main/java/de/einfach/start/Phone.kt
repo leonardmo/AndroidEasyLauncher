@@ -20,7 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 
 /** [over]: "Festnetz" or "WhatsApp", where there is more than one way. */
-data class RecentCall(val person: Person, val type: Int, val time: Long, val over: String? = null)
+data class RecentCall(val person: Person, val type: Int, val time: Long)
+
+/** Everybody once, with their latest call, newest first: whoever has two numbers or also calls over WhatsApp is still one person. */
+fun oncePerPerson(calls: List<RecentCall>) = calls.sortedByDescending { it.time }.distinctBy { it.person.name }
 
 /**
  * Ordinary telephone calls. The device's own phone app stays the default one and keeps doing the hard
@@ -124,12 +127,11 @@ object Phone {
         }
     }.getOrNull() ?: ((if (number.isNullOrBlank()) "Unbekannte Nummer" else pretty(number)) to null)
 
-    /** The latest call with each number, newest first. */
+    /** The people of the last calls, newest first. */
     fun recent(c: Context): List<RecentCall> = if (!cellular(c)) {
         val landline = Landline.recent().distinctBy { PhoneNumberUtils.normalizeNumber(it.first).takeLast(9) }.take(24)
-            .map { (number, type, time) -> RecentCall(Person(-1, who(c, number).first, null, null, null, null, number), type, time, "Festnetz") }
-        val whatsApp = WhatsAppCalls.recent(c).distinctBy { it.person.name }
-        (landline + whatsApp).sortedByDescending { it.time }.take(24)
+            .map { (number, type, time) -> RecentCall(Person(-1, who(c, number).first, null, null, null, null, number), type, time) }
+        oncePerPerson(landline + WhatsAppCalls.recent(c)).take(24)
     }
     else runCatching {
         c.contentResolver.query(
@@ -146,7 +148,7 @@ object Phone {
                     RecentCall(Person(-1, name, null, null, null, null, number), q.getInt(2), q.getLong(3))
                 }
             }
-            found.values.toList()
+            oncePerPerson(found.values.toList())
         }
     }.getOrNull().orEmpty()
 }

@@ -127,7 +127,7 @@ object WhatsAppCalls {
     fun recent(c: Context): List<RecentCall> = runCatching {
         val all = JSONArray(store(c).getString("calls", "[]"))
         List(all.length()) { i ->
-            all.getJSONObject(i).run { RecentCall(Person(-1, getString("name"), null, null, null, null), getInt("type"), getLong("time"), "WhatsApp") }
+            all.getJSONObject(i).run { RecentCall(Person(-1, getString("name"), null, null, null, null), getInt("type"), getLong("time")) }
         }
     }.getOrDefault(emptyList())
 

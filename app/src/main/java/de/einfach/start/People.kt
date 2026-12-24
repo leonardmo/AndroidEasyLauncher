@@ -14,12 +14,14 @@ data class Person(
     val chat: Uri?, val voice: Uri?, val video: Uri?, val number: String? = null,
     /** Known only from a WhatsApp chat (see Chats), with its picture there. */
     val chatId: String? = null, val picture: ImageBitmap? = null,
+    /** WhatsApp is usually on the mobile number, which need not be the one to call. */
+    val mobile: String? = null,
 )
 
 /** Favourites are the contacts with a star. [all] also has everybody else who can be reached. */
 data class Contacts(val favourites: List<Person>, val all: List<Person>)
 
-/** Contacts with a telephone number or WhatsApp. A tablet cannot dial, there the number leads to the WhatsApp chat. */
+/** Contacts with a telephone number or WhatsApp. The number also leads to the WhatsApp chat. */
 object People {
     private const val CHAT = "vnd.android.cursor.item/vnd.com.whatsapp.profile"
     private const val VOICE = "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
@@ -29,8 +31,6 @@ object People {
         val found = LinkedHashMap<Long, Person>()
         val starred = HashSet<Long>()
         val main = HashSet<Long>()
-        val mobile = HashSet<Long>()
-        val calls = Phone.possible(context)
         val types = listOf(CHAT, VOICE, VIDEO, PhoneRow.CONTENT_ITEM_TYPE)
         runCatching {
             context.contentResolver.query(
@@ -55,10 +55,12 @@ object People {
                         VOICE -> p.copy(voice = p.voice ?: row)
                         VIDEO -> p.copy(video = p.video ?: row)
                         else -> {
-                            val better = c.getInt(7) != 0 && main.add(id) ||
-                                // WhatsApp is usually on the mobile number.
-                                !calls && id !in main && c.getInt(8) == PhoneRow.TYPE_MOBILE && mobile.add(id)
-                            if (p.number == null || better) p.copy(number = c.getString(6)) else p
+                            val n = c.getString(6)
+                            val better = c.getInt(7) != 0 && main.add(id)
+                            p.copy(
+                                number = if (p.number == null || better) n else p.number,
+                                mobile = p.mobile ?: n.takeIf { c.getInt(8) == PhoneRow.TYPE_MOBILE },
+                            )
                         }
                     }
                 }
@@ -94,7 +96,7 @@ object People {
     fun chat(c: Context, p: Person) = when {
         p.chatId != null -> Chats.open(c, p.chatId)
         p.chat != null -> open(c, p.chat, CHAT)
-        else -> chatByNumber(c, p.number)
+        else -> chatByNumber(c, p.mobile ?: p.number)
     }
 
     /** Works without WhatsApp knowing the contact; if the number has no WhatsApp, WhatsApp says so. */

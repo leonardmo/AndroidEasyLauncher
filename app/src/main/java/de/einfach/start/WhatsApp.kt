@@ -76,7 +76,7 @@ object WhatsApp {
     fun isFor(p: Person, title: String): Boolean {
         fun digits(s: String) = s.filter(Char::isDigit).takeLast(8)
         fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet()
-        val number = p.number?.let(::digits).orEmpty()
+        val number = (p.mobile ?: p.number)?.let(::digits).orEmpty()
         return words(p.name) == words(title) || (number.length >= 6 && title.none(Char::isLetter) && digits(title) == number)
     }
 

@@ -145,7 +145,13 @@ private fun local(context: Context, where: Where, words: String): List<Hit> {
     fun fits(name: String) = Search.matches(words, name)
     val people = if (where == Where.Everything || where == Where.People) People.everybody(context).filter { fits(it.name) }.map(Hit::Human) else emptyList()
     val apps = if (where == Where.Everything || where == Where.Apps) {
-        val own = (Tiles.builtIn - Tiles.SEARCH - Tiles.ASSISTANT).filter { Phone.possible(context) || it !in setOf(Tiles.DIAL, Tiles.RECENT, Tiles.HOTSPOT) }
+        val own = (Tiles.builtIn - Tiles.SEARCH - Tiles.ASSISTANT).filter {
+            when (it) {
+                Tiles.DIAL, Tiles.RECENT -> Phone.possible(context)
+                Tiles.HOTSPOT -> Phone.cellular(context)
+                else -> true
+            }
+        }
         (own.map { Hit.Program(it, Apps.label(context, it)) } + Apps.all(context).map { Hit.Program(it.pkg, it.label) }).filter { fits(it.name) }
     } else emptyList()
     return people + apps

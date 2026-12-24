@@ -43,6 +43,10 @@ class LayoutTest {
         assertTrue(layout("phone").callPeople.isEmpty())
         assertTrue(layout("phone").telephone)
         assertFalse(layout("tablet", """{"telephone": false}""").telephone)
+        assertFalse(layout("phone").landline)
+        assertTrue(layout("tablet").landline)
+        assertFalse(layout("tablet", """{"landline": false}""").landline)
+        assertEquals(listOf("+4930123", "+4930123", "+4930123"), listOf("030 123", "0049 30/123", "+49 30 123").map(::internationalNumber))
         assertEquals(listOf("Max", "Erika Muster"), layout("tablet", """{"callPeople": ["Max", " Erika Muster"]}""").callPeople)
         val all = listOf("Erika Muster", "Erika Beispiel", "Max Muster", "Maximilian Test").mapIndexed { i, n -> Person(i.toLong(), n, null, null, null, null) }
         fun names(vararg wanted: String) = People.chosen(wanted.toList(), all).map { it.name }

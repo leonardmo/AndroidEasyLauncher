@@ -100,7 +100,7 @@ object Calls {
 
     fun clear() { ringing = null }
 
-    private fun show(context: Context) {
+    fun show(context: Context) {
         Apps.start(context, Intent(context, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
     }
 }
@@ -121,7 +121,10 @@ class CallActivity : ComponentActivity() {
             Look {
                 BackHandler { } // Only the two buttons end this screen, never a stray touch.
                 val call = Calls.ringing
-                if (call == null) LaunchedEffect(Unit) { finish() } else CallScreen(call, ::answer, ::decline)
+                val talk = Landline.talk
+                if (call != null) CallScreen(call, ::answer, ::decline)
+                else if (talk != null) TalkScreen(talk)
+                else LaunchedEffect(Unit) { finish() }
             }
         }
     }

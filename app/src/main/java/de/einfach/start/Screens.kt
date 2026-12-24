@@ -153,7 +153,7 @@ private fun rememberSpeaker(): (String) -> Unit {
 @Composable
 fun PeopleScreen() {
     val context = LocalContext.current
-    val calls = Phone.possible(context)
+    val calls = Phone.cellular(context)
     val people by produceState<Contacts?>(null, Device.visits, Config.now.callPeople) {
         value = withContext(Dispatchers.IO) {
             // The tablet calls over WhatsApp, so whoever has a chat there belongs here too.
@@ -171,9 +171,16 @@ fun PeopleScreen() {
         val some = known.favourites.isNotEmpty() && known.favourites.size < known.all.size
         val list = if (known.favourites.isEmpty() || everybody) known.all else known.favourites
         Box(Modifier.weight(1f)) { Faces(list) { Nav.go(Screen.OnePerson(it)) } }
-        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-            SearchButton(Where.People, Modifier.weight(1f))
-            if (some) BigButton(if (everybody) "Wichtigste" else "Alle", Modifier.weight(1f), R.drawable.ic_people, Slate) { everybody = !everybody }
+        // Dial pad and recent calls are here if they have no tile of their own.
+        fun missing(id: String) = Phone.possible(context) && Config.now.tiles.none { it.id == id }
+        val buttons = listOfNotNull<@Composable (Modifier) -> Unit>(
+            { SearchButton(Where.People, it) },
+            if (!some) null else { m -> BigButton(if (everybody) "Wichtigste" else "Alle", m, R.drawable.ic_people, Slate) { everybody = !everybody } },
+            if (!missing(Tiles.DIAL)) null else { m -> BigButton("Nummer", m, R.drawable.ic_dial) { Nav.go(Screen.Dial) } },
+            if (!missing(Tiles.RECENT)) null else { m -> BigButton("Zuletzt", m, R.drawable.ic_recent) { Nav.go(Screen.Recent) } },
+        )
+        buttons.chunked(if (narrow()) 2 else 4).forEach { line ->
+            Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) { line.forEach { it(Modifier.weight(1f)) } }
         }
     }
 }
@@ -257,9 +264,11 @@ fun PersonScreen(p: Person) {
         val number = p.number?.takeIf { Phone.possible(context) }
         val chat = p.chat != null || p.chatId != null || p.number != null
         if (number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, number) }
-        if (number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null || chat) { failed = !WhatsApp.call(context, p, video = true) }
+        // On the landline WhatsApp stays beside it; on the phone only where the contact really has it.
+        val both = number == null || !Phone.cellular(context)
+        if (both || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null || chat) { failed = !WhatsApp.call(context, p, video = true) }
         if (number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null || chat) { failed = !WhatsApp.call(context, p, video = false) }
-        if (number == null || p.chat != null || p.chatId != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, chat) { failed = !People.chat(context, p) }
+        if (both || p.chat != null || p.chatId != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, chat) { failed = !People.chat(context, p) }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
     }
     if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {

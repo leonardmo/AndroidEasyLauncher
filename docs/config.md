@@ -51,6 +51,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
 | `callPeople` | Who is shown under "Wen anrufen?", in this order, for example `["Erika", "Max Muster"]`: a first name or the full name as in Contacts or WhatsApp. Everybody else is found with "Suchen". Empty (default): the contacts with a star, or all |
 | `telephone` | `false`: call over WhatsApp even if the device could telephone (a tablet with a SIM card, or the tablet emulator) |
+| `landline` | A device without a SIM card telephones over the landline (tablet default: on). Does nothing until number and login are entered in the helper settings, 9. Festnetz; they are not in this file |
 | `assistantModel` | Language model at openrouter.ai for freely spoken sentences. The key is not in this file: helper settings, or `scripts/config.sh key <serial>` |
 | `messageApps` | Apps whose messages are shown (default: WhatsApp). Calls and missed calls are always shown, everything else never |
 

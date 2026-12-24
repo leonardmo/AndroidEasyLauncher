@@ -1,0 +1,349 @@
+package de.einfach.start
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.CallLog
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import org.linphone.core.Account
+import org.linphone.core.AudioDevice
+import org.linphone.core.Call
+import org.linphone.core.Core
+import org.linphone.core.CoreListenerStub
+import org.linphone.core.Factory
+import org.linphone.core.MediaEncryption
+import org.linphone.core.Reason
+import org.linphone.core.RegistrationState
+import org.linphone.core.TransportType
+import java.io.File
+
+data class LandlineLogin(val number: String, val user: String, val password: String, val server: String = "tel.t-online.de")
+
+/** The call page: [since] is set once somebody answered. With [problem] there is no call (any more), only that sentence. */
+data class Talk(
+    val name: String, val photo: ImageBitmap?, val text: String = "", val since: Long? = null, val problem: String? = null,
+)
+
+/**
+ * A device without a SIM card as one more telephone on the landline (SIP). The other telephones on the line must
+ * never notice it, so nothing here ever refuses a call: a refusal could end the ringing everywhere.
+ */
+object Landline {
+    private const val TAG = "Landline"
+    private lateinit var app: Context
+    private lateinit var file: File
+    private var core: Core? = null
+    private var call: Call? = null
+    private var number = ""
+    private var type = 0
+
+    var login by mutableStateOf<LandlineLogin?>(null); private set
+    var talk by mutableStateOf<Talk?>(null); private set
+
+    /** For the helper, in words. */
+    var state by mutableStateOf("Nicht angemeldet"); private set
+    var online by mutableStateOf(false); private set
+
+    val inCall get() = talk.let { it != null && it.problem == null }
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        // Not part of the layout file, which gets printed and copied around.
+        file = File(app.noBackupFilesDir, "landline.json")
+        login = runCatching {
+            JSONObject(file.readText()).run { LandlineLogin(getString("number"), getString("user"), getString("password"), getString("server")) }
+        }.getOrNull()
+        apply()
+    }
+
+    fun on() = Config.now.landline && login != null
+
+    fun save(new: LandlineLogin?) {
+        if (new == null) file.delete()
+        else file.writeText(JSONObject().put("number", new.number).put("user", new.user).put("password", new.password).put("server", new.server).toString())
+        stop()
+        login = new
+        apply()
+    }
+
+    /** Signs in or out, whichever the settings ask for. */
+    fun apply() {
+        if (!::app.isInitialized) return
+        val service = Intent(app, LandlineService::class.java)
+        if (on() && !Phone.cellular(app)) runCatching { ContextCompat.startForegroundService(app, service) }.onFailure { Log.w(TAG, "service", it) }
+        else if (stop()) app.stopService(service)
+    }
+
+    // ---------- The line ----------
+
+    fun start() {
+        val login = login ?: return
+        if (core != null) return
+        // A broken library must not take the home screen with it.
+        runCatching { connect(login) }.onFailure {
+            Log.e(TAG, "start", it)
+            state = "Das Telefon startet nicht: ${it.message}"
+        }
+    }
+
+    private fun connect(login: LandlineLogin) {
+        val factory = Factory.instance()
+        val c = factory.createCore(null, null, app)
+        c.setUserAgent("Einfach Start", "1.0")
+        c.isVideoCaptureEnabled = false
+        c.isVideoDisplayEnabled = false
+        c.isPushNotificationEnabled = false
+        c.mediaEncryption = MediaEncryption.None
+        c.isKeepAliveEnabled = true
+        c.isEchoCancellationEnabled = true
+        // After this time the library would refuse the call by itself. Callers give up long before.
+        c.incTimeout = 3600
+        // Random ports, so that the router never confuses this device with the other telephone.
+        c.transports = factory.createTransports().apply { udpPort = 0; tcpPort = -1; tlsPort = 0 }
+        c.setAudioPortRange(40100, 40200)
+        c.addListener(listener)
+        val own = internationalNumber(login.number)
+        val host = login.server.substringBefore(':')
+        c.addAuthInfo(factory.createAuthInfo(own, login.user.ifBlank { null }, login.password, null, null, null))
+        val account = c.createAccount(c.createAccountParams().apply {
+            identityAddress = factory.createAddress("sip:$own@$host")
+            serverAddress = factory.createAddress("sip:${login.server}")?.apply { transport = TransportType.Tcp }
+            isOutboundProxyEnabled = true
+            isRegisterEnabled = true
+            expires = 600
+            pushNotificationAllowed = false
+        })
+        c.addAccount(account)
+        c.defaultAccount = account
+        core = c
+        state = "Meldet sich an …"
+        c.start()
+    }
+
+    /** Never while there is a call: that would end or refuse it. */
+    private fun stop(): Boolean {
+        val c = core ?: return true
+        if (c.callsNb > 0) return false
+        c.removeListener(listener)
+        c.stop()
+        core = null
+        online = false
+        state = "Nicht angemeldet"
+        return true
+    }
+
+    private val listener = object : CoreListenerStub() {
+        override fun onAccountRegistrationStateChanged(core: Core, account: Account, state: RegistrationState, message: String) {
+            Log.i(TAG, "registration $state $message")
+            when (state) {
+                RegistrationState.Ok -> { online = true; this@Landline.state = "✓  Angemeldet" }
+                RegistrationState.Failed -> {
+                    online = false
+                    this@Landline.state = "✗  " + if (message.contains("nauthorized") || message.contains("orbidden")) "Benutzername oder Passwort stimmt nicht."
+                    else "Keine Verbindung ($message). Wird von selbst wieder versucht."
+                }
+                else -> {}
+            }
+        }
+
+        override fun onCallStateChanged(core: Core, which: Call, state: Call.State, message: String) {
+            Log.i(TAG, "call $state $message")
+            val over = state == Call.State.End || state == Call.State.Error || state == Call.State.Released
+            if (call == null && (state == Call.State.IncomingReceived || state == Call.State.OutgoingInit)) call = which
+            // A second caller during a call, or one she declined: keeps ringing on the other telephones.
+            if (which != call) return
+            when {
+                state == Call.State.IncomingReceived -> ring(which)
+                state == Call.State.OutgoingRinging || state == Call.State.OutgoingEarlyMedia -> talk = talk?.copy(text = "Es klingelt …")
+                state == Call.State.Connected -> {
+                    val (name, photo) = talk?.let { it.name to it.photo } ?: Phone.who(app, number)
+                    talk = Talk(name, photo, since = SystemClock.elapsedRealtime())
+                    Calls.phone(app, null)
+                    showCall()
+                    // Asked for again while our page is in front: only then the microphone stays on behind other apps.
+                    apply()
+                }
+                state == Call.State.StreamsRunning -> route()
+                over -> finished(which)
+            }
+        }
+
+        override fun onAudioDevicesListUpdated(core: Core) = route()
+    }
+
+    // ---------- One call ----------
+
+    private fun ring(which: Call) {
+        number = which.remoteAddress.username.orEmpty().takeUnless { it.equals("anonymous", ignoreCase = true) }.orEmpty()
+        type = CallLog.Calls.MISSED_TYPE
+        Sound.loudRinger()
+        val (name, photo) = Phone.who(app, number)
+        Calls.phone(app, Ringing("phone", name, "Telefon", photo, { accept() }, { silence() }))
+    }
+
+    private fun accept(): Boolean {
+        type = CallLog.Calls.INCOMING_TYPE
+        return call?.accept() == 0
+    }
+
+    /** Silent here, still ringing on the other telephones. */
+    private fun silence(): Boolean {
+        core?.stopRinging()
+        type = CallLog.Calls.REJECTED_TYPE
+        remember()
+        call = null
+        return true
+    }
+
+    private fun finished(which: Call) {
+        val before = talk
+        // Somebody in the house took it at another telephone: not missed.
+        if (type == CallLog.Calls.MISSED_TYPE && which.callLog.status == Call.Status.AcceptedElsewhere) type = CallLog.Calls.INCOMING_TYPE
+        remember()
+        call = null
+        talk = if (before != null && before.since == null && before.problem == null) before.copy(problem = why(which.reason)) else null
+        Calls.phone(app, null)
+    }
+
+    /** Always true: if it does not work, the call page says why. */
+    fun dial(to: String): Boolean {
+        number = to.filter { it.isDigit() || it == '+' }
+        val (name, photo) = Phone.who(app, number)
+        val c = core
+        type = CallLog.Calls.OUTGOING_TYPE
+        when {
+            call != null -> Unit // tapped twice
+            c == null || !online -> talk = Talk(name, photo, problem = NO_LINE)
+            else -> {
+                talk = Talk(name, photo, "Wird angerufen …")
+                val address = c.interpretUrl("sip:$number@${login?.server?.substringBefore(':')}", false)
+                if (address == null || c.inviteAddress(address) == null) {
+                    call = null
+                    talk = Talk(name, photo, problem = NO_LINE)
+                }
+            }
+        }
+        showCall()
+        return true
+    }
+
+    fun emergency(which: String): Boolean {
+        talk = Talk("Notruf $which", null, problem = "Bitte am Telefon $which wählen.")
+        showCall()
+        return true
+    }
+
+    fun hangUp(): Boolean {
+        val c = call ?: return false.also { talk = null }
+        talk = null // her own wish needs no explanation
+        return c.terminate() == 0
+    }
+
+    fun press(key: Char) { call?.sendDtmf(key) }
+
+    /** The sentence about a failed call has been read. */
+    fun read() { if (talk?.problem != null) talk = null }
+
+    fun showCall() = Calls.show(app)
+
+    private const val NO_LINE = "Das geht gerade nicht. Bitte das andere Telefon nehmen."
+
+    private fun why(reason: Reason?) = when (reason) {
+        Reason.Busy -> "Es ist besetzt."
+        Reason.NotFound, Reason.AddressIncomplete, Reason.Gone, Reason.NoMatch -> "Diese Nummer gibt es nicht."
+        Reason.Declined, Reason.NotAnswered, Reason.TemporarilyUnavailable, Reason.DoNotDisturb, Reason.None -> "Gerade nicht erreichbar."
+        else -> NO_LINE
+    }
+
+    /** Hearing aid if there is one, otherwise the loudspeaker; always the microphone of the tablet. */
+    private fun route() {
+        val now = call?.takeIf { it.state == Call.State.StreamsRunning } ?: return
+        val all = core?.extendedAudioDevices.orEmpty()
+        fun find(can: AudioDevice.Capabilities, vararg types: AudioDevice.Type) =
+            types.firstNotNullOfOrNull { t -> all.firstOrNull { it.type == t && it.hasCapability(can) } }
+        val out = find(AudioDevice.Capabilities.CapabilityPlay, AudioDevice.Type.HearingAid, AudioDevice.Type.Bluetooth, AudioDevice.Type.Speaker)
+        val mic = find(AudioDevice.Capabilities.CapabilityRecord, AudioDevice.Type.Microphone)
+        if (out != null && out.id != now.outputAudioDevice?.id) now.outputAudioDevice = out
+        if (mic != null && mic.id != now.inputAudioDevice?.id) now.inputAudioDevice = mic
+        Log.i(TAG, "sound ${out?.type}, microphone ${mic?.type}")
+    }
+
+    // ---------- "Zuletzt" ----------
+
+    private val store get() = app.getSharedPreferences("landline", Context.MODE_PRIVATE)
+    private fun saved() = runCatching { JSONArray(store.getString("calls", "[]")) }.getOrDefault(JSONArray())
+
+    private fun remember() {
+        if (number.isEmpty()) return
+        val old = saved()
+        val new = JSONArray().put(JSONObject().put("number", number).put("type", type).put("time", System.currentTimeMillis()))
+        for (i in 0 until minOf(old.length(), 59)) new.put(old.get(i))
+        store.edit().putString("calls", new.toString()).apply()
+    }
+
+    /** Number, kind and time, newest first. */
+    fun recent(): List<Triple<String, Int, Long>> = saved().let { all ->
+        List(all.length()) { all.getJSONObject(it).run { Triple(getString("number"), getInt("type"), getLong("time")) } }
+    }
+}
+
+/** "030 123" as Telekom wants to see its own number: +4930123. */
+fun internationalNumber(typed: String): String {
+    val n = typed.filter { it.isDigit() || it == '+' }
+    return when {
+        n.startsWith("+") -> n
+        n.startsWith("00") -> "+" + n.drop(2)
+        n.startsWith("0") -> "+49" + n.drop(1)
+        else -> n
+    }
+}
+
+/** Keeps the device reachable while its screen is off. */
+class LandlineService : Service() {
+    private var wake: PowerManager.WakeLock? = null
+    private var wifi: WifiManager.WifiLock? = null
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onCreate() {
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("landline", "Festnetz", NotificationManager.IMPORTANCE_MIN))
+    }
+
+    @Suppress("DEPRECATION", "WakelockTimeout")
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForeground(
+            7, Notification.Builder(this, "landline").setSmallIcon(R.drawable.ic_call).setContentTitle("Mit dem Festnetz verbunden")
+                .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, CallActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build(),
+        )
+        if (wake == null) wake = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "einfach:festnetz").apply { acquire() }
+        if (wifi == null) wifi = getSystemService(WifiManager::class.java)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "einfach:festnetz").apply { acquire() }
+        Landline.start()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        wake?.release()
+        wifi?.release()
+    }
+}
+
+fun microphoneAllowed(c: Context) = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

@@ -3,6 +3,7 @@
   "barInApps": true,
   "startButtonLeft": false,
   "weatherPlace": null,
+  "landline": false,
   "callsOnSpeaker": false,
   "ringerAlwaysLoud": false,
   "alarm": { "snoozeMinutes": 10, "radioMinutesBeforeTone": 3 },

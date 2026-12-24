@@ -139,9 +139,9 @@ fun barWeight(name: String, phone: Boolean) = when (name) {
 
 /** Same bar, same places, on every screen. Which buttons it has comes from "bar" in the config. */
 @Composable
-fun BottomBar() {
+fun BottomBar(names: List<String> = Config.now.bar) {
     val phone = narrow()
-    val groups = Config.now.bar.fold(emptyList<List<String>>()) { done, name ->
+    val groups = names.fold(emptyList<List<String>>()) { done, name ->
         if (done.isNotEmpty() && barGroup(done.last()[0]) == barGroup(name)) done.dropLast(1).plusElement(done.last() + name)
         else done.plusElement(listOf(name))
     }

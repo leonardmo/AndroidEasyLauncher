@@ -14,6 +14,7 @@ android {
         targetSdk = 32
         versionCode = 1
         versionName = "1.0"
+        ndk { abiFilters += "arm64-v8a" } // the telephone library is large, and all our devices are this kind
     }
     // The default layouts are the very files in /config, so there is only one copy of them.
     sourceSets["main"].assets.directories.add(rootProject.file("config").path)
@@ -32,6 +33,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    implementation(libs.linphone) // telephone over the landline; GPLv3 or commercial
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is only a stub in unit tests
 }

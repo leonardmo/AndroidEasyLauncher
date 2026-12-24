@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
+            LaunchedEffect(Config.now.landline, Config.now.telephone) { Landline.apply() }
             LaunchedEffect(Nav.full) { fillScreen(Nav.full) }
             LaunchedEffect(Unit) {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {

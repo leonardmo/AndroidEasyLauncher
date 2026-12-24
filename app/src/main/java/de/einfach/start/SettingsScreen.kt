@@ -139,7 +139,13 @@ fun SettingsScreen() {
         Section("8. Sprechen")
         AssistantKey()
 
-        Section("9. Android")
+        val shift = if (Config.now.landline && !Phone.cellular(context)) 1 else 0
+        if (shift == 1) {
+            Section("9. Festnetz")
+            LandlineLogin { ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+        }
+
+        Section("${9 + shift}. Android")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }) { Small("Android-Einstellungen") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Small("Hörgerät koppeln (Bluetooth)") }
@@ -147,7 +153,7 @@ fun SettingsScreen() {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
         }
 
-        Section("10. Konfigurationsdatei")
+        Section("${10 + shift}. Konfigurationsdatei")
         Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
         Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
         var sure by remember { mutableStateOf(false) }
@@ -182,6 +188,32 @@ private fun AssistantKey() {
     } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, label = { Text("Schlüssel (sk-or-…)") }, visualTransformation = PasswordVisualTransformation())
         TextButton({ Ai.key = text; text = ""; there = Ai.ready; check() }, enabled = text.trim().length > 20) { Small("Speichern") }
+    }
+}
+
+/** The password is never shown again. */
+@Composable
+private fun LandlineLogin(askMicrophone: () -> Unit) {
+    val context = LocalContext.current
+    val saved = Landline.login
+    if (saved != null) {
+        Small("${Phone.pretty(saved.number)}: ${Landline.state}")
+        if (!microphoneAllowed(context)) Line("✗  Mikrofon") { TextButton(askMicrophone) { Small("Erlauben") } }
+        TextButton({ Landline.save(null) }, enabled = !Landline.inCall) { Small("Zugangsdaten entfernen") }
+        return
+    }
+    Small("Das Tablet als weiteres Telefon am Telekom-Anschluss, nur im eigenen WLAN. Die anderen Telefone klingeln weiter mit. Zugangsdaten: telekom.de, „SIP-Client“.")
+    var number by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(number, { number = it }, Modifier.weight(1f), singleLine = true, label = { Text("Festnetznummer") })
+        OutlinedTextField(user, { user = it }, Modifier.weight(1f), singleLine = true, label = { Text("Benutzername") })
+        OutlinedTextField(password, { password = it }, Modifier.weight(1f), singleLine = true, label = { Text("Passwort") }, visualTransformation = PasswordVisualTransformation())
+        TextButton({
+            if (!microphoneAllowed(context)) askMicrophone()
+            Landline.save(LandlineLogin(number.trim(), user.trim(), password))
+        }, enabled = number.count { it.isDigit() } > 5) { Small("Speichern") }
     }
 }
 

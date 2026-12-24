@@ -34,5 +34,6 @@ class App : Application() {
         Weather.init(this)
         Hotspot.init(this)
         Phone.init(this)
+        Landline.init(this)
     }
 }

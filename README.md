@@ -8,6 +8,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 | ![Phone home screen](docs/phone.png) | ![Tablet home screen](docs/tablet.png) |
 
 - **Calls**: favourites with picture, dial pad, recent calls, incoming calls full screen with two buttons
+- **Landline on the tablet**: calls and rings as one more telephone on a Telekom line, sound in the hearing aid
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
@@ -36,6 +37,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 **Phone:** to use the hotspot tile, set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect
 the tablet to it; after that it reconnects by itself.
 **Tablet:** pair the hearing aid once in Android's Bluetooth settings. Install ZDF, ARD Mediathek and ChatGPT.
+For the landline: helper settings > "9. Festnetz", number and login from Telekom's page on SIP clients.
 In ChatGPT, allow the microphone and switch off "Background conversations" so it stops listening when she leaves.
 
 ## Good to know
@@ -43,6 +45,10 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 - `targetSdk` must stay at 32, otherwise Android refuses to switch Bluetooth. So it cannot go into the Play Store.
 - The phone's own telephone app stays the default one and shows the running call. Emergency numbers are handed to
   it with the number filled in, because Android lets no other app call them.
+- The landline works only in the Wi-Fi of that line. "Ablehnen" silences the tablet, the other telephones ring on. 110 and
+  112 are not dialled from the tablet; it says to use the telephone. While signed in, processor and Wi-Fi stay awake,
+  which costs battery. The login stays on the device, outside the layout file.
+- The telephone library (Linphone) is GPLv3 or commercial: whoever passes the app on has to publish it under GPLv3 or buy a licence.
 - Android has no official way to switch the hotspot. `setup.sh` unlocks the internal one with a developer setting
   (`hidden_api_blacklist_exemptions`, this one class only). It works up to Android 15 and is gone after a factory
   reset; run `setup.sh` again then. If a phone refuses, the button opens the hotspot settings page.

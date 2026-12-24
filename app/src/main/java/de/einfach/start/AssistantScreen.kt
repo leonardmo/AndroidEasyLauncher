@@ -91,7 +91,7 @@ fun AssistantScreen(where: Where, said: String) {
         when {
             number != null -> {
                 Title("Notruf")
-                if (Phone.possible(context)) BigButton(number, m.heightIn(min = 120.dp), R.drawable.ic_call, Green, size = 48) { Phone.call(context, number) }
+                if (Phone.cellular(context)) BigButton(number, m.heightIn(min = 120.dp), R.drawable.ic_call, Green, size = 48) { Phone.call(context, number) }
                 else Info("Bitte am Telefon $number wählen.")
             }
             answer != null || heard.isEmpty() -> {

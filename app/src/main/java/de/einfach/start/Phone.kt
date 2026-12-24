@@ -24,6 +24,7 @@ data class RecentCall(val person: Person, val type: Int, val time: Long)
 /**
  * Ordinary telephone calls. The device's own phone app stays the default one and keeps doing the hard
  * parts (emergency calls, Bluetooth, two calls at once); this only dials, answers and hangs up.
+ * A device without a SIM card calls over the landline instead, see [Landline]. Nobody else needs to know which it is.
  */
 @SuppressLint("MissingPermission") // every use is checked with ready() or caught
 object Phone {
@@ -33,17 +34,21 @@ object Phone {
         Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE,
     )
 
-    var inCall by mutableStateOf(false); private set
+    private var busy by mutableStateOf(false)
+    val inCall get() = busy || Landline.inCall
 
     private fun telecom(c: Context) = c.getSystemService(TelecomManager::class.java)
 
     fun init(context: Context) {
-        inCall = ready(context) && runCatching { telecom(context).isInCall }.getOrDefault(false)
+        busy = ready(context) && runCatching { telecom(context).isInCall }.getOrDefault(false)
     }
 
-    fun possible(c: Context) = Config.now.telephone && c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+    /** Can telephone by itself, with a SIM card. */
+    fun cellular(c: Context) = Config.now.telephone && c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
-    fun ready(c: Context) = possible(c) &&
+    fun possible(c: Context) = cellular(c) || Landline.on()
+
+    fun ready(c: Context) = cellular(c) &&
         permissions.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     /** Its incoming calls reach us directly, so its notification must not announce them a second time. */
@@ -63,11 +68,11 @@ object Phone {
                 )
             }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
-                inCall = true
+                busy = true
                 Calls.phone(context, null)
             }
             TelephonyManager.EXTRA_STATE_IDLE -> {
-                inCall = false
+                busy = false
                 Calls.phone(context, null)
             }
         }
@@ -80,15 +85,16 @@ object Phone {
     }.isSuccess
 
     @Suppress("DEPRECATION")
-    fun hangUp(c: Context) = runCatching { telecom(c).endCall() }.getOrDefault(false)
+    fun hangUp(c: Context) = if (Landline.inCall) Landline.hangUp() else runCatching { telecom(c).endCall() }.getOrDefault(false)
 
-    fun showCall(c: Context) { runCatching { telecom(c).showInCallScreen(false) } }
+    fun showCall(c: Context) { if (Landline.inCall) Landline.showCall() else runCatching { telecom(c).showInCallScreen(false) } }
 
     fun call(c: Context, number: String): Boolean {
         val uri = Uri.fromParts("tel", number, null)
         val emergency = runCatching {
             c.getSystemService(TelephonyManager::class.java).isEmergencyNumber(number)
         }.getOrDefault(false) || number in setOf("110", "112")
+        if (!cellular(c) && Landline.on()) return if (emergency) Landline.emergency(number) else Landline.dial(number)
         // Android only lets the phone app itself call these, so hand over with the number filled in.
         if (emergency) return Apps.start(c, Intent(Intent.ACTION_DIAL, uri))
         return runCatching {
@@ -100,7 +106,7 @@ object Phone {
 
     fun pretty(number: String): String = PhoneNumberUtils.formatNumber(number, "DE") ?: number
 
-    private fun who(c: Context, number: String?) = runCatching {
+    fun who(c: Context, number: String?) = runCatching {
         if (number.isNullOrBlank()) return@runCatching null
         c.contentResolver.query(
             Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
@@ -115,7 +121,10 @@ object Phone {
     }.getOrNull() ?: ((if (number.isNullOrBlank()) "Unbekannte Nummer" else pretty(number)) to null)
 
     /** The latest call with each number, newest first. */
-    fun recent(c: Context): List<RecentCall> = runCatching {
+    fun recent(c: Context): List<RecentCall> = if (!cellular(c)) Landline.recent()
+        .distinctBy { PhoneNumberUtils.normalizeNumber(it.first).takeLast(9) }.take(24)
+        .map { (number, type, time) -> RecentCall(Person(-1, who(c, number).first, null, null, null, null, number), type, time) }
+    else runCatching {
         c.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
             arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE),

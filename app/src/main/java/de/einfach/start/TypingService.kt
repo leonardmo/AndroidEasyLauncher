@@ -213,8 +213,8 @@ class TypingService : InputMethodService() {
 
     private fun word(place: Int) = text(if (small) 20f else 24f, deep(Blue).toArgb()).apply {
         tag = "word$place"
-        setPadding(dp(8), 0, dp(8), 0)
-        setAutoSizeTextTypeUniformWithConfiguration(14, if (small) 20 else 24, 1, TypedValue.COMPLEX_UNIT_DIP)
+        setPadding(dp(if (small) 3 else 8), 0, dp(if (small) 3 else 8), 0)
+        setAutoSizeTextTypeUniformWithConfiguration(if (small) 12 else 14, if (small) 20 else 24, 1, TypedValue.COMPLEX_UNIT_DIP)
         show(this, offered.getOrNull(place))
         tapped { offered.getOrNull(place)?.let(::pick) }
     }

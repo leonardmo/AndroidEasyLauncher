@@ -1,0 +1,1 @@
+RNNoise 0.2, https://github.com/xiph/rnnoise/releases/tag/v0.2; only the files needed here, unchanged except vec_neon.h, taken from the repository after the release because it does not compile there. BSD licence, see COPYING.

@@ -19,6 +19,8 @@ android {
     // The default layouts are the very files in /config, so there is only one copy of them.
     sourceSets["main"].assets.directories.add(rootProject.file("config").path)
     buildFeatures { compose = true }
+    ndkVersion = "30.0.16248370"
+    externalNativeBuild { ndkBuild { path = file("src/main/cpp/Android.mk") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

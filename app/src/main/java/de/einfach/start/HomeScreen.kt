@@ -129,6 +129,7 @@ private fun NowRunning() {
         BigButton("Auflegen", Modifier.weight(1.1f), R.drawable.ic_hangup, Red) { Phone.hangUp(context) }
         BigButton("Zeigen", Modifier.weight(1f), R.drawable.ic_call, Green) { Phone.showCall(context) }
     }
+    if (Listen.state != Listen.State.Off) BigButton("Zuhören aus", Modifier.fillMaxWidth(), R.drawable.ic_listen, Red) { Listen.stop() }
     when (val p = AlarmService.playing) {
         is Playing.Ringing -> BigButton("Wecker aus", Modifier.fillMaxWidth(), R.drawable.ic_alarm, Red) { AlarmService.off() }
         is Playing.Radio -> BigButton("Radio aus", Modifier.fillMaxWidth(), R.drawable.ic_radio, Red, note = p.station.name) { AlarmService.off() }
@@ -190,6 +191,7 @@ fun openTile(context: Context, id: String) {
         Tiles.WEATHER -> Nav.go(Screen.Weather)
         Tiles.PHOTOS -> Nav.go(Screen.Photos)
         Tiles.TV -> Nav.go(Screen.Tv)
+        Tiles.LISTEN -> Nav.go(Screen.Listen)
         Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
         Tiles.ASSISTANT -> Nav.go(Screen.Assistant(Where.Everything))
         Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.Chats)
@@ -235,7 +237,7 @@ fun tileColor(id: String) = when (id) {
     Tiles.PEOPLE, Tiles.WHATSAPP, Tiles.ASSISTANT -> Green
     Tiles.DIAL, Tiles.ARD -> Blue
     Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
-    Tiles.HOTSPOT, Tiles.RADIO -> Color(0xFF006A6A)
+    Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN -> Color(0xFF006A6A)
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
     Tiles.PHOTOS -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
@@ -247,7 +249,7 @@ fun tileColor(id: String) = when (id) {
 private fun Tile(spec: TileSpec, modifier: Modifier) {
     val context = LocalContext.current
     val badge = Notices.visible.count { if (spec.id == Tiles.RECENT) it.phone && !it.isCall else it.pkg == spec.id }
-    val solid = if (spec.id == Tiles.HOTSPOT && Hotspot.on) Green else spec.color?.let { Color(it) }
+    val solid = if (spec.id == Tiles.HOTSPOT && Hotspot.on || spec.id == Tiles.LISTEN && Listen.state != Listen.State.Off) Green else spec.color?.let { Color(it) }
     val color = solid ?: tileColor(spec.id)
     val label = spec.label ?: Apps.label(context, spec.id)
     val note = tileNote(spec.id)
@@ -332,6 +334,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.RADIO -> R.drawable.ic_radio
         Tiles.PHOTOS -> R.drawable.ic_photo
         Tiles.TV -> R.drawable.ic_tv
+        Tiles.LISTEN -> R.drawable.ic_listen
         Tiles.CAMERA -> R.drawable.ic_camera
         Tiles.ALL -> R.drawable.ic_apps
         Tiles.SEARCH -> R.drawable.ic_search

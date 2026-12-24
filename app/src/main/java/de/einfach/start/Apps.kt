@@ -20,6 +20,7 @@ object Tiles {
     const val HOTSPOT = "@hotspot"
     const val ALARM = "@alarm"
     const val RADIO = "@radio"
+    const val LISTEN = "@listen"
     const val ALL = "@all"
     const val SEARCH = "@search"
     const val ASSISTANT = "@assistant"
@@ -28,7 +29,7 @@ object Tiles {
     const val ARD = "de.swr.avp.ard"
     const val CHATGPT = "com.openai.chatgpt"
 
-    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, PHOTOS, CAMERA)
+    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, PHOTOS, CAMERA, LISTEN)
 }
 
 data class AppInfo(val pkg: String, val label: String)
@@ -60,6 +61,7 @@ object Apps {
         Tiles.PHOTOS -> "Fotos"
         Tiles.TV -> "Fernsehen"
         Tiles.CAMERA -> "Kamera"
+        Tiles.LISTEN -> "Zuhören"
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"

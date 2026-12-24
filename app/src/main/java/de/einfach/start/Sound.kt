@@ -113,7 +113,10 @@ object Sound {
     @Suppress("DEPRECATION")
     fun useHearingAid(on: Boolean) {
         val a = adapter ?: return
-        if (!on) HearingAid.stop()
+        if (!on) {
+            HearingAid.stop()
+            Listen.stop()
+        }
         if (a.isEnabled == on) {
             hearingAidOn = on
             // Tapped again because the hearing aid was not found.

@@ -14,6 +14,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet); the hearing aid is connected again by itself
+- **"Zuhören"**: the tablet as a microphone near whoever speaks, without the noise around, in the hearing aid (music channel, full quality)
 - **Keyboard** of the tablet cover on or off with one button: off, its keys do nothing and the one on the screen appears
 - **Weather**: now and the next days; time, symbol and rain in columns above one temperature line, one tap for another day
 - **WhatsApp chats** as faces: one tap leads straight into the chat
@@ -51,6 +52,7 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
   112 are not dialled from the tablet; it says to use the telephone. While signed in, processor and Wi-Fi stay awake,
   which costs battery. The login stays on the device, outside the layout file.
 - The telephone library (Linphone) is GPLv3 or commercial: whoever passes the app on has to publish it under GPLv3 or buy a licence.
+- The noise reduction is RNNoise 0.2 (BSD licence, `app/src/main/cpp/rnnoise/COPYING`).
 - Android has no official way to switch the hotspot. `setup.sh` unlocks the internal one with a developer setting
   (`hidden_api_blacklist_exemptions`, this one class only). It works up to Android 15 and is gone after a factory
   reset; run `setup.sh` again then. If a phone refuses, the button opens the hotspot settings page.

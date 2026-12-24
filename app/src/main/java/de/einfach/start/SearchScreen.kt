@@ -152,6 +152,7 @@ private fun local(context: Context, where: Where, words: String): List<Hit> {
             when (it) {
                 Tiles.DIAL, Tiles.RECENT -> Phone.possible(context)
                 Tiles.HOTSPOT -> Phone.cellular(context)
+                Tiles.LISTEN -> "hearing" in Config.now.bar
                 else -> true
             }
         }

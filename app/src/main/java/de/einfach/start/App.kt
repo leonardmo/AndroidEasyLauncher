@@ -36,5 +36,6 @@ class App : Application() {
         Hotspot.init(this)
         Phone.init(this)
         Landline.init(this)
+        Listen.init(this)
     }
 }

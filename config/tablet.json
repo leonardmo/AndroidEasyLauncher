@@ -1,15 +1,16 @@
 {
   "device": "tablet",
-  "columns": 4,
+  "columns": 5,
   "messages": "list",
   "landline": true,
   "bar": ["hearing", "speaker", "quieter", "louder", "keyboard", "close", "start", "back"],
   "tiles": [
-    "@people",
+    { "id": "@people", "wide": true },
     "com.whatsapp",
     "@weather",
     "@tv",
     "@search",
+    "@listen",
     "@photos",
     "com.openai.chatgpt",
     "@all"

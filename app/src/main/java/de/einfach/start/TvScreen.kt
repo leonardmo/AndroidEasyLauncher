@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +80,7 @@ fun FilmsScreen(show: Show) {
     var attempt by remember { mutableIntStateOf(0) }
     val films by produceState<Result<List<Film>>?>(null, show, attempt) {
         value = null
-        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(Mediathek.search(show.search, onlyShow = true)) } }
+        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(Mediathek.episodes(show.search)) } }
     }
     val list = films?.getOrNull()
     if (show.newest && !list.isNullOrEmpty()) {
@@ -89,14 +93,18 @@ fun FilmsScreen(show: Show) {
         Title(show.name)
         when {
             films == null -> Info("Wird geladen …")
-            list == null -> {
-                Info(if (Device.online) "Das hat nicht geklappt." else "Kein Internet.")
-                BigButton("Noch einmal versuchen", Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth(), color = Green) { attempt++ }
-            }
+            list == null -> FilmsFailed { attempt++ }
             list.isEmpty() -> Info("Zurzeit gibt es keine Folgen.")
             else -> PagedGrid(list, 4, 2, 1, 4) { f, m -> FilmCard(f, m, withShow = false) }
         }
     }
+}
+
+/** Tells apart whether the internet is missing or only the list of films. */
+@Composable
+fun FilmsFailed(onRetry: () -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+    Info(if (Device.online) "Die Filme sind gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal." else "Kein Internet. Ohne Internet gibt es keine Filme.")
+    BigButton("Noch einmal versuchen", Modifier.widthIn(max = 420.dp).fillMaxWidth(), color = Green, onClick = onRetry)
 }
 
 /** Title, then programme, day and length. Everywhere the same, in lists and in the search. */
@@ -143,7 +151,7 @@ private fun Player(
         delay(20_000)
         if (state == TvState.Loading) state = TvState.Failed
     }
-    Box(modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black), Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(if (Nav.full) 0.dp else 24.dp)).background(Color.Black), Alignment.Center) {
         if (visible && state != TvState.Failed) key(url, attempt) {
             AndroidView(
                 factory = { c: Context ->
@@ -179,6 +187,35 @@ private fun Player(
     }
 }
 
+/**
+ * The picture with its name above and its buttons below. "Vergrößern" leaves only the picture and [large] with the volume;
+ * these stand beside or below the picture, wherever it leaves room, and never disappear. [player] keeps its place
+ * in both, otherwise the film would start anew.
+ */
+@Composable
+private fun Watching(name: String, large: @Composable (Modifier, Boolean) -> Unit, player: @Composable (Modifier) -> Unit, small: @Composable () -> Unit) {
+    val full = Nav.full
+    val beside = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp * 1.9f } // phones; not exact, as it may leave out system bars
+    val buttons = @Composable { m: Modifier ->
+        BigButton("Verkleinern", m, R.drawable.ic_smaller, size = 22, above = beside) { Nav.full = false }
+        large(m, beside)
+        BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
+        BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
+    }
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (full) 6.dp else 10.dp)) {
+        if (!full) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            FitText(name, if (narrow()) 24 else 28, lines = 2, modifier = Modifier.weight(1f))
+            BigButton("Vergrößern", Modifier.weight(if (narrow()) 0.9f else 0.35f), R.drawable.ic_larger, size = 22, above = narrow()) { Nav.full = true }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            player(Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null) { Nav.full = !Nav.full })
+            if (full && beside) Column(Modifier.width(132.dp), Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f).fillMaxWidth()) }
+        }
+        if (!full) small()
+        else if (!beside) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
+    }
+}
+
 /** Live television inside the launcher, so the bottom bar with hearing aid and volume stays in reach. */
 @Composable
 fun LiveScreen(selected: Int) {
@@ -187,13 +224,14 @@ fun LiveScreen(selected: Int) {
     // The broadcasters' own public streams (free, viewable in Germany); if one moves, change it in the config.
     val channels = Config.now.channels
     val channel = channels.getOrNull(selected) ?: return Info("Keine Sender eingetragen.")
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-        Player(channel.name, channel.stream, attempt, Modifier.weight(1f).fillMaxWidth(), { attempt++ }, { attempt++ }, {}) {
+    Watching(channel.name, { _, _ -> }, { m ->
+        Player(channel.name, channel.stream, attempt, m, { attempt++ }, { attempt++ }, {}) {
             BigButton("In der App ansehen", Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                 val link = Intent(Intent.ACTION_VIEW, Uri.parse(channel.page)).setPackage(channel.app)
                 if (!Apps.start(context, link)) Nav.go(Screen.Missing(channel.app))
             }
         }
+    }) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             channels.forEachIndexed { i, c -> Choice(c.name, null, R.drawable.ic_tv, i == selected, Modifier.weight(1f)) { Nav.replace(Screen.Live(i)) } }
         }
@@ -226,12 +264,18 @@ fun FilmScreen(f: Film) {
         at = (at + seconds * 1000).coerceIn(0, (length - 1000).coerceAtLeast(0))
         v.seekTo(at)
     }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
-        FitText(f.title, if (narrow()) 24 else 28, lines = if (narrow()) 2 else 1, modifier = Modifier.fillMaxWidth())
+    val pause = @Composable { m: Modifier, above: Boolean ->
+        BigButton(if (playing) "Pause" else "Weiter", m, if (playing) R.drawable.ic_pause else R.drawable.ic_play, Green, view != null, size = 24, above = above) {
+            view?.let { if (it.isPlaying) it.pause() else it.start() }
+            playing = view?.isPlaying == true
+        }
+    }
+    Watching(f.title, pause, { m ->
         Player(
-            f.title, f.url, attempt, Modifier.weight(1f).fillMaxWidth(), { attempt++ }, { Nav.back() }, { view = it },
+            f.title, f.url, attempt, m, { attempt++ }, { Nav.full = false; Nav.back() }, { view = it },
             startAt = { Mediathek.position(context, f) },
         )
+    }) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(Modifier.weight(1f).height(14.dp).panel(7.dp)) {
                 Box(Modifier.fillMaxWidth(if (length > 0) at.toFloat() / length else 0f).fillMaxHeight().background(TvColor))
@@ -242,10 +286,7 @@ fun FilmScreen(f: Film) {
             val m = Modifier.weight(1f).heightIn(max = 84.dp)
             val ready = view != null
             BigButton("Rückwärts", m, R.drawable.ic_rewind, enabled = ready, size = 22, above = narrow()) { jump(-30) }
-            BigButton(if (playing) "Pause" else "Weiter", m, if (playing) R.drawable.ic_pause else R.drawable.ic_play, Green, ready, size = 24, above = narrow()) {
-                view?.let { if (it.isPlaying) it.pause() else it.start() }
-                playing = view?.isPlaying == true
-            }
+            pause(m, narrow())
             BigButton("Vorwärts", m, R.drawable.ic_forward, enabled = ready, size = 22, above = narrow()) { jump(30) }
         }
     }

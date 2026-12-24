@@ -16,8 +16,23 @@ data class Film(val title: String, val show: String, val channel: String, val da
  * mediathekviewweb.de. The films themselves come straight from the broadcasters. Only the search words are sent.
  */
 object Mediathek {
-    /** Null if there is no connection. Blocking. */
-    fun search(words: String, onlyShow: Boolean = false): List<Film>? = runCatching {
+    /** The latest episodes of one programme. Null if the index cannot be reached. Blocking. */
+    fun episodes(show: String): List<Film>? = ask(show, onlyShow = true, size = 80)
+
+    /** Best match first, wrong letters forgiven. Null if the index cannot be reached. Blocking. */
+    fun search(words: String): List<Film>? {
+        val exact = ask(words, size = 300) ?: return null
+        if (exact.isNotEmpty()) return ranked(words, exact)
+        return Search.guesses(words).asSequence()
+            .map { guess -> ask(guess, size = 1000).orEmpty().filter { Search.matches(words, "${it.show} ${it.title}") } }
+            .firstOrNull { it.isNotEmpty() }?.let { ranked(words, it) }.orEmpty()
+    }
+
+    /** Programmes and films of that name first, then those that only mention it; the newest first within each. */
+    fun ranked(words: String, films: List<Film>): List<Film> =
+        films.sortedWith(compareBy<Film> { minOf(Search.rank(words, it.show), Search.rank(words, it.title)) }.thenByDescending { it.day }).take(80)
+
+    private fun ask(words: String, onlyShow: Boolean = false, size: Int): List<Film>? = runCatching {
         val c = URL("https://mediathekviewweb.de/api/query").openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 15_000
@@ -25,16 +40,16 @@ object Mediathek {
         c.doOutput = true
         c.setRequestProperty("Content-Type", "text/plain")
         try {
-            c.outputStream.use { it.write(query(words, onlyShow).toString().toByteArray()) }
+            c.outputStream.use { it.write(query(words, onlyShow, size).toString().toByteArray()) }
             parse(JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
         } finally {
             c.disconnect()
         }
     }.getOrNull()
 
-    private fun query(words: String, onlyShow: Boolean) = JSONObject()
+    private fun query(words: String, onlyShow: Boolean, size: Int) = JSONObject()
         .put("queries", JSONArray().put(JSONObject().put("fields", JSONArray(if (onlyShow) listOf("topic") else listOf("title", "topic"))).put("query", words)))
-        .put("sortBy", "timestamp").put("sortOrder", "desc").put("future", false).put("offset", 0).put("size", 80)
+        .put("sortBy", "timestamp").put("sortOrder", "desc").put("future", false).put("offset", 0).put("size", size)
         .put("duration_min", 8 * 60) // no trailers and snippets
 
     fun parse(answer: JSONObject): List<Film> {

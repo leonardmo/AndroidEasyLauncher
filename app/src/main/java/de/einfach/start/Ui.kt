@@ -209,7 +209,7 @@ fun VolumeLevel(modifier: Modifier = Modifier) {
 
 /** On the phone house, arrow and loudspeaker stand alone, as large as possible: everybody knows them. */
 @Composable
-private fun BarButton(
+fun BarButton(
     text: String, icon: Int, modifier: Modifier, enabled: Boolean = true, strong: Boolean = false,
     color: Color = Blue, word: Boolean = true, onClick: () -> Unit,
 ) {

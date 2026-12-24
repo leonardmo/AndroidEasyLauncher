@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -120,15 +121,16 @@ private fun Hits(context: Context, where: Where, words: String) {
     }
     // Null while looking. Waits until she has stopped typing.
     var films by remember { mutableStateOf<List<Film>?>(emptyList()) }
-    var offline by remember { mutableStateOf(false) }
-    LaunchedEffect(where, words) {
-        offline = false
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(where, words, attempt) {
+        failed = false
         films = emptyList()
         if (words.length < 3 || (where != Where.Films && where != Where.Everything)) return@LaunchedEffect
         films = null
         delay(600)
         val found = withContext(Dispatchers.IO) { Mediathek.search(words) }
-        offline = found == null
+        failed = found == null
         films = found.orEmpty()
     }
     val hits = near + films.orEmpty().map(Hit::Video)
@@ -137,10 +139,16 @@ private fun Hits(context: Context, where: Where, words: String) {
         hits.isNotEmpty() -> {
             // Above the keyboard there is room for the best answers only, without buttons to turn pages.
             val typing = typing()
-            PagedGrid(if (typing) hits.take(if (narrow()) 2 else 4) else hits, 4, if (typing) 1 else 2, 1, if (typing) 2 else 3) { hit, m -> HitCard(context, hit, m) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) {
+                    PagedGrid(if (typing) hits.take(if (narrow()) 2 else 4) else hits, 4, if (typing) 1 else 2, 1, if (typing) 2 else 3) { hit, m -> HitCard(context, hit, m) }
+                }
+                // People and apps were found, but the films are missing.
+                if (failed && !typing) FilmsFailed { attempt++ }
+            }
         }
         films == null -> Info("Suche läuft …")
-        offline -> Info("Kein Internet.")
+        failed -> FilmsFailed { attempt++ }
         else -> Info("Nichts gefunden.")
     }
 }

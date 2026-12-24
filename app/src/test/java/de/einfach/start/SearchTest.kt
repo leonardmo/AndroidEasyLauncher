@@ -15,6 +15,8 @@ class SearchTest {
         assertTrue(Search.matches("Mler", "Müler"))
         assertTrue(Search.matches("Bitte rufe Erika an", "Erika Müller"))
         assertTrue(Search.matches("Öffne WhatsApp", "WhatsApp"))
+        assertTrue(Search.matches("Tatrot", "Tatort"))
+        assertTrue(Search.matches("Rosenheimcops", "Die Rosenheim-Cops"))
         assertFalse(Search.matches("Max", "Erika Müller"))
         assertFalse(Search.matches("Erika Schmidt", "Erika Müller"))
         assertFalse(Search.matches("", "Erika Müller"))
@@ -23,6 +25,26 @@ class SearchTest {
     @Test fun keepsFilmTitlesButDropsChatter() {
         assertEquals("Die Rosenheim-Cops", Search.essence("Ich möchte Die Rosenheim-Cops sehen"))
         assertEquals("anrufen", Search.essence("anrufen"))
+    }
+
+    @Test fun guessesReachTheRightWord() {
+        // The index finds beginnings of words only.
+        fun reaches(typed: String, right: String) = Search.guesses(typed).any { g ->
+            g.split(" ").all { stem -> right.lowercase().split(" ", "-").any { it.startsWith(stem) } }
+        } && Search.matches(typed, right)
+        assertTrue(reaches("Tatrot", "Tatort"))
+        assertTrue(reaches("Strum der Liebe", "Sturm der Liebe"))
+        assertTrue(reaches("Kuchenschlacht", "Die Küchenschlacht"))
+        assertTrue(reaches("Rosenheimcops", "Die Rosenheim-Cops"))
+    }
+
+    @Test fun bestNameFirstThenNewest() {
+        fun film(show: String, title: String, day: Int) = Film(title, show, "ARD", java.time.LocalDate.of(2026, 1, day), 90, "https://x.example/$day")
+        val films = listOf(
+            film("Landesschau", "Neues vom Tatort Eifel", 9), film("Tatort", "Alt", 1), film("Tatort", "Neu", 5),
+            film("Tatort aus Österreich", "Wien", 7), film("Filme", "Der Tatort", 3),
+        )
+        assertEquals(listOf(5, 3, 1, 9, 7), Mediathek.ranked("tatort", films).map { it.day.dayOfMonth })
     }
 
     private fun entry(title: String, channel: String = "ZDF", hd: String = "https://x.example/hd.mp4") =

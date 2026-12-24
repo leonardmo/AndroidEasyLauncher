@@ -1,12 +1,14 @@
 package de.einfach.start
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowInsets as SystemInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,10 +21,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -60,11 +66,14 @@ object Nav {
     val current get() = stack.last()
     val atHome get() = stack.size == 1
 
-    fun go(s: Screen) { stack.add(s) }
-    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** A film fills the whole screen. "Zurück" only makes it small again. */
+    var full by mutableStateOf(false)
+
+    fun go(s: Screen) { full = false; stack.add(s) }
+    fun back() { if (full) full = false else if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
-    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun home() { full = false; while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -74,6 +83,7 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
+            LaunchedEffect(Nav.full) { fillScreen(Nav.full) }
             LaunchedEffect(Unit) {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
@@ -104,6 +114,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Films are wide, so the phone turns its picture too, even if turning is switched off. */
+    private fun fillScreen(on: Boolean) {
+        requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        window.insetsController?.apply {
+            systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) hide(SystemInsets.Type.systemBars()) else show(SystemInsets.Type.systemBars())
+        }
+        if (!on) hideSystemBar()
+    }
+
     private fun front(now: Boolean) {
         HomeButton.launcherVisible = now
         BarService.instance?.update() ?: HomeButton.refresh(this)
@@ -131,8 +151,8 @@ private fun StartApp() {
         BackHandler { Nav.back() }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         LaunchedEffect(typing) { BarService.typing = typing }
-        Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding()) {
-            Box(Modifier.weight(1f).padding(horizontal = if (narrow()) 12.dp else 20.dp, vertical = if (narrow()) 8.dp else 12.dp)) {
+        Column(Modifier.fillMaxSize().then(if (Nav.full) Modifier.background(Color.Black) else Modifier.backdrop()).safeDrawingPadding()) {
+            Box(Modifier.weight(1f).padding(horizontal = if (Nav.full) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.full) 4.dp else if (narrow()) 8.dp else 12.dp)) {
                 val screen = Nav.current
                 key(screen::class) {
                     when (screen) {
@@ -162,7 +182,7 @@ private fun StartApp() {
                 }
                 VolumeLevel(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth())
             }
-            if (!typing) BottomBar()
+            if (!typing && !Nav.full) BottomBar()
         }
     }
 }

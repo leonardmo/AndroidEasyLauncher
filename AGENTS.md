@@ -12,6 +12,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Layout.kt`, `Config.kt` | Meaning of the config; loading, live reload, saving |
 | `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
+| `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Hotspot.kt`, `Sound.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, messages, bar over other apps, closing all apps, TeamViewer |
 | `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `dev/` (emulators, UI driver) |

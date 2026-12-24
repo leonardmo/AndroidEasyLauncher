@@ -17,17 +17,20 @@ import java.time.LocalDateTime
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
-data class DayPart(val name: String, val temp: Int, val code: Int, val rain: Int)
+data class HourForecast(val time: LocalDateTime, val temp: Int, val code: Int, val isDay: Boolean, val rain: Int)
 data class DayForecast(val date: LocalDate, val code: Int, val max: Int, val min: Int, val rain: Int)
 data class Forecast(
     val place: Place, val temp: Int, val code: Int, val isDay: Boolean,
-    val parts: List<DayPart>, val days: List<DayForecast>, val loadedAt: Long,
-)
+    val hours: List<HourForecast>, val days: List<DayForecast>, val loadedAt: Long,
+) {
+    /** The next 24 full hours; the hour that is already running is what [temp] and [code] say. */
+    fun next24(now: LocalDateTime) = hours.filter { it.time.isAfter(now) }.take(24)
+}
 
 /** Forecast from open-meteo.com: free, no account, no key. Only the chosen town is sent. */
 object Weather {
     private val io = Executors.newSingleThreadExecutor()
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     var forecast by mutableStateOf<Forecast?>(null); private set
     var failed by mutableStateOf(false); private set
@@ -77,35 +80,29 @@ object Weather {
         }
     }
 
-    private fun load(p: Place): Forecast {
-        val json = get(
+    private fun load(p: Place) = parse(
+        get(
             "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
                 "&current=temperature_2m,weather_code,is_day" +
-                "&hourly=temperature_2m,weather_code,precipitation_probability" +
+                "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                 "&timezone=auto&forecast_days=6",
-        )
-        val cur = json.getJSONObject("current")
-        val h = json.getJSONObject("hourly")
-        val now = LocalDateTime.parse(cur.getString("time"))
-        val today = now.toLocalDate()
+        ),
+        p, SystemClock.elapsedRealtime(),
+    )
 
-        // The next four parts of the day that are not over yet.
-        val parts = listOf(0L, 1L).flatMap { d ->
-            listOf("Morgen" to 8, "Mittag" to 13, "Nachmittag" to 16, "Abend" to 20).map { (n, hour) ->
-                Triple(d, n, hour)
-            }
-        }.filter { (d, _, hour) -> d > 0 || hour >= now.hour }.take(4).map { (d, n, hour) ->
-            val i = (d * 24 + hour).toInt()
-            val name = when {
-                d == 0L && n == "Morgen" -> "Heute früh"
-                d == 0L -> "Heute $n"
-                n == "Morgen" -> "Morgen früh"
-                else -> "Morgen $n"
-            }
-            DayPart(
-                name, h.getJSONArray("temperature_2m").getDouble(i).roundToInt(),
+    fun parse(json: JSONObject, p: Place, loadedAt: Long): Forecast {
+        val cur = json.getJSONObject("current")
+        val today = LocalDateTime.parse(cur.getString("time")).toLocalDate()
+
+        val h = json.getJSONObject("hourly")
+        val times = h.getJSONArray("time")
+        val hours = List(times.length()) { i ->
+            HourForecast(
+                LocalDateTime.parse(times.getString(i)),
+                h.getJSONArray("temperature_2m").getDouble(i).roundToInt(),
                 h.getJSONArray("weather_code").getInt(i),
+                h.getJSONArray("is_day").getInt(i) == 1,
                 h.getJSONArray("precipitation_probability").optInt(i, 0),
             )
         }
@@ -122,7 +119,7 @@ object Weather {
         }.filter { !it.date.isBefore(today) }
         return Forecast(
             p, cur.getDouble("temperature_2m").roundToInt(), cur.getInt("weather_code"),
-            cur.getInt("is_day") == 1, parts, days, SystemClock.elapsedRealtime(),
+            cur.getInt("is_day") == 1, hours, days, loadedAt,
         )
     }
 
@@ -152,11 +149,11 @@ object Weather {
     fun advice(f: Forecast): String? {
         val today = f.days.firstOrNull() ?: return null
         return when {
-            today.code in 95..99 -> "Heute sind Gewitter möglich."
-            today.code in 71..77 || today.code in 85..86 -> "Heute kann es schneien. Vorsicht, glatt!"
-            today.min <= 0 -> "Heute gibt es Frost. Vorsicht, es kann glatt sein!"
-            today.rain >= 50 -> "Heute bitte einen Regenschirm mitnehmen."
-            today.max >= 30 -> "Heute wird es heiß. Bitte viel trinken!"
+            today.code in 95..99 -> "Heute Gewitter möglich"
+            today.code in 71..77 || today.code in 85..86 -> "Heute Schnee, Vorsicht glatt!"
+            today.min <= 0 -> "Heute Frost, Vorsicht glatt!"
+            today.rain >= 50 -> "Heute Regenschirm mitnehmen"
+            today.max >= 30 -> "Heute heiß, bitte viel trinken!"
             else -> null
         }
     }

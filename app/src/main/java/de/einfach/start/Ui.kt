@@ -251,7 +251,7 @@ private fun SoundButton(hearing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun Choice(text: String, note: String?, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
         fill = if (active) Green else pale(Slate), ink = if (active) Color.White else Ink,
@@ -260,8 +260,10 @@ private fun Choice(text: String, note: String?, icon: Int, active: Boolean, modi
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(icon), null, Modifier.size(34.dp))
-            Spacer(Modifier.width(10.dp))
+            if (icon != null) {
+                Icon(painterResource(icon), null, Modifier.size(34.dp))
+                Spacer(Modifier.width(10.dp))
+            }
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(text, 24)
                 if (note != null) FitText(note, 17, FontWeight.Normal)

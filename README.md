@@ -13,7 +13,8 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
-- Live TV, weather, photos, WhatsApp, ZDF, ARD, ChatGPT
+- **Weather**: now, hour by hour for the next 24 hours, and the next days
+- Live TV, photos, WhatsApp, ZDF, ARD, ChatGPT
 - The same button bar at the bottom of every app
 - **Close all apps** with one tap, from every page and every app
 - **Layout from a file** that can be changed while the app runs: [docs/config.md](docs/config.md)

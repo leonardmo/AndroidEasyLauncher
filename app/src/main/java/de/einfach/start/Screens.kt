@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 
 // ---------- One message ----------
@@ -233,76 +230,6 @@ fun PersonScreen(p: Person) {
     } else Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) { picture(320) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) { buttons(104) }
-    }
-}
-
-// ---------- Weather ----------
-
-@Composable
-fun WeatherScreen() {
-    val f = Weather.forecast
-    Column(Modifier.fillMaxSize()) {
-        if (f == null) {
-            Title("Wetter")
-            Info(
-                when {
-                    Config.now.place == null -> "Der Ort fehlt noch. Ein Helfer kann ihn in den Einstellungen eintragen."
-                    Weather.failed -> "Das Wetter konnte nicht geladen werden. Bitte später noch einmal versuchen."
-                    else -> "Wetter wird geladen …"
-                },
-            )
-            if (Config.now.place != null && Weather.failed) {
-                BigButton("Noch einmal versuchen", Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth()) { Weather.refresh(true) }
-            }
-            return@Column
-        }
-        val big = if (narrow()) 44 else 72
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (narrow()) 10.dp else 20.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            Text(Weather.symbol(f.code, f.isDay), fontSize = big.sp, lineHeight = (big * 1.17f).sp)
-            Text("${f.temp} °C", color = Ink, fontSize = (big * 0.88f).sp, lineHeight = big.sp, fontWeight = FontWeight.Bold)
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(Weather.words(f.code), color = Ink, fontSize = if (narrow()) 24.sp else 32.sp, lineHeight = if (narrow()) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
-                Text("Jetzt in ${f.place.name}", color = Ink, fontSize = 22.sp, lineHeight = 28.sp)
-            }
-        }
-        Weather.advice(f)?.let {
-            Text(
-                it, Modifier.padding(vertical = 8.dp).fillMaxWidth().background(Color(0xFFFFE9A8), RoundedCornerShape(24.dp)).padding(14.dp),
-                color = Ink, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        val days = f.days.drop(1).take(if (narrow()) 4 else 5).map { d ->
-            val name = if (d.date == LocalDate.now().plusDays(1)) "Morgen"
-            else d.date.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.GERMANY)
-            Cell(name, d.code, "${d.min} bis ${d.max} °C", d.rain)
-        }
-        val parts = f.parts.map { Cell(it.name, it.code, "${it.temp} °C", it.rain) }
-        val lines = if (narrow()) parts.chunked(2) + days.chunked(2) else listOf(parts, days)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
-            lines.forEach { line ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    line.forEach { WeatherCell(it, Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-private class Cell(val name: String, val code: Int, val temp: String, val rain: Int)
-
-@Composable
-private fun WeatherCell(c: Cell, modifier: Modifier) {
-    val box = modifier.fillMaxHeight().panel(24.dp).padding(8.dp)
-    if (narrow()) Column(box, Arrangement.Center, Alignment.CenterHorizontally) {
-        FitText(c.name, 19)
-        FitText("${Weather.symbol(c.code)} ${c.temp}", 21)
-        FitText("Regen ${c.rain} %", 16, FontWeight.Normal)
-    } else Column(box, Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-        FitText(c.name, 23)
-        Text(Weather.symbol(c.code), fontSize = 38.sp, lineHeight = 44.sp)
-        FitText(c.temp, 25)
-        FitText("Regen ${c.rain} %", 18, FontWeight.Normal)
     }
 }
 

@@ -105,12 +105,14 @@ private fun Header() {
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
                 Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    RemoteSign()
                     LandlineSign()
                     Battery()
                 }
             } else {
                 Box(Modifier.weight(1f)) { FitText(dateFormat.format(Device.now), 30, align = TextAlign.Start) }
                 offline(Modifier)
+                RemoteSign()
                 LandlineSign()
                 Battery()
             }

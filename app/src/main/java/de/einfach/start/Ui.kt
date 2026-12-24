@@ -347,19 +347,31 @@ fun Card(modifier: Modifier = Modifier, tone: Color? = null, onClick: () -> Unit
     PanelButton(onClick, modifier, fill = tone?.let(::pale) ?: Surface, content = content)
 }
 
-/** Small beside the battery: a green handset while the landline can be reached, otherwise red and in words. */
+/** Small beside the battery: whether the landline can be reached. */
 @Composable
-fun LandlineSign(modifier: Modifier = Modifier) {
-    if (!Phone.landline(LocalContext.current)) return
+fun LandlineSign() {
+    if (Phone.landline(LocalContext.current)) Sign(R.drawable.ic_call, Landline.online, "Telefon verbunden", "Kein Telefon")
+}
+
+/** The same for the helper: whether TeamViewer would let them in. */
+@Composable
+fun RemoteSign() {
+    val context = LocalContext.current
+    if (remember(Device.visits) { RemoteHelp.installed(context) }) Sign(R.drawable.ic_remote, RemoteHelp.ready && Device.online, "Fernhilfe bereit", "Keine Fernhilfe")
+}
+
+/** Green while it works, otherwise red and in words. */
+@Composable
+private fun Sign(icon: Int, works: Boolean, good: String, bad: String) {
     var lost by remember { mutableStateOf(false) }
-    LaunchedEffect(Landline.online) {
-        if (!Landline.online) delay(15_000) // signing in again takes a moment and is no news
-        lost = !Landline.online
+    LaunchedEffect(works) {
+        if (!works) delay(15_000) // connecting again takes a moment and is no news
+        lost = !works
     }
-    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        // Without internet the header already says so.
-        if (lost && Device.online) FitText("Kein Telefon", 18, color = Red)
-        Icon(painterResource(R.drawable.ic_call), if (lost) "Telefon nicht verbunden" else "Telefon verbunden", Modifier.size(30.dp), tint = if (lost) Red else Green)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Without internet the header already says so. The phone has no room for words beside the battery.
+        if (lost && Device.online && !narrow()) FitText(bad, 18, color = Red)
+        Icon(painterResource(icon), if (lost) bad else good, Modifier.size(30.dp), tint = if (lost) Red else Green)
     }
 }
 

@@ -103,6 +103,7 @@ class NoticeService : NotificationListenerService() {
         Notices.all = active.mapNotNull(::read)
             .sortedWith(compareByDescending<Notice> { it.isCall }.thenByDescending { it.time })
         HomeButton.onNotices(this)
+        RemoteHelp.onNotices(active)
         val talking = { n: StatusBarNotification ->
             n.packageName == Tiles.WHATSAPP && n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0) == Notification.CallStyle.CALL_TYPE_ONGOING
         }

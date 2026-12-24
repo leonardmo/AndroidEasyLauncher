@@ -174,6 +174,7 @@ private fun AssistantKey() {
         scope.launch { state = withContext(Dispatchers.IO) { Ai.check() } }
     }
     Small("Einfache Sätze gehen immer. Für freie Sätze braucht es einen Schlüssel von openrouter.ai; das Ausgabenlimit wird dort gesetzt.")
+    state?.let { Small(it) }
     if (there) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Small("✓  Schlüssel gespeichert")
         TextButton(::check) { Small("Prüfen") }
@@ -182,7 +183,6 @@ private fun AssistantKey() {
         OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, label = { Text("Schlüssel (sk-or-…)") }, visualTransformation = PasswordVisualTransformation())
         TextButton({ Ai.key = text; text = ""; there = Ai.ready; check() }, enabled = text.trim().length > 20) { Small("Speichern") }
     }
-    state?.let { Small(it) }
 }
 
 @Composable

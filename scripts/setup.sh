@@ -36,6 +36,9 @@ on shell cmd overlay enable-exclusive --category com.android.internal.systemui.n
 # Our keyboard: large words, "Sprechen" in every app. Android's own one stays installed; back to it: Android's settings, keyboards.
 on shell ime enable $APP/.TypingService >/dev/null
 on shell ime set $APP/.TypingService >/dev/null
+# A key of an attached keyboard that is held down repeats only after 1.5 seconds (Android: 0.4), and more slowly.
+on shell settings put secure key_repeat_timeout 1500
+on shell settings put secure key_repeat_delay 100
 # The bar is an accessibility service; keep any others (e.g. TeamViewer's) switched on.
 BAR=$APP/$APP.BarService
 CUR=$(on shell settings get secure enabled_accessibility_services | tr -d '\r')

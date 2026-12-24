@@ -139,8 +139,8 @@ fun SettingsScreen() {
         Small(
             when {
                 !RemoteHelp.installed(context) -> "TeamViewer Host ist nicht installiert."
-                RemoteHelp.running -> "✓  TeamViewer Host läuft und wird aktiv gehalten."
-                else -> "✗  TeamViewer Host läuft nicht."
+                RemoteHelp.ready -> "✓  TeamViewer Host läuft und wird aktiv gehalten."
+                else -> "✗  TeamViewer Host wartet nicht auf Verbindungen. Die App versucht jede Minute, es neu zu starten."
             },
         )
         TextButton({ if (!Apps.launch(context, RemoteHelp.HOST)) Nav.go(Screen.Missing(RemoteHelp.HOST)) }) { Small("TeamViewer Host öffnen") }

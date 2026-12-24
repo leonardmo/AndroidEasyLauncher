@@ -79,6 +79,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
 - Websites are for reading: no downloads, other apps, windows or permissions. No website's script may run in the article page
   (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.
+- "Keine Fernhilfe" means that TeamViewer's lasting notification is missing for 15 seconds. `RemoteHelp.kt` then connects anew, which makes
+  TeamViewer wait and show it again. Test with `scripts/dev/fake-teamviewer/`; `adb logcat -s RemoteHelp` shows every try.
 - Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.
 
 ## Checking

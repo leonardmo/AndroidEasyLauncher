@@ -12,7 +12,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Layout.kt`, `Config.kt` | Meaning of the config; loading, live reload, saving |
 | `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
-| `CallMenu.kt` | "Anrufen", the one calling page (favourites, recent, all by last name, search), and the page of one person |
+| `CallMenu.kt` | "Anrufen", the one calling page (favourites, recent, all by first letter, search), and the page of one person |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |

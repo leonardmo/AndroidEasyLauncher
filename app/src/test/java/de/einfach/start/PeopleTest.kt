@@ -9,19 +9,27 @@ class PeopleTest {
     private fun person(name: String, family: String? = null, number: String? = null) =
         Person(name.hashCode().toLong(), name, null, null, null, null, number, last = lastName(name, family))
 
-    @Test fun lettersGoByTheLastName() {
-        assertEquals('M', person("Erika Muster").letter)
-        assertEquals('O', person("Max Öttinger").letter)
-        assertEquals('T', person("Taxi").letter)
-        assertEquals('M', person("Muster, Erika").letter)
-        assertEquals('M', person("Erika Muster (Arbeit) 2").letter)
-        assertEquals('#', person("+49 30 123456").letter)
+    @Test fun lettersAreFirstAndLastName() {
+        fun letters(name: String, family: String? = null) = person(name, family).letters
+        assertEquals(setOf('E', 'M'), letters("Erika Muster"))
+        assertEquals(setOf('M', 'O'), letters("Max Öttinger"))
+        assertEquals(setOf('T'), letters("Taxi"))
+        assertEquals(setOf('E', 'M'), letters("Muster, Erika"))
+        assertEquals(setOf('E', 'M'), letters("Erika Muster (Arbeit) 2"))
+        assertEquals(setOf('E', 'M'), letters("Erika Muster Schmidt", "Muster Schmidt"))
+        assertEquals(setOf('#'), letters("+49 30 123456"))
     }
 
-    @Test fun contactsKnowTheFamilyNameBest() {
-        assertEquals('M', person("Erika Muster Schmidt", "Muster Schmidt").letter)
+    @Test fun particlesDoNotCount() {
         assertEquals("Beispiel", lastName("Anna von der Beispiel", "von der Beispiel"))
         assertEquals("Von", lastName("Anna Von", "Von"))
+    }
+
+    @Test fun dialledNumbersAreRecognised() {
+        val p = person("Erika Muster", number = "+49 30 123456").copy(numbers = listOf("+49 30 123456", "0170 0000001"))
+        listOf("030", "030123456", "+4930123", "004930123", "123456").forEach { assertEquals(it, "+49 30 123456", p.dialled(it)) }
+        assertEquals("0170 0000001", p.dialled("0170"))
+        listOf("", "03", "031", "3456", "0301234567").forEach { assertEquals(it, null, p.dialled(it)) }
     }
 
     @Test fun favouritesAreAddedAndRemoved() {

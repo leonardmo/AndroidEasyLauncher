@@ -17,12 +17,32 @@ data class Person(
     val chatId: String? = null, val picture: ImageBitmap? = null,
     /** WhatsApp is usually on the mobile number, which need not be the one to call. */
     val mobile: String? = null,
-    /** What the letters in the calling menu go by. */
+    /** What everybody is sorted by. */
     val last: String = lastName(name),
+    /** All of them, to recognise the one being dialled. */
+    val numbers: List<String> = listOfNotNull(number),
 ) {
-    /** Umlauts belong to their vowel; whoever has no letter at all, such as a bare number, comes under "#". */
-    val letter: Char get() = Search.plain(last).firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+    val first: String get() = firstName(name)
+
+    /** The letters to find somebody under in the calling menu: first and last name. */
+    val letters: Set<Char> get() = setOf(letter(first), letter(last))
+
+    /** The number that begins with what has been dialled so far, or ends with it: at home nobody dials the area code. */
+    fun dialled(typed: String): String? {
+        val t = national(typed)
+        if (t.length < 3) return null
+        return numbers.firstOrNull { national(it).startsWith(t) } ?: numbers.firstOrNull { t.length >= 5 && t[0] != '0' && national(it).endsWith(t) }
+    }
 }
+
+/** +49 30 123, 0049 30 123 and 030 123 are the same number. */
+private fun national(number: String) = internationalNumber(number).let { if (it.startsWith("+49")) "0" + it.drop(3) else it }
+
+/** Umlauts belong to their vowel; whoever has no letter at all, such as a bare number, comes under "#". */
+fun letter(word: String) = Search.plain(word).firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+
+private fun firstName(name: String) =
+    name.substringAfter(',').ifBlank { name }.split(Regex("\\s+")).firstOrNull { it.firstOrNull()?.isLetter() == true } ?: name
 
 /** The family name from Contacts, otherwise the last word that is a name. "von der" does not count, as in a telephone book. */
 fun lastName(name: String, family: String? = null): String {
@@ -83,6 +103,7 @@ object People {
                             val n = c.getString(6)
                             val better = c.getInt(7) != 0 && main.add(id)
                             p.copy(
+                                numbers = p.numbers + listOfNotNull(n),
                                 number = if (p.number == null || better) n else p.number,
                                 mobile = p.mobile ?: n.takeIf { c.getInt(8) == PhoneRow.TYPE_MOBILE },
                             )
@@ -108,7 +129,7 @@ object People {
     fun callable(context: Context, names: List<String>?): Contacts {
         val found = load(context)
         val all = (if (Phone.cellular(context)) found.all.filter { it.number != null } else everybody(context))
-            .sortedWith(compareBy({ it.letter == '#' }, { Search.plain(it.last) }, { Search.plain(it.name) }))
+            .sortedWith(compareBy({ it.letters == setOf('#') }, { Search.plain(it.last) }, { Search.plain(it.name) }))
         val stars = found.favourites.map { it.id }.toSet()
         return Contacts(if (names == null) all.filter { it.id in stars } else chosen(names, all), all)
     }

@@ -50,7 +50,7 @@ enum class CallTab(val word: String, val icon: Int) {
 
 /**
  * The one page for calling, the same on phone and tablet: type a name, or favourites, recent calls and everybody by
- * the first letter of the last name. What is shown lives in the page itself, so "Zurück" from a person finds it again.
+ * the first letter of the first or last name. What is shown lives in the page itself, so "Zurück" from a person finds it again.
  */
 @Composable
 fun CallMenu(at: Screen.People) {
@@ -92,7 +92,7 @@ fun CallMenu(at: Screen.People) {
                 at.text.isNotBlank() -> key(at.text) {
                     val found = known.all.filter { Search.matches(at.text, it.name) }
                     if (found.isEmpty()) Info("Nichts gefunden.")
-                    else if (typing) Names(found.take(if (phone) 3 else 6), if (phone) 3 else 2, open)
+                    else if (typing) Names(found.take(if (phone) 3 else 6), if (phone) 3 else 2, onClick = open)
                     else Names(found, onClick = open)
                 }
                 tab == CallTab.Recent -> calls?.let { list ->
@@ -102,8 +102,8 @@ fun CallMenu(at: Screen.People) {
                     if (known.favourites.isEmpty()) Info("Noch keine Favoriten.") else key(tab) { Names(known.favourites, onClick = open) }
                 known.all.isEmpty() -> Info("Noch keine Kontakte vorhanden.")
                 // Few enough to see at once: no detour over the letters.
-                at.letter == null && known.all.size > (if (phone) 5 else 12) -> Letters(known.all.map { it.letter }.distinct()) { Nav.go(at.copy(tab = tab, letter = it)) }
-                else -> key(at.letter) { Names(known.all.filter { at.letter == null || it.letter == at.letter }, onClick = open) }
+                at.letter == null && known.all.size > (if (phone) 5 else 12) -> Letters(known.all.flatMap { it.letters }.distinct().sortedWith(compareBy({ it == '#' }, { it }))) { Nav.go(at.copy(tab = tab, letter = it)) }
+                else -> key(at.letter) { Names(known.all.filter { at.letter == null || at.letter in it.letters }, letter = at.letter, onClick = open) }
             }
         }
     }
@@ -137,8 +137,8 @@ private fun phoneRows(list: List<*>) = if (list.size > 5) 4 else 5
 
 /** People as names, large. The picture is only a small help, most have none. */
 @Composable
-fun Names(list: List<Person>, rows: Int? = null, onClick: (Person) -> Unit) = PagedGrid(list, 3, rows ?: 4, 1, rows ?: phoneRows(list)) { p, m ->
-    NameCard(m, { onClick(p) }, { Portrait(p, Modifier.size(52.dp), 26) }) { PersonName(p) }
+fun Names(list: List<Person>, rows: Int? = null, letter: Char? = null, onClick: (Person) -> Unit) = PagedGrid(list, 3, rows ?: 4, 1, rows ?: phoneRows(list)) { p, m ->
+    NameCard(m, { onClick(p) }, { Portrait(p, Modifier.size(52.dp), 26) }) { PersonName(p, letter) }
 }
 
 @Composable
@@ -150,13 +150,16 @@ private fun NameCard(modifier: Modifier, onClick: () -> Unit, symbol: @Composabl
         }
     }
 
-/** The last name is bold, because that is what the letters go by. */
+/** After tapping a letter, the name it found is bold: the first, the last or both. */
 @Composable
-private fun PersonName(p: Person, size: Int = 28) {
-    val from = p.name.lastIndexOf(p.last)
+private fun PersonName(p: Person, letter: Char?, size: Int = 28) {
     val text = buildAnnotatedString {
         append(p.name)
-        if (from >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), from, from + p.last.length)
+        fun bold(from: Int, length: Int) { if (from >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), from, from + length) }
+        if (letter == null) bold(0, p.name.length) else {
+            if (letter(p.first) == letter) bold(p.name.indexOf(p.first), p.first.length)
+            if (letter(p.last) == letter) bold(p.name.lastIndexOf(p.last), p.last.length)
+        }
     }
     Text(
         text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = size.sp, lineHeight = (size * 1.2f).sp,

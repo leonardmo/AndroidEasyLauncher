@@ -71,7 +71,7 @@ class BarService : AccessibilityService() {
     /** Takes everything off before the screen can come back on with the lock screen. */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            closer.refuse()
+            refuseQuestion()
             update()
         }
     }
@@ -108,11 +108,17 @@ class BarService : AccessibilityService() {
     private val closer = CloseApps(this)
 
     fun closeApps() { launch { closer.run() } }
+    fun report() = Report.start(this)
 
     /** Goes on while other apps are in front. */
     fun launch(what: suspend CoroutineScope.() -> Unit) = scope.launch(block = what)
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkg = event?.packageName?.toString()
+        // Only real pages: signs and bars of ours lie over other apps.
+        if (pkg != null && (pkg != packageName || HomeButton.launcherVisible)) Diary.app(this, pkg)
+        look()
+    }
 
     /** Asks Android whether its bar is showing; there is no event for a video going full screen. */
     private fun look() {
@@ -248,6 +254,7 @@ class BarService : AccessibilityService() {
                 "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
                 // Closing the call's app would not help her; the same place ends the call instead.
                 "close" -> if (Phone.inCall) hangUp() else button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
+                "report" -> button(v, name, "Problem", R.drawable.ic_report, null) { report() }
                 "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (Sound.connected) green else red, waiting = Sound.searching) { Sound.useHearingAid(true) }
                 "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (Sound.onSpeaker) green else red, onHold = if (Sound.connected && !Both.wanted) Both::start else null) { Sound.useHearingAid(false) }
                 "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }

@@ -16,6 +16,7 @@ public class Chat extends Activity {
     private void show(Intent i) {
         // adb shell am start -n com.whatsapp/.Chat --es message "Hallo"   lets a message arrive.
         if (i.hasExtra("message")) { message(i.getStringExtra("message")); finish(); return; }
+        if (Intent.ACTION_SEND.equals(i.getAction())) { picture(i); return; }
         String number = i.getData() == null ? "" : i.getData().getLastPathSegment();
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -55,6 +56,26 @@ public class Chat extends Activity {
         setContentView(page);
         String text = i.getData() == null ? null : i.getData().getQueryParameter("text");
         if (text != null && !number.endsWith("9")) entry.setText(text);
+    }
+
+    /** The page with a picture before it is sent. Numbers as above: ending in 9 for somebody else, in 8 without an arrow. */
+    private void picture(Intent i) {
+        String number = String.valueOf(i.getStringExtra("jid")).split("@")[0];
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(20, 80, 20, 200);
+        TextView name = new TextView(this);
+        name.setText(number.endsWith("9") ? "Jemand Anders" : "+" + number);
+        page.addView(name);
+        Button send = new Button(this);
+        if (!number.endsWith("8")) send.setId(R.id.send);
+        send.setText(">");
+        send.setOnClickListener(v -> { page.removeView(send); done("Bild gesendet an " + number + ": " + i.getStringExtra(Intent.EXTRA_TEXT)); });
+        page.addView(send);
+        ImageView picture = new ImageView(this);
+        picture.setImageURI(i.getParcelableExtra(Intent.EXTRA_STREAM));
+        page.addView(picture);
+        setContentView(page);
     }
 
     private void message(String text) {

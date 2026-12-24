@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -162,7 +163,10 @@ fun SettingsScreen() {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
         }
 
-        Section("${10 + shift}. Konfigurationsdatei")
+        Section("${10 + shift}. Wenn etwas nicht geht")
+        Helper()
+
+        Section("${11 + shift}. Konfigurationsdatei")
         Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
         Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
         var sure by remember { mutableStateOf(false) }
@@ -176,6 +180,30 @@ private val permissions = arrayOf(
     Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.READ_CONTACTS,
     Manifest.permission.READ_EXTERNAL_STORAGE,
 ) + Phone.permissions
+
+/** Who gets the button "Problem", and what the app has written down about itself. */
+@Composable
+private fun Helper() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf(false) }
+    var lines by remember { mutableStateOf<List<String>?>(null) }
+    Small("Knopf „Problem“ in der Leiste: schickt nach einer Frage ein Bild vom Bildschirm und die letzten Zeilen des Protokolls über WhatsApp.")
+    Line("Geht an: ${Config.now.helper ?: "niemanden, der Knopf ist aus"}") {
+        TextButton({ choosing = !choosing }) { Small(if (choosing) "Liste schließen" else "Auswählen …") }
+        TextButton({ Config.saveHelper(null) }, enabled = Config.now.helper != null) { Small("Aus") }
+    }
+    if (choosing) {
+        val people by produceState<List<Person>?>(null) { value = withContext(Dispatchers.IO) { People.load(context).all.filter(People::hasWhatsApp) } }
+        if (people == null) Circle(28.dp)
+        people?.forEach { p -> Line(p.name) { TextButton({ Config.saveHelper(p.name); choosing = false }) { Small("Auswählen") } } }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton({ if (lines != null) lines = null else scope.launch { lines = withContext(Dispatchers.IO) { Diary.last(60) } } }) { Small(if (lines == null) "Protokoll ansehen" else "Protokoll schließen") }
+        TextButton({ scope.launch { Report.shareDiary(context) } }) { Small("Protokoll senden …") }
+    }
+    lines?.asReversed()?.forEach { Text(it, fontSize = 15.sp) }
+}
 
 /** The key itself is never shown again. */
 @Composable

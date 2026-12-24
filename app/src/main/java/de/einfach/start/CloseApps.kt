@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.graphics.Color as Tone
 
 /**
  * Closes everything with one tap. No app may close another one, so this presses "Alle schließen" on
@@ -44,11 +45,12 @@ class CloseApps(private val service: AccessibilityService) {
                 service.hideSign(sign)
                 return
             }
-            if (!ask("Alles schließen?", R.drawable.ic_close_all)) return
+            if (!service.ask("Alles schließen?", R.drawable.ic_close_all, Red)) return
             // One sign for all of it: the circle while it works, then what came of it.
             val sign = service.showSign("", R.drawable.ic_close_all)
             try {
                 val done = clear()
+                Diary.note("Alles zu", if (done) "geschlossen" else "GING NICHT")
                 goHome(service)
                 delay(400)
                 sign?.say(if (done) "Alles geschlossen" else "Das ging leider nicht")
@@ -62,11 +64,6 @@ class CloseApps(private val service: AccessibilityService) {
             HomeButton.refresh(service)
         }
     }
-
-    private var question: CompletableDeferred<Boolean>? = null
-
-    /** The screen went dark: nobody is there to answer. */
-    fun refuse() { question?.complete(false) }
 
     private suspend fun clear(): Boolean {
         if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)) return false
@@ -97,39 +94,44 @@ class CloseApps(private val service: AccessibilityService) {
         val id = getIdentifier("config_recentsComponentName", "string", "android")
         if (id == 0) null else ComponentName.unflattenFromString(getString(id))?.packageName
     }
+}
 
-    /** A question over whatever is open. It waits for her answer; only a call or an alarm takes it away. */
-    private suspend fun ask(text: String, icon: Int): Boolean {
-        fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()
-        val answer = CompletableDeferred<Boolean>().also { question = it }
-        val sign = service.showSign(text, icon, waiting = false) {
-            fun choice(word: String, fill: Int, ink: Int, yes: Boolean) = TextView(service).apply {
-                this.text = word
-                gravity = Gravity.CENTER
-                setTextColor(ink)
-                typeface = resources.getFont(R.font.open_sans)
-                fontVariationSettings = "'wght' 700"
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
-                background = GradientDrawable().apply { setColor(fill); cornerRadius = dp(28).toFloat() }
-                setOnClickListener { answer.complete(yes) }
-                onlyMeant()
-            }
-            val row = LinearLayout(context).apply {
-                addView(choice("Nein", pale(Blue).toArgb(), deep(Blue).toArgb(), false), LinearLayout.LayoutParams(dp(150), dp(100)))
-                addView(choice("Ja", Red.toArgb(), Color.WHITE, true), LinearLayout.LayoutParams(dp(150), dp(100)).apply { marginStart = dp(24) })
-            }
-            addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(36) })
+private var question: CompletableDeferred<Boolean>? = null
+
+/** The screen went dark: nobody is there to answer. */
+fun refuseQuestion() { question?.complete(false) }
+
+/** A question over whatever is open. It waits for her answer; only a call or an alarm takes it away. */
+suspend fun AccessibilityService.ask(text: String, icon: Int, yes: Tone): Boolean {
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    val answer = CompletableDeferred<Boolean>().also { question = it }
+    val sign = showSign(text, icon, waiting = false) {
+        fun choice(word: String, fill: Int, ink: Int, meant: Boolean) = TextView(this@ask).apply {
+            this.text = word
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            typeface = resources.getFont(R.font.open_sans)
+            fontVariationSettings = "'wght' 700"
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
+            background = GradientDrawable().apply { setColor(fill); cornerRadius = dp(28).toFloat() }
+            setOnClickListener { answer.complete(meant) }
+            onlyMeant()
         }
-        return try {
-            while (!answer.isCompleted) {
-                if (Calls.fullScreen || Calls.ringing != null || AlarmService.playing is Playing.Ringing) answer.complete(false)
-                withTimeoutOrNull(300) { answer.join() }
-            }
-            answer.await()
-        } finally {
-            question = null
-            service.hideSign(sign)
+        val row = LinearLayout(context).apply {
+            addView(choice("Nein", pale(Blue).toArgb(), deep(Blue).toArgb(), false), LinearLayout.LayoutParams(dp(150), dp(100)))
+            addView(choice("Ja", yes.toArgb(), Color.WHITE, true), LinearLayout.LayoutParams(dp(150), dp(100)).apply { marginStart = dp(24) })
         }
+        addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(36) })
+    }
+    return try {
+        while (!answer.isCompleted) {
+            if (Calls.fullScreen || Calls.ringing != null || AlarmService.playing is Playing.Ringing) answer.complete(false)
+            withTimeoutOrNull(300) { answer.join() }
+        }
+        answer.await()
+    } finally {
+        question = null
+        hideSign(sign)
     }
 }
 

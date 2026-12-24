@@ -2,7 +2,7 @@
   "device": "phone",
   "columns": 2,
   "messages": "tiles",
-  "bar": ["quieter", "louder", "close", "start", "back"],
+  "bar": ["quieter", "louder", "report", "close", "start", "back"],
   "ringerAlwaysLoud": true,
   "tiles": [
     { "id": "@people", "label": "Anrufen", "color": "#146C2E", "wide": true },

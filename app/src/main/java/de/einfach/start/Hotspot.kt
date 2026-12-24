@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -80,7 +79,7 @@ object Hotspot {
     }
 
     private fun failed(why: Throwable) {
-        Log.w("EinfachHotspot", "not switched directly", why)
+        Diary.note("Hotspot", "not switched directly", why)
         busy = false
         openSettings()
     }

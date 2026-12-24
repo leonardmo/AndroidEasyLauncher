@@ -12,6 +12,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diary.init(this)
         Alarms.init(this)
         // After a restart in the night only the alarm clock may run until somebody unlocks the device.
         if (getSystemService(UserManager::class.java).isUserUnlocked) start()
@@ -39,5 +40,6 @@ class App : Application() {
         Listen.init(this)
         Both.init(this)
         Standby.init(this)
+        Diary.watch()
     }
 }

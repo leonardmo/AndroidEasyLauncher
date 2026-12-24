@@ -133,6 +133,7 @@ object Sound {
     @Suppress("DEPRECATION")
     fun useHearingAid(on: Boolean) {
         val a = adapter ?: return
+        Diary.note("Ton", if (on) "Hörgerät gewünscht" else "nur Lautsprecher")
         Both.stop()
         if (!on) {
             HearingAid.stop()

@@ -24,6 +24,10 @@ class LayoutTest {
         assertEquals(listOf("hearing", "speaker"), tablet.bar.take(2))
         assertEquals(60, tablet.hearingAidOffMinutes)
         assertEquals(0, layout("tablet", """{"hearingAidOffMinutes": 0}""").hearingAidOffMinutes)
+        // The button "Problem" needs somebody to send to.
+        assertFalse("report" in tablet.bar)
+        assertTrue("report" in layout("tablet", """{"helper": "Max Muster"}""").bar)
+        assertEquals("Max Muster", layout("phone", """{"helper": "Max Muster"}""").helper)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
         assertTrue(tablet.shows.first().newest)

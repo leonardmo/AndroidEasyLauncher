@@ -122,7 +122,7 @@ class BothService : Service() {
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                Log.i(TAG, "ended by Android")
+                Diary.note("Beide zugleich", "ended by Android")
                 stopSelf()
             }
         }, Handler(Looper.getMainLooper()))
@@ -130,7 +130,7 @@ class BothService : Service() {
         Both.running = true
         thread(name = "both") {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            runCatching { copy(p) }.onFailure { Log.w(TAG, "copy", it) }
+            runCatching { copy(p) }.onFailure { Diary.note("Beide zugleich", "copy", it) }
             Handler(Looper.getMainLooper()).post { stopSelf() }
         }
         return START_NOT_STICKY
@@ -183,7 +183,7 @@ class BothService : Service() {
                 if (track.write(block, 0, n) < 0) break
                 // Never twice in the hearing aid.
                 if (++count == 25 && track.routedDevice?.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
-                    Log.w(TAG, "not on the loudspeaker but ${track.routedDevice?.type}")
+                    Diary.note("Beide zugleich", "not on the loudspeaker but ${track.routedDevice?.type}")
                     break
                 }
                 if (count % 250 == 0) {

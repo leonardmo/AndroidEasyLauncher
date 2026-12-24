@@ -151,6 +151,7 @@ fun WebScreen(start: String) {
             override fun leaving() { leaving = true }
             override fun failed(why: String?) {
                 problem = problem ?: why
+                Diary.note("Webseite", "GEHT NICHT: $why")
                 leaving = false
                 shown = Shown.Failed
             }

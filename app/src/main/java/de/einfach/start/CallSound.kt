@@ -2,11 +2,10 @@ package de.einfach.start
 
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.util.Log
 
 /** Where a landline call plays and records; the reasons are in cpp/callsound.c. Takes effect when the sound is opened. */
 object CallSound {
-    private val works = runCatching { System.loadLibrary("callsound") }.onFailure { Log.e("CallSound", "load", it) }.isSuccess
+    private val works = runCatching { System.loadLibrary("callsound") }.onFailure { Diary.note("Festnetz", "load", it) }.isSuccess
 
     /** The voice goes to the hearing aid over its music channel, and so follows the volume of music. */
     var music = false; private set

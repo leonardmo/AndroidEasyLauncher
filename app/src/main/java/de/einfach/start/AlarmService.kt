@@ -23,7 +23,6 @@ import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,7 +38,6 @@ sealed interface Playing {
 /** Rings the alarm and plays the radio; a foreground service, so Android keeps it alive. */
 class AlarmService : Service() {
     companion object {
-        private const val TAG = "EinfachWecker"
         private const val CHANNEL = "alarm"
         private const val TEST = "test"
         private const val RADIO = "radio"
@@ -204,7 +202,7 @@ class AlarmService : Service() {
         player = p
         fun giveUp(why: String) {
             if (player !== p) return
-            Log.w(TAG, "${station.name}: $why")
+            Diary.note("Wecker", "${station.name}: $why")
             failed()
         }
         runCatching {

@@ -145,7 +145,10 @@ private fun Player(
         if (AlarmService.playing is Playing.Radio) AlarmService.off()
         state = TvState.Loading
         delay(20_000)
-        if (state == TvState.Loading) state = TvState.Failed
+        if (state == TvState.Loading) {
+            Diary.note("Fernsehen", "$name LÄDT NICHT")
+            state = TvState.Failed
+        }
     }
     Box(modifier.background(Color.Black), Alignment.Center) {
         if (visible && state != TvState.Failed) key(url, attempt) {
@@ -159,7 +162,7 @@ private fun Player(
                             start()
                             onView(this)
                         }
-                        setOnErrorListener { _, _, _ -> state = TvState.Failed; true }
+                        setOnErrorListener { _, what, extra -> Diary.note("Fernsehen", "$name GEHT NICHT, Fehler $what/$extra"); state = TvState.Failed; true }
                         setOnCompletionListener { onEnd() }
                         setVideoURI(Uri.parse(url))
                     }

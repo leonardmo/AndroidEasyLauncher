@@ -27,8 +27,10 @@ object HearingAid {
         job = service.launch {
             if (connected(1500)) return@launch
             // The first attempt often comes before the hearing aid is listening.
-            repeat(2) {
-                if (Calls.fullScreen || !tap(service)) return@launch
+            repeat(2) { i ->
+                val tapped = !Calls.fullScreen && tap(service)
+                Diary.note("Hörgerät", "Versuch ${i + 1}: " + if (tapped) "angetippt" else "NICHT ANGETIPPT")
+                if (!tapped) return@launch
                 if (connected(14_000)) return@launch
             }
         }

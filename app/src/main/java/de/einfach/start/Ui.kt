@@ -130,7 +130,7 @@ fun Info(text: String, modifier: Modifier = Modifier) {
 
 /** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */
 fun barGroup(name: String) = when (name) {
-    "start", "back", "close", "hangup" -> 0
+    "start", "back", "close", "hangup", "report" -> 0
     "hearing", "speaker" -> 1
     else -> 2
 }
@@ -139,6 +139,7 @@ fun barGroup(name: String) = when (name) {
 fun barWeight(name: String, phone: Boolean) = when (name) {
     "quieter", "louder" -> if (phone) 0.85f else 0.55f
     "hearing", "speaker" -> 1.25f
+    "report" -> if (phone) 1f else 1.2f
     else -> 1f
 }
 
@@ -166,7 +167,7 @@ fun BottomBar(names: List<String> = Config.now.bar) {
             else listOf(sound, groups - sound.toSet()).filter { it.isNotEmpty() }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 lines.forEach { line ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (line.size > 2) 28.dp else 20.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (line.size > 2 && names.size < 8) 28.dp else 18.dp)) {
                         line.forEach { g -> BarGroup(g, Modifier.weight(g.map { barWeight(it, phone) }.sum())) }
                     }
                 }
@@ -190,6 +191,7 @@ fun BarGroup(names: List<String>, modifier: Modifier) {
                     else BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null, color = Red) {
                         BarService.instance?.closeApps()
                     }
+                    "report" -> BarButton("Problem", R.drawable.ic_report, m, BarService.instance != null) { BarService.instance?.report() }
                     "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
                     "louder" -> BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
                 }

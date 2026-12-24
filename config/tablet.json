@@ -3,7 +3,7 @@
   "columns": 5,
   "messages": "list",
   "landline": true,
-  "bar": ["hearing", "speaker", "quieter", "louder", "close", "start", "back"],
+  "bar": ["hearing", "speaker", "quieter", "louder", "report", "close", "start", "back"],
   "tiles": [
     { "id": "@people", "wide": true },
     "com.whatsapp",

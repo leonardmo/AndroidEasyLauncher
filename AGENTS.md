@@ -21,11 +21,12 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
 | `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model, which also answers questions; confirmation pages |
+| `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
-| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `dev/` (emulators, UI driver) |
+| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver) |
 | `docs/` | `config.md`, pictures |
 
 ## Rules for the interface
@@ -81,6 +82,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.
 - "Keine Fernhilfe" means that TeamViewer's lasting notification is missing for 15 seconds. `RemoteHelp.kt` then connects anew, which makes
   TeamViewer wait and show it again. Test with `scripts/dev/fake-teamviewer/`; `adb logcat -s RemoteHelp` shows every try.
+- Whatever can fail writes one line into the diary: `Diary.note("Festnetz", "…")`, in German, failures in CAPITALS; states that change are watched
+  in `Diary.watch`. Never names, numbers, or what somebody wrote, said or searched for. When something "did not work": `scripts/log.sh <serial>` first.
 - Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.
 
 ## Checking

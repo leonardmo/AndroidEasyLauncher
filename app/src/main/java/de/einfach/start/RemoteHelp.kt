@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.service.notification.StatusBarNotification
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -49,7 +48,7 @@ object RemoteHelp {
             val c = app ?: return
             if (ready || !installed(c)) return
             tries++
-            Log.i("RemoteHelp", "TeamViewer does not wait for connections, connecting anew ($tries)")
+            Diary.note("Fernhilfe", "TeamViewer does not wait for connections, connecting anew ($tries)")
             again(500)
             main.postDelayed(this, if (tries < 2) 12_000 else 60_000)
         }

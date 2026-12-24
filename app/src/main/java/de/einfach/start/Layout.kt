@@ -41,6 +41,8 @@ data class Layout(
     val radioMinutes: Int = 3,
     /** Not used for this long, the hearing aid is let go. 0: never. */
     val hearingAidOffMinutes: Int = 60,
+    /** Who gets "Problem": a name as in Contacts. Without one there is no such button. */
+    val helper: String? = null,
 )
 
 /** Later objects win, field by field. A field set to null counts as "not set". */
@@ -59,6 +61,7 @@ fun parseLayout(o: JSONObject): Layout {
         ) else TileSpec(t as String)
     }.distinctBy { it.id }
     val bar = o.getJSONArray("bar").items().map { it as String }
+    val helper = o.optString("helper").trim().ifEmpty { null }
     bar.firstOrNull { it !in barButtons }?.let { error("Unbekannter Knopf in \"bar\": $it") }
     tiles.firstOrNull { it.id.startsWith("@") && it.id !in Tiles.builtIn && it.id != Tiles.ALL }
         ?.let { error("Unbekannte Kachel: ${it.id}") }
@@ -70,7 +73,8 @@ fun parseLayout(o: JSONObject): Layout {
         columns = o.optInt("columns", 5).coerceIn(1, 8),
         // Without "Alle Apps" nobody could reach the settings any more.
         tiles = if (tiles.any { it.id == Tiles.ALL }) tiles else tiles + TileSpec(Tiles.ALL),
-        bar = bar,
+        bar = if (helper == null) bar - "report" else bar,
+        helper = helper,
         messages = messages,
         textScale = o.optDouble("textScale", 1.0).toFloat().coerceIn(0.7f, 1.6f),
         place = o.optJSONObject("weatherPlace")
@@ -98,7 +102,7 @@ fun parseLayout(o: JSONObject): Layout {
     )
 }
 
-val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder")
+val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder", "report")
 
 /** Fills rows from left to right; a wide tile that no longer fits starts the next row. */
 fun tileRows(tiles: List<TileSpec>, columns: Int): List<List<TileSpec>> {

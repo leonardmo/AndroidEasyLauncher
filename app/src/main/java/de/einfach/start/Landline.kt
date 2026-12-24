@@ -101,7 +101,7 @@ object Landline {
     fun apply() {
         if (!::app.isInitialized) return
         val service = Intent(app, LandlineService::class.java)
-        if (on() && !Phone.cellular(app)) runCatching { ContextCompat.startForegroundService(app, service) }.onFailure { Log.w(TAG, "service", it) }
+        if (on() && !Phone.cellular(app)) runCatching { ContextCompat.startForegroundService(app, service) }.onFailure { Diary.note("Festnetz", "service", it) }
         else if (stop()) app.stopService(service)
     }
 
@@ -112,7 +112,7 @@ object Landline {
         if (core != null) return
         // A broken library must not take the home screen with it.
         runCatching { connect(login) }.onFailure {
-            Log.e(TAG, "start", it)
+            Diary.note("Festnetz", "start", it)
             state = "Das Telefon startet nicht: ${it.message}"
         }
     }
@@ -172,7 +172,7 @@ object Landline {
 
     private val listener = object : CoreListenerStub() {
         override fun onAccountRegistrationStateChanged(core: Core, account: Account, state: RegistrationState, message: String) {
-            Log.i(TAG, "registration $state $message")
+            Diary.note("Festnetz", "registration $state $message")
             when (state) {
                 RegistrationState.Ok -> { online = true; this@Landline.state = "✓  Angemeldet" }
                 RegistrationState.Failed -> {
@@ -186,7 +186,7 @@ object Landline {
         }
 
         override fun onCallStateChanged(core: Core, which: Call, state: Call.State, message: String) {
-            Log.i(TAG, "call $state $message")
+            Diary.note("Festnetz", "call $state $message")
             val over = state == Call.State.End || state == Call.State.Error || state == Call.State.Released
             if (call == null && (state == Call.State.IncomingReceived || state == Call.State.OutgoingInit)) call = which
             // A second caller during a call, or one she declined: keeps ringing on the other telephones.
@@ -205,7 +205,7 @@ object Landline {
                 state == Call.State.StreamsRunning -> {
                     val codec = which.currentParams.usedAudioPayloadType
                     // G.722 says 8000 for historical reasons but carries 16 kHz.
-                    Log.i(TAG, "quality: ${codec?.mimeType}/${codec?.clockRate}" + if (codec?.mimeType.equals("G722", ignoreCase = true)) " (HD)" else "")
+                    Diary.note("Festnetz", "quality: ${codec?.mimeType}/${codec?.clockRate}" + if (codec?.mimeType.equals("G722", ignoreCase = true)) " (HD)" else "")
                     route()
                 }
                 over -> finished(which)
@@ -347,7 +347,7 @@ object Landline {
      */
     private fun check() {
         val mics = audio.activeRecordingConfigurations.map { it.audioDevice?.type }
-        Log.i(TAG, "in use: music channel ${CallSound.music}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
+        Diary.note("Festnetz", "in use: music channel ${CallSound.music}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
     }
 
     // ---------- "Zuletzt" ----------

@@ -37,7 +37,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `device` | `"phone"`, `"tablet"` or `"auto"` (default: by screen size). Picks the default layout |
 | `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
 | `columns` | Tiles per row; a wide tile takes two |
-| `bar` | Buttons at the bottom: from left to right: `hearing`, `speaker`, `quieter`, `louder`, `close` (closes all apps after asking; "Auflegen" during a call), `start`, `back` |
+| `bar` | Buttons at the bottom: from left to right: `hearing`, `speaker`, `quieter`, `louder`, `report` ("Problem", only if there is a `helper`), `close` (closes all apps after asking; "Auflegen" during a call), `start`, `back` |
 | `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (a red number on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |
@@ -45,6 +45,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `callsOnSpeaker` | Calls she makes start on the loudspeaker |
 | `ringerAlwaysLoud` | Undo "silent" and set the ringtone to full volume (phone default: on) |
 | `hearingAidOffMinutes` | Let go of the hearing aid when the screen has been off this long and nothing is playing (default 60, `0`: never) |
+| `helper` | Who gets the button "Problem": a name as in Contacts or WhatsApp (default: nobody, and no button). After a question it sends a picture of the screen and the last lines of the diary over WhatsApp. Easier to set in the helper settings |
 | `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |

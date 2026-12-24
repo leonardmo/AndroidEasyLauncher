@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -130,7 +129,7 @@ object Alarms {
         if (first == null) return manager.cancel(ring)
         val show = PendingIntent.getActivity(app, 2, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         runCatching { manager.setAlarmClock(AlarmManager.AlarmClockInfo(first.second, show), ring) }
-            .onFailure { Log.e("EinfachWecker", "could not be set", it) }
+            .onFailure { Diary.note("Wecker", "could not be set", it) }
     }
 
     // commit() instead of apply(): the phone may be switched off a second later.

@@ -1,6 +1,9 @@
 package de.einfach.start
 
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.provider.CallLog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,6 +60,42 @@ object WhatsApp {
         }
     }
 
+    /**
+     * WhatsApp shows the picture with [words] below and the one it is for; this presses the arrow there. Only if that
+     * name is right: otherwise the page stays open, and she or somebody beside her can see to it.
+     */
+    fun picture(c: BarService, p: Person, picture: Uri, words: String, then: () -> Unit): Boolean {
+        if (running) return true
+        val number = (p.mobile ?: p.number)?.let(::internationalNumber)?.takeIf { it.startsWith("+") }
+        val chat = p.chatId?.takeIf { '@' in it } ?: "${number?.drop(1) ?: return false}@s.whatsapp.net"
+        val send = Intent(Intent.ACTION_SEND).setPackage(Tiles.WHATSAPP).setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, picture).putExtra(Intent.EXTRA_TEXT, words).putExtra("jid", chat)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, picture)
+        if (!Apps.start(c, send)) return false
+        running = true
+        c.launch {
+            val sign = c.showSign("Bild wird geschickt", R.drawable.ic_send)
+            try {
+                val pages = { c.windows.mapNotNull { it.root }.filter { it.packageName == Tiles.WHATSAPP } }
+                val named = { pages().any { root -> root.everything().any { it.text?.let { t -> isFor(p, t.toString()) } == true } } }
+                val right = until(8000) { named() && pages().any { it.arrow() != null } }
+                val sent = right && pages().firstNotNullOfOrNull { it.arrow() }.click() && until(6000) { pages().none { it.arrow() != null } }
+                Diary.note("Problem", if (sent) "über WhatsApp geschickt" else if (right) "PFEIL GEHT NICHT" else if (named()) "PFEIL FEHLT" else "NAME FEHLT in WhatsApp")
+                sign?.say(if (sent) "Bild geschickt" else if (right) "Bitte auf den grünen Pfeil tippen" else "Bitte den Namen prüfen und auf den grünen Pfeil tippen")
+                if (sent) {
+                    delay(500)
+                    then()
+                }
+                delay(SIGN_TIME)
+            } finally {
+                c.hideSignSoon(sign)
+                running = false
+            }
+        }
+        return true
+    }
+
     /** Its name inside WhatsApp, or else what WhatsApp tells blind people about it. */
     private fun AccessibilityNodeInfo.arrow() = (byId("send") ?: byId("send_container") ?: listOf("Senden", "Send").firstNotNullOfOrNull { word ->
         findAccessibilityNodeInfosByText(word).firstOrNull { it.contentDescription?.toString() == word }
@@ -77,7 +116,9 @@ object WhatsApp {
                 val chat = { service.windows.mapNotNull { it.root }.filter { it.packageName == Tiles.WHATSAPP } }
                 // Another chat may still be open there: nothing is pressed until it is surely the right one.
                 val right = until(8000) { mine(chat()) || chat().any { root -> root.byId("conversation_contact_name")?.text?.let { isFor(p, it.toString()) } == true } }
-                if (!right || !act(chat)) {
+                val worked = right && act(chat)
+                Diary.note("WhatsApp", busy + if (worked) ": ging" else if (right) ": KNOPF NICHT GEFUNDEN" else ": CHAT NICHT GEFUNDEN")
+                if (!worked) {
                     // Not told to go on herself if it may be somebody else's chat.
                     val advice = otherwise(chat)
                     if (advice != null) {
@@ -106,6 +147,9 @@ object WhatsApp {
         val number = (p.mobile ?: p.number)?.let(::digits).orEmpty()
         return words(p.name) == words(title) || (number.length >= 6 && title.none(Char::isLetter) && digits(title) == number)
     }
+
+    private fun AccessibilityNodeInfo.everything(): Sequence<AccessibilityNodeInfo> =
+        sequenceOf(this) + (0 until childCount).asSequence().mapNotNull(::getChild).flatMap { it.everything() }
 
     private fun AccessibilityNodeInfo.byId(id: String) = findAccessibilityNodeInfosByViewId(ID + id).firstOrNull()
     private fun AccessibilityNodeInfo?.click() = this?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true

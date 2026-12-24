@@ -22,6 +22,7 @@ class WordsTest {
         has("viele Gru", "Grüße")
         has("Was ist überh", "überhaupt")
         has("wann nimm", "nimmst")
+        assertEquals("Dank", w.suggest("vielen dan").first())
         assertEquals("Haus", w.suggest("ein haus").first())
     }
 

@@ -54,6 +54,7 @@ public class Chat extends Activity {
             public void afterTextChanged(Editable s) { send.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE); }
         });
         setContentView(page);
+        entry.requestFocus(); // as the real one does with a keyboard attached
         String text = i.getData() == null ? null : i.getData().getQueryParameter("text");
         if (text != null && !number.endsWith("9")) entry.setText(text);
     }

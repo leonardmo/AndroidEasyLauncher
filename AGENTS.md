@@ -41,7 +41,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - No menu, question or message with a button closes or changes by a timer: it waits for her. Only a call or an alarm may
   take its place. Signs without a button (`showSign`) all stay for the same time, `SIGN_TIME`; one action has one sign.
 - The same button does the same thing everywhere. Symbol first and large, then one word; no explaining
-  sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery (and on the phone "close all").
+  sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery, "Problem" (small, so that it is not
+  pressed by mistake), and on the phone "close all".
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
   The two sound buttons are the exception: green where the sound comes out, red where it does not.
@@ -70,7 +71,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.
 - The assistant only opens pages. Calling, sending and setting an alarm always need her tap on the green button.
-- The phone only calls over its SIM card. The tablet always says which way it calls: "Festnetz" or "WhatsApp".
+- The phone only calls over its SIM card. The tablet calls by "Festnetz" or "Mit Bild" (WhatsApp, always video).
 - The landline is shared with ordinary telephones: never send a refusal (`decline`, `terminate` while ringing), it could
   silence them too. "Ablehnen" is only silent here. Test with `scripts/dev/festnetz-test/fake-exchange.py`, which reports it.
 - In a landline call the hearing aid may only be used over its music channel (A2DP). Over the telephone channel (SCO) Samsung

@@ -41,6 +41,8 @@ class Words(list: Sequence<Pair<String, Int>>, private val said: Said = Said()) 
             val e = all[i++]
             if (fits(typed, e.word)) offer(e.word, e.weight - 2 * (e.plain.length - p.length).coerceAtMost(12) + bonus(e.word))
         }
+        // Also those the list lacks, or only has as another word: "vielen Dank".
+        follow.filter { plain(it).startsWith(p) && fits(typed, it) }.forEach { offer(it, 190 + bonus(it)) }
         said.words().filter { plain(it).startsWith(p) }.forEach { offer(it, 90 + bonus(it)) }
         // Too short to know what was meant; the right word, though badly known, is better than a wrong one.
         if ((p.length >= 4 || p.length == 3 && found.isEmpty()) && !knows(typed)) {

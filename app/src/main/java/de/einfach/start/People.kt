@@ -173,7 +173,6 @@ object People {
         return Apps.start(c, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${full.drop(1)}" + if (text == null) "" else "?text=${Uri.encode(text)}")).setPackage(Tiles.WHATSAPP))
     }
 
-    fun voice(c: Context, p: Person) = open(c, p.voice, VOICE)
     fun video(c: Context, p: Person) = open(c, p.video, VIDEO)
 
     private fun open(c: Context, row: Uri?, type: String): Boolean {

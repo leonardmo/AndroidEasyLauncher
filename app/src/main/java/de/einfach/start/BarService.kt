@@ -107,6 +107,14 @@ class BarService : AccessibilityService() {
 
     private val closer = CloseApps(this)
 
+    private fun back() {
+        if (!TypingService.hideRow()) performGlobalAction(GLOBAL_ACTION_BACK)
+        else launch {
+            delay(300) // until Android knows that it is gone
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+    }
+
     fun closeApps() { launch { closer.run() } }
     fun report() = Report.start(this)
 
@@ -251,7 +259,7 @@ class BarService : AccessibilityService() {
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
                 "start" -> button(v, name, "Start", R.drawable.ic_home, blue) { goHome(this) }
-                "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
+                "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { back() }
                 // Closing the call's app would not help her; the same place ends the call instead.
                 "close" -> if (Phone.inCall) hangUp() else button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
                 "report" -> button(v, name, "Problem", R.drawable.ic_report, null) { report() }
@@ -272,7 +280,7 @@ class BarService : AccessibilityService() {
     private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, waiting: Boolean = false, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
         val ink = if (color == null) deep(tone).toArgb() else Color.WHITE
         // Held upright there is only room for the words that are really needed.
-        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && !upright)
+        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && name != "report" && !upright)
         val (before, after) = joined(name)
         val left = if (before) 0f else dp(24).toFloat()
         val right = if (after) 0f else dp(24).toFloat()
@@ -284,7 +292,7 @@ class BarService : AccessibilityService() {
             gravity = Gravity.CENTER
             background = RippleDrawable(ColorStateList.valueOf(if (color == null) ink and 0x33FFFFFF else 0x40FFFFFF), shape(color ?: pale(tone).toArgb()), null)
             contentDescription = label
-            // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet (volume never).
+            // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet (volume and "Problem" never).
             addView(if (waiting) circle(ink) else ImageView(context).apply {
                 setImageResource(icon)
                 setColorFilter(ink)

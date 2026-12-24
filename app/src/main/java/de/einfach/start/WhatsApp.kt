@@ -19,14 +19,12 @@ object WhatsApp {
     private const val ID = "com.whatsapp:id/"
     private var running = false
 
-    /** False if it cannot even be tried, so the page can say so. */
-    fun call(c: Context, p: Person, video: Boolean): Boolean {
+    /** Always with picture. False if it cannot even be tried, so the page can say so. */
+    fun call(c: Context, p: Person): Boolean {
         WhatsAppCalls.add(c, p.name, CallLog.Calls.OUTGOING_TYPE)
-        if (if (video) People.video(c, p) else People.voice(c, p)) return true
-        val icon = if (video) R.drawable.ic_video else R.drawable.ic_call
-        return inChat(c, p, "Anruf wird gestartet", icon, { People.chat(c, p) }, { false }, { if (video) "Bitte oben auf die Kamera tippen" else "Bitte oben auf den Hörer tippen" }) { chat ->
-            val names = if (video) listOf("Videoanruf", "Video call") else listOf("Sprachanruf", "Voice call")
-            val button = names.firstNotNullOfOrNull { name ->
+        if (People.video(c, p)) return true
+        return inChat(c, p, "Anruf wird gestartet", R.drawable.ic_video, { People.chat(c, p) }, { false }, { "Bitte oben auf die Kamera tippen" }) { chat ->
+            val button = listOf("Videoanruf", "Video call").firstNotNullOfOrNull { name ->
                 chat().firstNotNullOfOrNull { root ->
                     root.findAccessibilityNodeInfosByText(name).firstOrNull { it.isClickable && it.contentDescription?.toString() == name }
                 }

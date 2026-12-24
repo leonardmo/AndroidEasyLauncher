@@ -57,6 +57,7 @@ class TypingService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         said = Said(File(noBackupFilesDir, "said.json"))
         thinker.execute {
             runCatching {
@@ -71,6 +72,7 @@ class TypingService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        instance = null
         Dictation.cancel(this)
         scope.cancel()
         thinker.shutdown()
@@ -94,6 +96,23 @@ class TypingService : InputMethodService() {
         addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 70 else 88)))
         keys = KeysView(context, ::press)
         addView(keys, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 4 * 58 else 4 * 68)))
+    }
+
+    /** With a real keyboard nobody taps the text field first, so our row comes by itself as soon as there is one to write in. */
+    override fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        super.onStartInput(info, restarting)
+        if (!restarting) comeUp()
+    }
+
+    private fun comeUp() {
+        val kind = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: return
+        if (Keyboard.connected && !isInputViewShown && kind != InputType.TYPE_NULL) requestShowSelf(0)
+    }
+
+    /** Keys of the real keyboard. */
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (e.isPrintingKey) comeUp()
+        return super.onKeyDown(code, e)
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -344,6 +363,14 @@ class TypingService : InputMethodService() {
     companion object {
         const val ERASE = "erase"
         const val ENTER = "enter"
+        private var instance: TypingService? = null
+
+        /** Android's "back" would only close the keyboard. The row alone is nothing she has to close first. True if there was one. */
+        fun hideRow(): Boolean {
+            val row = instance?.takeIf { Keyboard.connected && it.isInputViewShown } ?: return false
+            row.requestHideSelf(0)
+            return true
+        }
     }
 }
 

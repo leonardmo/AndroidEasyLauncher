@@ -135,11 +135,11 @@ fun barGroup(name: String) = when (name) {
     else -> 2
 }
 
-/** How wide a button is: the volume symbols need less room than words. */
+/** How wide a button is: symbols alone need less room than words. */
 fun barWeight(name: String, phone: Boolean) = when (name) {
     "quieter", "louder" -> if (phone) 0.85f else 0.55f
     "hearing", "speaker" -> 1.25f
-    "report" -> if (phone) 1f else 1.2f
+    "report" -> if (phone) 0.85f else 0.55f
     else -> 1f
 }
 
@@ -191,7 +191,7 @@ fun BarGroup(names: List<String>, modifier: Modifier) {
                     else BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null, color = Red) {
                         BarService.instance?.closeApps()
                     }
-                    "report" -> BarButton("Problem", R.drawable.ic_report, m, BarService.instance != null) { BarService.instance?.report() }
+                    "report" -> BarButton("Problem", R.drawable.ic_report, m, BarService.instance != null, word = false) { BarService.instance?.report() }
                     "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
                     "louder" -> BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
                 }

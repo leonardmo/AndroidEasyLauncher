@@ -39,7 +39,7 @@ object HomeButton {
         val c: Context = service ?: context.applicationContext
         val awake = c.getSystemService(PowerManager::class.java).isInteractive &&
             !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val wanted = awake && !paused && !launcherVisible && !Calls.fullScreen && service?.closing != true && Config.now.barInApps && service?.covering != true &&
+        val wanted = awake && !paused && !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
         val state = if (wanted) Triple(service, Notices.visible.size, Config.now.startButtonLeft) else null
         if (state == shownState) return

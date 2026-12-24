@@ -92,8 +92,6 @@ class BarService : AccessibilityService() {
 
     private val closer = CloseApps(this)
 
-    val closing get() = closer.running
-
     fun closeApps() { scope.launch { closer.run() } }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = look()

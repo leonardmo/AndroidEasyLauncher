@@ -23,13 +23,12 @@ import kotlinx.coroutines.delay
  * Android's own page of recent apps. A sign covers the screen meanwhile, so that nothing flickers.
  */
 class CloseApps(private val service: AccessibilityService) {
-    var running = false; private set
+    private var running = false
 
     suspend fun run() {
         if (running) return
         running = true
         HomeButton.paused = true
-        HomeButton.refresh(service)
         HomeButton.refresh(service)
         var sign: View? = null
         try {
@@ -50,7 +49,6 @@ class CloseApps(private val service: AccessibilityService) {
             hide(sign)
             running = false
             HomeButton.paused = false
-            HomeButton.refresh(service)
             HomeButton.refresh(service)
         }
     }

@@ -1,6 +1,6 @@
 {
   "device": "tablet",
-  "columns": 5,
+  "columns": 4,
   "messages": "list",
   "landline": true,
   "bar": ["hearing", "speaker", "quieter", "louder", "close", "start", "back"],

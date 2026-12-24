@@ -37,13 +37,14 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `device` | `"phone"`, `"tablet"` or `"auto"` (default: by screen size). Picks the default layout |
 | `tiles` | Home screen, in order. Either an id, or `{ "id", "label", "color", "wide" }`. A list replaces the default list |
 | `columns` | Tiles per row; a wide tile takes two |
-| `bar` | Buttons at the bottom: from left to right: `hearing`, `speaker`, `quieter`, `louder`, `keyboard` (attached keyboard on/off; grey without one), `close` (closes all apps after asking; "Auflegen" during a call), `start`, `back` |
+| `bar` | Buttons at the bottom: from left to right: `hearing`, `speaker`, `quieter`, `louder`, `close` (closes all apps after asking; "Auflegen" during a call), `start`, `back` |
 | `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (a red number on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |
 | `startButtonLeft` | Floating Start button in full-screen video on the left edge |
 | `callsOnSpeaker` | Calls she makes start on the loudspeaker |
 | `ringerAlwaysLoud` | Undo "silent" and set the ringtone to full volume (phone default: on) |
+| `hearingAidOffMinutes` | Let go of the hearing aid when the screen has been off this long and nothing is playing (default 60, `0`: never) |
 | `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
@@ -59,6 +60,6 @@ Changing the files in `config/` changes the defaults and does need a build.
 ## Tile ids
 
 `@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
-clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@internet` Google and websites · `@search` search · `@assistant` speak: call, write, TV, radio, alarm, weather · `@listen` microphone of the tablet, without noise, in the hearing aid · `@photos` · `@camera` · `@all` all apps (always present).
+clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@internet` Google and websites · `@search` search · `@assistant` speak: call, write, TV, radio, alarm, weather, questions · `@listen` microphone of the tablet, without noise, in the hearing aid · `@photos` · `@camera` · `@all` all apps (always present).
 Any other app by its package name, for example `com.whatsapp`; list them with
 `adb -s <serial> shell pm list packages -3`.

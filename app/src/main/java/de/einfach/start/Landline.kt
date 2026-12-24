@@ -193,7 +193,7 @@ object Landline {
             if (which != call) return
             when {
                 state == Call.State.IncomingReceived -> ring(which)
-                state == Call.State.OutgoingRinging || state == Call.State.OutgoingEarlyMedia -> talk = talk?.copy(text = "Es klingelt …")
+                state == Call.State.OutgoingRinging || state == Call.State.OutgoingEarlyMedia -> talk = talk?.copy(text = "Es klingelt")
                 state == Call.State.Connected -> {
                     val (name, photo) = talk?.let { it.name to it.photo } ?: Phone.who(app, number)
                     talk = Talk(name, photo, since = SystemClock.elapsedRealtime())
@@ -263,7 +263,7 @@ object Landline {
             call != null -> Unit // tapped twice
             c == null || !online -> talk = Talk(name, photo, problem = NO_LINE)
             else -> {
-                talk = Talk(name, photo, "Wird angerufen …")
+                talk = Talk(name, photo, "Wird angerufen")
                 CallSound.begin(audio)
                 val address = c.interpretUrl("sip:$number@${login?.server?.substringBefore(':')}", false)
                 if (address == null || c.inviteAddress(address) == null) {

@@ -250,7 +250,7 @@ fun WebScreen(start: String) {
                         if (problem == null) BigButton("Noch einmal versuchen", m, color = Green) { shown = Shown.Loading; web?.loadUrl(url) }
                         BigButton("Zurück", m, R.drawable.ic_back) { Nav.back() }
                     }
-                    else -> Info("Einen Moment …")
+                    else -> Waiting("Seite wird geladen")
                 }
             }
             note?.let { FitText(it, 26, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).panel(28.dp, Ink).padding(horizontal = 24.dp, vertical = 14.dp), color = Color.White) }

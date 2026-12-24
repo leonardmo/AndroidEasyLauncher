@@ -39,6 +39,8 @@ data class Layout(
     val websites: List<Website> = emptyList(),
     val snoozeMinutes: Int = 10,
     val radioMinutes: Int = 3,
+    /** Not used for this long, the hearing aid is let go. 0: never. */
+    val hearingAidOffMinutes: Int = 60,
 )
 
 /** Later objects win, field by field. A field set to null counts as "not set". */
@@ -92,10 +94,11 @@ fun parseLayout(o: JSONObject): Layout {
         },
         snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
         radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),
+        hearingAidOffMinutes = o.optInt("hearingAidOffMinutes", 60).coerceIn(0, 1440),
     )
 }
 
-val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder", "keyboard")
+val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder")
 
 /** Fills rows from left to right; a wide tile that no longer fits starts the next row. */
 fun tileRows(tiles: List<TileSpec>, columns: Int): List<List<TileSpec>> {

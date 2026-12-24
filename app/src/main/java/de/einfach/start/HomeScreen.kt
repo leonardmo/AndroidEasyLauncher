@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -196,7 +197,6 @@ fun openTile(context: Context, id: String) {
         Tiles.ASSISTANT -> Nav.go(Screen.Assistant(Where.Everything))
         Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.Chats)
         Tiles.CAMERA -> Apps.camera(context)
-        Tiles.CHATGPT -> if (!Apps.talk(context)) Nav.go(Screen.Missing(id))
         else -> if (!Apps.launch(context, id)) Nav.go(Screen.Missing(id))
     }
 }
@@ -221,10 +221,12 @@ private fun HomeTiles(modifier: Modifier) {
     }
 }
 
-/** What a tile currently has to say. */
+private const val BUSY = "…"
+
+/** What a tile currently has to say; [BUSY] is shown as a circle. */
 @Composable
 private fun tileNote(id: String): String? = when (id) {
-    Tiles.HOTSPOT -> if (Hotspot.busy) "…" else if (Hotspot.on) "✓ an" else null
+    Tiles.HOTSPOT -> if (Hotspot.busy) BUSY else if (Hotspot.on) "✓ an" else null
     Tiles.ALARM -> Alarms.next(Device.now)?.let { (_, at) ->
         // Within a day the time says it all.
         if (at.isBefore(Device.now.plusDays(1))) timeFormat.format(at) else noteDay.format(at)
@@ -263,7 +265,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             val flat = room < 130.dp
             // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
             if (flat) {
-                val state: (@Composable () -> Unit)? = if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
+                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
@@ -281,7 +283,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
                 Badged(badge) { TilePicture(spec.id, picture, plain = solid != null, color) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TileLabel(label, 22, if (note == null) 2 else 1, TextAlign.Center)
-                    if (note != null) FitText(note, 19, FontWeight.Normal)
+                    if (note == BUSY) Circle(23.dp, LocalContentColor.current) else if (note != null) FitText(note, 19, FontWeight.Normal)
                 }
             }
         }
@@ -359,7 +361,6 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
     // The app's own official logo; a neutral stand-in only until it is installed.
     if (icon != null) Image(icon, null, Modifier.size(size))
     else if (id == Tiles.WHATSAPP) TileIcon(R.drawable.ic_chat, color, size, plain)
-    else if (id == Tiles.CHATGPT) TileIcon(R.drawable.ic_chat, color, size, plain)
     else Box(Modifier.size(size).background(color, RoundedCornerShape(size * 0.27f)), contentAlignment = Alignment.Center) {
         Text(Apps.label(context, id).take(3), color = Color.White, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold)
     }
@@ -489,7 +490,7 @@ fun AllAppsScreen() {
 @Composable
 fun MissingScreen(id: String) {
     val context = LocalContext.current
-    val name = if (id == Tiles.CHATGPT) "ChatGPT" else Apps.label(context, id)
+    val name = Apps.label(context, id)
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Title("$name ist noch nicht installiert.")
         Info("Ein Helfer kann die App aus dem Play Store holen.")

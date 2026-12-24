@@ -28,7 +28,6 @@ object Tiles {
     const val WHATSAPP = "com.whatsapp"
     const val ZDF = "com.zdf.android.mediathek"
     const val ARD = "de.swr.avp.ard"
-    const val CHATGPT = "com.openai.chatgpt"
 
     val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN)
 }
@@ -67,7 +66,6 @@ object Apps {
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"
-        Tiles.CHATGPT -> "ChatGPT"
         else -> runCatching {
             val pm = context.packageManager
             pm.getApplicationInfo(id, 0).loadLabel(pm).toString()
@@ -90,11 +88,6 @@ object Apps {
         if (Notices.all.none { it.isCall && it.pkg == pkg }) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return start(context, intent)
     }
-
-    /** ChatGPT's own link into a spoken conversation; the normal start page if that ever stops working. */
-    fun talk(context: Context): Boolean = start(
-        context, Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/voice")).setPackage(Tiles.CHATGPT),
-    ) || launch(context, Tiles.CHATGPT)
 
     fun camera(context: Context): Boolean =
         start(context, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))

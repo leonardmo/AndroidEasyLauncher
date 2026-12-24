@@ -6,6 +6,7 @@
   "landline": false,
   "callsOnSpeaker": false,
   "ringerAlwaysLoud": false,
+  "hearingAidOffMinutes": 60,
   "alarm": { "snoozeMinutes": 10, "radioMinutesBeforeTone": 3 },
   "radioStations": [
     { "name": "WDR 4", "stream": "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3" },

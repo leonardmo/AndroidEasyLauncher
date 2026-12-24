@@ -38,7 +38,10 @@ static aaudio_result_t open_stream(AAudioStream **stream, aaudio_direction_t dir
     AAudioStreamBuilder_setPerformanceMode(b, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setSharingMode(b, AAUDIO_SHARING_MODE_EXCLUSIVE);
     if (direction == AAUDIO_DIRECTION_INPUT) AAudioStreamBuilder_setInputPreset(b, kind);
-    else AAudioStreamBuilder_setUsage(b, kind);
+    else {
+        AAudioStreamBuilder_setUsage(b, kind);
+        AAudioStreamBuilder_setAllowedCapturePolicy(b, AAUDIO_ALLOW_CAPTURE_BY_NONE); /* never on the loudspeaker, see Both.kt */
+    }
     r = AAudioStreamBuilder_openStream(b, stream);
     AAudioStreamBuilder_delete(b);
     if (r == AAUDIO_OK) LOG("%s: device %d, burst %d, buffer %d of %d, mode %d", direction == AAUDIO_DIRECTION_INPUT ? "microphone" : "hearing aid",

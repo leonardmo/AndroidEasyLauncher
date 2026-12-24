@@ -79,6 +79,8 @@ class AssistantTest {
         assertEquals(ring(7, 30, day = LocalDate.of(2026, 3, 5)), Ai.wish(answer("alarm", "time" to "07:30", "date" to "2026-03-05"), layout))
         assertEquals(Wish.Open(Tiles.ALARM), Ai.wish(answer("alarm", "time" to "bald"), layout))
         assertEquals(Wish.Live(1), Ai.wish(answer("live_tv", "name" to "zdf"), layout))
+        assertEquals(Wish.Answer("Rom ist die Hauptstadt."), Ai.wish(answer("question", "text" to "Rom ist die Hauptstadt."), layout))
+        assertNull(Ai.wish(answer("question"), layout))
         assertNull(Ai.wish(answer("delete_everything"), layout))
         assertNull(Ai.wish(answer("call"), layout))
         val asked = Ai.question("Hallo", layout, now).toString()

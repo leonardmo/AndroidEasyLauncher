@@ -72,7 +72,7 @@ object WhatsApp {
         if (!open()) return false
         running = true
         service.launch {
-            var sign = service.showSign(busy, icon)
+            val sign = service.showSign(busy, icon)
             try {
                 val chat = { service.windows.mapNotNull { it.root }.filter { it.packageName == Tiles.WHATSAPP } }
                 // Another chat may still be open there: nothing is pressed until it is surely the right one.
@@ -81,13 +81,12 @@ object WhatsApp {
                     // Not told to go on herself if it may be somebody else's chat.
                     val advice = otherwise(chat)
                     if (advice != null) {
-                        service.hideSign(sign)
-                        sign = service.showSign(if (right) advice else "Bitte oben den Namen prüfen", icon)
+                        sign?.say(if (right) advice else "Bitte oben den Namen prüfen")
+                        delay(SIGN_TIME)
                     }
-                    if (advice != null) delay(2500)
                 }
             } finally {
-                service.hideSign(sign)
+                service.hideSignSoon(sign)
                 running = false
             }
         }

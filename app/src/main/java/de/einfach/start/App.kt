@@ -37,5 +37,7 @@ class App : Application() {
         Phone.init(this)
         Landline.init(this)
         Listen.init(this)
+        Both.init(this)
+        Standby.init(this)
     }
 }

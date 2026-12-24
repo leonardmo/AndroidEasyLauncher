@@ -50,7 +50,7 @@ fun ChatsScreen() {
     var failed by remember { mutableStateOf(false) }
     Column {
         Title("WhatsApp")
-        val list = chats ?: return@Column
+        val list = chats ?: return@Column Waiting()
         if (failed) Info("Das hat nicht geklappt. Bitte WhatsApp öffnen.")
         if (list.isEmpty()) Info("Noch keine Chats.")
         Box(Modifier.weight(1f)) { if (list.isNotEmpty()) Names(list) { failed = !People.chat(context, it) } }

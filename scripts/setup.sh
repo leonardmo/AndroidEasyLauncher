@@ -17,6 +17,8 @@ echo "Device: $(on shell getprop ro.product.manufacturer) $(on shell getprop ro.
 on install -r -g "$APK"
 on shell cmd notification allow_listener $APP/$APP.NoticeService
 on shell appops set $APP SYSTEM_ALERT_WINDOW allow
+# Hearing aid and loudspeaker together: records the sound inside the device without asking each time.
+on shell appops set $APP PROJECT_MEDIA allow
 # Lets the hotspot button switch the hotspot (Android 12 to 15): Android hides that one call from normal
 # apps, so exactly this class is exempted. Survives restarts, not a factory reset.
 on shell appops set $APP WRITE_SETTINGS allow

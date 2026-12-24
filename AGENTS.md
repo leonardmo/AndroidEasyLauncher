@@ -20,21 +20,28 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
-| `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model; confirmation pages |
+| `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model, which also answers questions; confirmation pages |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
-| `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, attached keyboard on/off, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
+| `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
+| `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
 | `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `dev/` (emulators, UI driver) |
 | `docs/` | `config.md`, pictures |
 
 ## Rules for the interface
 
-- Everything works with single taps. Nothing may need a swipe, drag, scroll or long press.
-  One exception: a website (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take.
+- Everything works with single taps. Nothing may need a swipe, drag, scroll or long press. Two exceptions: a website
+  (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take; and holding "Lautsprecher"
+  for 5 seconds adds it to the hearing aid (an extra for whoever sits beside her; the button fills up meanwhile).
+- Whatever takes longer than a moment shows the turning circle: `Waiting` on a page, `Circle` in a button, `showSign` over
+  other apps. Never only a text with dots, and never an empty page.
+- No menu, question or message with a button closes or changes by a timer: it waits for her. Only a call or an alarm may
+  take its place. Signs without a button (`showSign`) all stay for the same time, `SIGN_TIME`; one action has one sign.
 - The same button does the same thing everywhere. Symbol first and large, then one word; no explaining
   sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery (and on the phone "close all").
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
+  The two sound buttons are the exception: green where the sound comes out, red where it does not.
   Text needs a contrast of at least 4.5:1. The page itself stays plain (`Paper`).
 - Material 3, flat: surfaces differ by tone (`pale`/`deep`), never by border, gradient or shadow.
 - Buttons of the bar lie where a hand holds the device: they use `onlyMeant()` (no brush, no resting hand, no second tap).
@@ -65,6 +72,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   records from the hearing aid, while Android still reports the tablet's microphone. Only the driver's log tells the truth:
   `adb logcat | grep audio_hw_route` (recording: "mic" or "speaker-mic", never "bt-sco-headset-in"; playing: "bt-a2dp-headphone").
   With a hearing aid the call therefore stays in `MODE_NORMAL`: in `MODE_IN_COMMUNICATION` Samsung plays it on the loudspeaker.
+- Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
+  loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or
+  TeamViewer shows the screen, and must never carry calls or "Zuhören". `adb logcat -s Both` shows what it does.
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
 - Websites are for reading: no downloads, other apps, windows or permissions. No website's script may run in the article page

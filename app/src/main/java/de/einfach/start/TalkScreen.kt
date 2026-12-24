@@ -1,6 +1,8 @@
 package de.einfach.start
 
 import android.os.SystemClock
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,9 +47,11 @@ fun TalkScreen(talk: Talk) {
             delay(500)
         }
     }
-    if (talk.problem != null) LaunchedEffect(talk) {
-        delay(30_000) // never stays for whoever picks up the tablet next
-        Landline.read()
+    // It waits for her, but the screen may go dark meanwhile.
+    val window = LocalActivity.current?.window
+    LaunchedEffect(talk.problem != null) {
+        val stay = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (talk.problem != null) window?.clearFlags(stay) else window?.addFlags(stay)
     }
     val pad = keys && talk.since != null
     Box(Modifier.fillMaxSize().backdrop().safeDrawingPadding()) {
@@ -61,10 +65,13 @@ fun TalkScreen(talk: Talk) {
                 }
                 FitText(talk.name, if (pad) 38 else if (narrow()) 48 else 76, lines = if (pad) 1 else 2)
                 FitText("Festnetz", 24, FontWeight.Normal, color = Soft)
-                Text(
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (talk.problem == null && talk.since == null) Circle(34.dp)
+                    Text(
                     talk.problem ?: if (talk.since != null) "%d:%02d".format(seconds / 60, seconds % 60) else talk.text,
                     color = if (talk.problem != null) Ink else Soft, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center,
-                )
+                    )
+                }
                 Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth(), Arrangement.spacedBy(if (narrow()) 14.dp else 28.dp)) {
                     val m = Modifier.weight(1f).heightIn(min = 116.dp)
                     if (talk.problem != null) BigButton("Fertig", m, color = Green, size = 40) { Landline.read() }

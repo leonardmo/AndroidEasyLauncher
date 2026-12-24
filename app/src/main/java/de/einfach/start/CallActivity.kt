@@ -173,6 +173,8 @@ class CallActivity : ComponentActivity() {
     }
 }
 
+private const val CONNECTING = "Wird verbunden"
+
 @Composable
 private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ringing) -> Boolean) {
     var message by remember(call.key) { mutableStateOf<String?>(null) }
@@ -193,7 +195,10 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
         CallerFace(call.name, call.photo)
         Spacer(Modifier.height(18.dp))
         FitText(call.name, if (narrow()) 48 else 76, lines = 2)
-        Text(message ?: if (call.app == "Telefon") "ruft an" else call.app, color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (message == CONNECTING) Circle(32.dp)
+            Text(message ?: if (call.app == "Telefon") "ruft an" else call.app, color = Soft, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth().weight(0.75f), Arrangement.spacedBy(if (narrow()) 18.dp else 48.dp)) {
             CallButton("Ablehnen", Red, call.practice || call.decline != null, pressed, Modifier.weight(1f)) {
@@ -202,7 +207,7 @@ private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ri
             }
             CallButton("Annehmen", Green, call.practice || call.answer != null, pressed, Modifier.weight(1f)) {
                 pressed = true
-                message = if (answer(call)) "Wird verbunden …" else "Bitte oben auf dem Bildschirm annehmen."
+                message = if (answer(call)) CONNECTING else "Bitte oben auf dem Bildschirm annehmen."
             }
         }
     }

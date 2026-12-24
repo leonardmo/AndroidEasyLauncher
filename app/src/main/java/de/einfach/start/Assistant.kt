@@ -30,6 +30,8 @@ sealed interface Wish {
     /** Words for Google, or the address of a website. */
     data class Web(val words: String) : Wish
     data class Say(val text: String) : Wish
+    /** The answer to a question. */
+    data class Answer(val text: String) : Wish
 }
 
 /** The usual sentences, understood on the device: at once, for free, and without internet. */
@@ -172,7 +174,7 @@ class Rules(private val names: List<String>, private val layout: Layout, private
 }
 
 /**
- * Freely spoken sentences go to a small language model at openrouter.ai. It only picks from the list of [Wish]es.
+ * Freely spoken sentences go to a small language model at openrouter.ai. It only picks from the list of [Wish]es, or answers a question.
  * Sent are the sentence, the time and the names of channels and stations, never contacts or messages of others.
  */
 object Ai {
@@ -246,7 +248,10 @@ object Ai {
             alarm: time = HH:MM (24 h), date = YYYY-MM-DD only if a day was said, repeat = "daily", "workdays" or "".
             live_tv: name = one of: ${layout.channels.joinToString { it.name }}. film: name = title of a film or programme.
             radio: name = one of: ${layout.stations.joinToString { it.name }}, or "". emergency: medical emergency, fire or crime happening now.
-            search: name = a person, app or film to look for. question: they want to know or chat about something.
+            search: name = a person, app or film to look for. question: they want to know or chat about
+            something: text = your answer in German, friendly, formal ("Sie"), at most five short sentences, plain text without lists.
+            If the answer changes from day to day (news, prices, opening hours, results), say that you do not know it and that
+            "Im Internet suchen" helps. On illness or medicine, advise asking the doctor or pharmacist.
             unknown: anything else, or if you are not sure.
             Now it is ${now.dayOfWeek}, ${now.toLocalDate()}, ${now.toLocalTime().withSecond(0).withNano(0)}.
         """.trimIndent()
@@ -279,7 +284,7 @@ object Ai {
             "photos" -> Wish.Open(Tiles.PHOTOS)
             "emergency" -> Wish.Emergency("112")
             "search" -> Wish.Find(name).takeIf { name.isNotEmpty() }
-            "question" -> Wish.Open(Tiles.CHATGPT)
+            "question" -> Wish.Answer(o.optString("text").trim().replace("**", "")).takeIf { it.text.isNotEmpty() }
             else -> null
         }
     }

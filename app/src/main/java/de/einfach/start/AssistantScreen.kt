@@ -68,18 +68,21 @@ fun AssistantScreen(where: Where, said: String) {
     var turn by remember { mutableStateOf(0) }
     var answer by remember { mutableStateOf<String?>(null) }
     var emergency by remember { mutableStateOf<String?>(null) }
+    var reply by remember { mutableStateOf<String?>(null) }
     val listen = rememberListener({ heard = it; turn++ }, { answer = "Sprechen geht auf diesem Gerät nicht." })
     LaunchedEffect(Unit) { if (said.isEmpty()) listen() }
     LaunchedEffect(turn, heard) {
         if (heard.isEmpty()) return@LaunchedEffect
         answer = null
         emergency = null
+        reply = null
         val (wish, people) = withContext(Dispatchers.IO) {
             val people = People.everybody(context)
             understand(heard, where, people) to people
         }
         when (wish) {
             is Wish.Say -> answer = wish.text
+            is Wish.Answer -> reply = wish.text
             is Wish.Emergency -> emergency = wish.number
             else -> fulfil(context, wish, people)
         }
@@ -87,12 +90,24 @@ fun AssistantScreen(where: Where, said: String) {
 
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         val number = emergency
+        val told = reply
         val m = Modifier.widthIn(max = 520.dp).fillMaxWidth()
         when {
             number != null -> {
                 Title("Notruf")
                 if (Phone.cellular(context)) BigButton(number, m.heightIn(min = 120.dp), R.drawable.ic_call, Green, size = 48) { Phone.call(context, number) }
                 else Info("Bitte am Telefon $number wählen.")
+            }
+            told != null -> {
+                Info("„$heard“")
+                ScrollArea(Modifier.weight(1f).fillMaxWidth()) {
+                    Text(told, Modifier.fillMaxWidth().panel(24.dp).padding(20.dp), color = Ink, fontSize = 32.sp, lineHeight = 44.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val half = Modifier.weight(1f).heightIn(min = 100.dp)
+                    BigButton(if (narrow()) "Internet" else "Im Internet suchen", half, R.drawable.ic_globe) { Nav.go(Screen.Web(Internet.find(heard))) }
+                    BigButton("Sprechen", half, R.drawable.ic_mic, Green, size = 30, onClick = listen)
+                }
             }
             answer != null || heard.isEmpty() -> {
                 answer?.let { Info(it) }
@@ -101,7 +116,7 @@ fun AssistantScreen(where: Where, said: String) {
             }
             else -> {
                 Info("„$heard“")
-                Info("Einen Moment …")
+                Waiting("Einen Moment bitte")
             }
         }
     }
@@ -118,7 +133,8 @@ private fun understand(heard: String, where: Where, people: List<Person>): Wish 
         // Looking for a person or app, the name of a programme is not meant as a programme.
         if (wish !is Wish.Episodes || where == Where.Everything || where == Where.Films) return wish
     }
-    if (heard.trim().split(Regex("\\s+")).size <= 3 || !Ai.ready) return Wish.Find(heard)
+    val asks = Regex("^(wer|was|wie|wo|wann|warum|wieso|weshalb|welche\\w*|woher|wohin|wieviele?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(heard.trim())
+    if (heard.trim().split(Regex("\\s+")).size <= 3 && !asks || !Ai.ready) return Wish.Find(heard)
     return Ai.understand(heard, layout, now)
         ?: Wish.Say(if (Device.online) "Das habe ich nicht verstanden." else "Kein Internet.")
 }
@@ -143,7 +159,7 @@ private fun fulfil(context: Context, wish: Wish, people: List<Person>) {
         Wish.Louder -> { Nav.back(); Sound.louder() }
         Wish.Quieter -> { Nav.back(); Sound.quieter() }
         is Wish.Open -> { Nav.back(); openTile(context, wish.tile) }
-        is Wish.Emergency, is Wish.Say -> Unit
+        is Wish.Emergency, is Wish.Say, is Wish.Answer -> Unit
     }
 }
 

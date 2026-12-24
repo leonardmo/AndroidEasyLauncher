@@ -51,6 +51,8 @@ private sealed interface Hit {
     data class Human(val person: Person) : Hit
     data class Program(val id: String, val name: String) : Hit
     data class Video(val film: Film) : Hit
+    /** The films are still being looked for. */
+    data object Pending : Hit
 }
 
 /** The way into the search from every page that has something to look for. */
@@ -127,9 +129,10 @@ private fun Hits(context: Context, where: Where, words: String) {
         failed = found == null
         films = found.orEmpty()
     }
-    val hits = near + films.orEmpty().map(Hit::Video)
+    val hits = near + (films?.map(Hit::Video) ?: listOf(Hit.Pending))
     when {
         words.isBlank() -> return
+        hits == listOf(Hit.Pending) -> Waiting("Suche läuft")
         hits.isNotEmpty() -> {
             // Above the keyboard there is room for the best answers only, without buttons to turn pages.
             val typing = typing()
@@ -141,7 +144,6 @@ private fun Hits(context: Context, where: Where, words: String) {
                 if (failed && !typing) FilmsFailed { attempt++ }
             }
         }
-        films == null -> Info("Suche läuft …")
         failed -> FilmsFailed { attempt++ }
         else -> Info("Nichts gefunden.")
     }
@@ -174,6 +176,7 @@ private fun HitCard(context: Context, hit: Hit, modifier: Modifier) = when (hit)
         }
     }) { openTile(context, hit.id) }
     is Hit.Video -> FilmCard(hit.film, modifier)
+    Hit.Pending -> Box(modifier, Alignment.Center) { Waiting("Filme werden gesucht") }
 }
 
 /** One answer: picture, name, and what it is. Beside each other on the phone, above each other on the tablet. */

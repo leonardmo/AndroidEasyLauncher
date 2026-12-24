@@ -43,6 +43,18 @@ object Sound {
     /** What was asked for last; follows the real Bluetooth state once that changes. */
     var hearingAidOn by mutableStateOf(false); private set
     var connected by mutableStateOf(false); private set
+    /** Without a hearing aid Android plays on the loudspeaker, whatever was asked for. */
+    val onSpeaker get() = !connected || Both.wanted
+    /** Bluetooth is on and the hearing aid may still turn up. */
+    var searching by mutableStateOf(false); private set
+    private val main = Handler(Looper.getMainLooper())
+    private val giveUp = Runnable { searching = false }
+
+    private fun search() {
+        searching = true
+        main.removeCallbacks(giveUp)
+        main.postDelayed(giveUp, 25_000)
+    }
     var level by mutableIntStateOf(0); private set
     var levels by mutableIntStateOf(12); private set
 
@@ -61,13 +73,15 @@ object Sound {
                         hearingAidOn = true
                         BarService.instance?.let(HearingAid::connect)
                     }
-                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> hearingAidOn = false
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
+                        hearingAidOn = false
+                        Both.stop()
+                    }
                 }
                 refresh()
             }
         }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
 
-        val main = Handler(Looper.getMainLooper())
         audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = refresh()
             override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = refresh()
@@ -80,10 +94,16 @@ object Sound {
         )
     }
 
+    private var wasOn = false
+
     fun refresh() {
         val hearing = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in bluetoothOutputs }
         if (hearing != null && !connected) store(app).edit().putString("last", hearing.productName.toString()).apply()
+        // Just switched on, or just lost: it may come back by itself.
+        if (hearing == null && hearingAidOn && (connected || !wasOn)) search()
+        wasOn = hearingAidOn
         connected = hearing != null
+        if (connected || !hearingAidOn) searching = false
         levels = levelsFor(audio.getStreamMaxVolume(stream))
         level = levelOf(audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream))
     }
@@ -113,19 +133,24 @@ object Sound {
     @Suppress("DEPRECATION")
     fun useHearingAid(on: Boolean) {
         val a = adapter ?: return
+        Both.stop()
         if (!on) {
             HearingAid.stop()
             Listen.stop()
         }
         if (a.isEnabled == on) {
             hearingAidOn = on
+            refresh()
+            if (on && !connected) search()
             // Tapped again because the hearing aid was not found.
             if (on && !connected) BarService.instance?.let(HearingAid::connect) ?: Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             return
         }
         val ok = runCatching { if (on) a.enable() else a.disable() }.getOrDefault(false)
-        if (ok) hearingAidOn = on
-        else Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        if (ok) {
+            hearingAidOn = on
+            refresh()
+        } else Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
     }
 
     /** Back on the home screen: a film left open must not go on talking. Music and radio may. */

@@ -115,9 +115,18 @@ fun SettingsScreen() {
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 
-        Section("5. Knopfleiste und Start-Knopf in anderen Apps")
-        Line("Anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
-        Line("Am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
+        Section("5. Hörgerät und Knopfleiste")
+        if ("hearing" in Config.now.bar) {
+            Small("Hörgerät trennen, wenn der Bildschirm so lange aus ist:")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(0 to "Nie", 30 to "30 Minuten", 60 to "1 Stunde", 120 to "2 Stunden", 240 to "4 Stunden").forEach { (minutes, word) ->
+                    TextButton({ Config.saveHearingAidOff(minutes) }) { Small(if (Config.now.hearingAidOffMinutes == minutes) "✓  $word" else word) }
+                }
+            }
+            Small("Beide zugleich, Hörgerät und Lautsprecher: „Lautsprecher“ 5 Sekunden halten, während das Hörgerät verbunden ist.")
+        }
+        Line("Knopfleiste in anderen Apps anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
+        Line("Start-Knopf am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
 
         Section("6. Anruf üben")
         Small("Zeigt den Anruf-Bildschirm, ohne dass jemand angerufen wird. Bei 10 Sekunden bleibt Zeit, den Bildschirm auszuschalten.")
@@ -174,11 +183,14 @@ private fun AssistantKey() {
     var text by remember { mutableStateOf("") }
     var there by remember { mutableStateOf(Ai.ready) }
     var state by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun check() {
         state = "Wird geprüft …"
-        scope.launch { state = withContext(Dispatchers.IO) { Ai.check() } }
+        busy = true
+        scope.launch { state = withContext(Dispatchers.IO) { Ai.check() }; busy = false }
     }
+    if (busy) Circle(28.dp)
     Small("Einfache Sätze gehen immer. Für freie Sätze braucht es einen Schlüssel von openrouter.ai; das Ausgabenlimit wird dort gesetzt.")
     state?.let { Small(it) }
     if (there) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,6 +229,8 @@ private fun LandlineLogin(askMicrophone: () -> Unit) {
     }
 }
 
+private const val SEARCHING = "Suche läuft …"
+
 @Composable
 private fun PlaceSearch() {
     var text by remember { mutableStateOf("") }
@@ -225,13 +239,14 @@ private fun PlaceSearch() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, label = { Text("Ort suchen") })
         TextButton({
-            hint = "Suche läuft …"
+            hint = SEARCHING
             Weather.search(text) {
                 found = it.orEmpty()
                 hint = if (it == null) "Keine Verbindung." else if (it.isEmpty()) "Nichts gefunden." else null
             }
         }, enabled = text.trim().length > 1) { Small("Suchen") }
     }
+    if (hint == SEARCHING) Circle(28.dp)
     hint?.let { Small(it) }
     found.forEach { p ->
         Line(p.name) {

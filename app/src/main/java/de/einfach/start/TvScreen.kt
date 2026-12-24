@@ -88,7 +88,7 @@ fun FilmsScreen(show: Show) {
     Column {
         Title(show.name)
         when {
-            films == null -> Info("Wird geladen …")
+            films == null -> Waiting("Wird geladen")
             list == null -> FilmsFailed { attempt++ }
             list.isEmpty() -> Info("Zurzeit gibt es keine Folgen.")
             else -> PagedGrid(list, 4, 2, 1, 4) { f, m -> FilmCard(f, m, withShow = false) }
@@ -170,7 +170,7 @@ private fun Player(
         }
         when (state) {
             TvState.Running -> Unit
-            TvState.Loading -> Text("$name wird geladen …", Modifier.padding(24.dp), color = Color.White, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center)
+            TvState.Loading -> Waiting("$name wird geladen", ink = Color.White)
             TvState.Failed -> Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
                 Text(
                     if (Device.online) "$name kann gerade nicht gezeigt werden." else "Kein Internet.",

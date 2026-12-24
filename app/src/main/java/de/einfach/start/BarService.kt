@@ -1,6 +1,7 @@
 package de.einfach.start
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -11,20 +12,20 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.PowerManager
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,10 @@ class BarService : AccessibilityService() {
 
     /** Takes everything off before the screen can come back on with the lock screen. */
     private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = update()
+        override fun onReceive(context: Context, intent: Intent) {
+            closer.refuse()
+            update()
+        }
     }
 
     override fun onServiceConnected() {
@@ -78,10 +82,9 @@ class BarService : AccessibilityService() {
         addBar()
         // Repaint when sound output or a call changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Config.now, Phone.inCall, Keyboard.connected, Keyboard.on) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Config.now, Phone.inCall, Sound.searching, Both.wanted) }
                 .collect { fill(); update() }
         }
-        scope.launch { snapshotFlow { Keyboard.ignored }.collect(::ignoreKeyboard) }
         scope.launch {
             snapshotFlow { Sound.presses }.drop(1).collectLatest {
                 try {
@@ -100,16 +103,6 @@ class BarService : AccessibilityService() {
             }
         }
     }
-
-    /** Asked for only while needed, so that otherwise no key takes the detour through here. */
-    private fun ignoreKeyboard(yes: Boolean) {
-        val filter = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        serviceInfo = (serviceInfo ?: return).apply { flags = if (yes) flags or filter else flags and filter.inv() }
-        softKeyboardController.showMode = if (yes) SHOW_MODE_IGNORE_HARD_KEYBOARD else SHOW_MODE_AUTO
-    }
-
-    /** True: nobody gets to see this key. */
-    override fun onKeyEvent(event: KeyEvent) = Keyboard.ignored && Keyboard.attached(event.device)
 
     private val closer = CloseApps(this)
 
@@ -245,7 +238,6 @@ class BarService : AccessibilityService() {
         val blue = 0xFF0B57D0.toInt()
         val green = 0xFF146C2E.toInt()
         val red = 0xFFB3261E.toInt()
-        val on = Sound.hearingAidOn
         val hangUp = { button(v, "hangup", "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) } }
         if (Phone.inCall && "close" !in Config.now.bar) hangUp()
         Config.now.bar.forEachIndexed { i, name ->
@@ -255,11 +247,8 @@ class BarService : AccessibilityService() {
                 "back" -> button(v, name, "Zurück", R.drawable.ic_back, null) { performGlobalAction(GLOBAL_ACTION_BACK) }
                 // Closing the call's app would not help her; the same place ends the call instead.
                 "close" -> if (Phone.inCall) hangUp() else button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
-                "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (on) green else null) { Sound.useHearingAid(true) }
-                "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (on) null else green) { Sound.useHearingAid(false) }
-                "keyboard" -> button(
-                    v, name, "Tastatur", R.drawable.ic_keyboard, if (Keyboard.on) green else null, Slate, Keyboard.connected,
-                ) { Keyboard.toggle() }
+                "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (Sound.connected) green else red, waiting = Sound.searching) { Sound.useHearingAid(true) }
+                "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (Sound.onSpeaker) green else red, onHold = if (Sound.connected && !Both.wanted) Both::start else null) { Sound.useHearingAid(false) }
                 "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
                 "louder" -> button(v, name, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }
@@ -272,12 +261,12 @@ class BarService : AccessibilityService() {
     private fun gap(parent: LinearLayout) = parent.addView(View(this), LinearLayout.LayoutParams(dp(14), 1))
 
     /** [color] is a strong colour; without one the button is pale in [tone]. */
-    private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, enabled: Boolean = true, onClick: () -> Unit) {
-        val ink = if (!enabled) OffInk.toArgb() else if (color == null) deep(tone).toArgb() else Color.WHITE
+    private fun button(parent: LinearLayout, name: String, label: String, icon: Int, color: Int?, tone: Tone = Blue, waiting: Boolean = false, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+        val ink = if (color == null) deep(tone).toArgb() else Color.WHITE
         // Held upright there is only room for the words that are really needed.
-        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) in setOf(0, 3) && !upright)
+        val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && !upright)
         val shape = GradientDrawable().apply {
-            setColor(if (!enabled) OffFill.toArgb() else color ?: pale(tone).toArgb())
+            setColor(color ?: pale(tone).toArgb())
             cornerRadius = dp(24).toFloat()
         }
         val b = LinearLayout(this).apply {
@@ -285,7 +274,7 @@ class BarService : AccessibilityService() {
             background = RippleDrawable(ColorStateList.valueOf(if (color == null) ink and 0x33FFFFFF else 0x40FFFFFF), shape, null)
             contentDescription = label
             // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet (volume never).
-            addView(ImageView(context).apply {
+            addView(if (waiting) circle(ink) else ImageView(context).apply {
                 setImageResource(icon)
                 setColorFilter(ink)
             }, LinearLayout.LayoutParams(dp(if (word) 28 else 40), dp(if (word) 28 else 40)).apply { if (word) marginEnd = dp(8) })
@@ -297,23 +286,47 @@ class BarService : AccessibilityService() {
                 fontVariationSettings = "'wght' 700"
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
             })
-            if (enabled) setOnClickListener { onClick() }
-            if (barGroup(name) != 2) onlyMeant()
-            isEnabled = enabled
+            setOnClickListener { onClick() }
+            if (barGroup(name) != 2) onlyMeant(onHold)
         }
         parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = dp(3); marginEnd = dp(3) })
     }
 }
 
-/** The same as [Modifier.onlyMeant] for buttons over other apps. */
+/** The loading circle, over other apps. */
+fun Context.circle(ink: Int) = ProgressBar(this).apply { indeterminateTintList = ColorStateList.valueOf(ink) }
+
+/** The same as [Modifier.onlyMeant] and [Modifier.holding] for buttons over other apps. */
 @SuppressLint("ClickableViewAccessibility") // it only takes taps away
-fun View.onlyMeant() = setOnTouchListener { v, e ->
+fun View.onlyMeant(onHold: (() -> Unit)? = null) {
+    val filling = onHold?.let {
+        val fill = ClipDrawable(GradientDrawable().apply { setColor(HoldFill.toArgb()); cornerRadius = 24 * resources.displayMetrics.density }, Gravity.START, ClipDrawable.HORIZONTAL)
+        foreground = fill
+        ValueAnimator.ofInt(0, 10_000).apply {
+            startDelay = HOLD_BEGINS
+            duration = HOLD - HOLD_BEGINS
+            interpolator = null
+            addUpdateListener { a -> fill.level = a.animatedValue as Int }
+        }
+    }
+    // The time decides; animations may be switched off on the device.
+    val held = Runnable { onHold?.invoke() }
+    setOnTouchListener { v, e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (filling != null) { filling.start(); v.postDelayed(held, HOLD) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { filling?.cancel(); v.removeCallbacks(held); v.foreground?.level = 0 }
+        }
+        stray(v, e)
+    }
+}
+
+/** True: this was no real tap, and the button does not get to know of it. */
+private fun stray(v: View, e: MotionEvent): Boolean =
     if (e.actionMasked != MotionEvent.ACTION_UP || Touch.meant(e.eventTime - e.downTime)) false
     else {
         v.onTouchEvent(MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL })
         true
     }
-}
 
 /**
  * The way Android's own home button goes. Started like an ordinary app, the home page would exist a second time

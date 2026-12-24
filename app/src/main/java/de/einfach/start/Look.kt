@@ -4,7 +4,10 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +26,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -42,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // Text is always dark on light or white on a strong colour, at least 4.5:1.
 val Ink = Color(0xFF1A1C22)
@@ -117,6 +129,36 @@ fun Modifier.onlyMeant() = pointerInput(Unit) {
             val up = e.changes.none { it.pressed }
             if (up && !Touch.meant(e.changes[0].uptimeMillis - down.uptimeMillis)) e.changes.forEach { it.consume() }
         } while (!up)
+    }
+}
+
+/** How long "Lautsprecher" is held for both; it begins to fill once this is clearly no tap. */
+const val HOLD = 5000L
+const val HOLD_BEGINS = 500L
+val HoldFill = Color.White.copy(alpha = 0.45f)
+
+/** The one button that can also be held: it fills up from the left meanwhile. Letting go earlier does nothing. */
+fun Modifier.holding(possible: Boolean, onHold: () -> Unit): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    val done by rememberUpdatedState(onHold)
+    val filled = remember { Animatable(0f) }
+    val now by rememberUpdatedState(possible)
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!now) return@awaitEachGesture
+            // The time decides; animations may be switched off on the device.
+            val time = scope.launch { delay(HOLD); done() }
+            val fill = scope.launch { delay(HOLD_BEGINS); filled.animateTo(1f, tween((HOLD - HOLD_BEGINS).toInt(), easing = LinearEasing)) }
+            do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+            time.cancel()
+            fill.cancel()
+            scope.launch { filled.snapTo(0f) }
+        }
+    }.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        // Only over the button itself, which is a little smaller while it is pressed.
+        drawRect(HoldFill, size = Size(size.width * filled.value, size.height), blendMode = BlendMode.SrcAtop)
     }
 }
 

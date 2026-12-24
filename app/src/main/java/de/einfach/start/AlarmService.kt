@@ -33,7 +33,7 @@ import androidx.core.content.ContextCompat
 sealed interface Playing {
     /** [tone] is true while the alarm tone sounds, also as the stand-in for a radio station that failed. */
     data class Ringing(val alarm: Alarm, val tone: Boolean) : Playing
-    data class Radio(val station: Station, val failed: Boolean = false) : Playing
+    data class Radio(val station: Station, val failed: Boolean = false, val loading: Boolean = false) : Playing
 }
 
 /** Rings the alarm and plays the radio; a foreground service, so Android keeps it alive. */
@@ -192,7 +192,7 @@ class AlarmService : Service() {
     private fun listen(station: Station) {
         silence()
         awake.acquire(4 * 60 * 60_000L)
-        playing = Playing.Radio(station)
+        playing = Playing.Radio(station, loading = true)
         startRadio(station, AudioAttributes.USAGE_MEDIA, false) {
             stopPlayer()
             playing = Playing.Radio(station, failed = true)
@@ -209,7 +209,10 @@ class AlarmService : Service() {
         }
         runCatching {
             p.setAudioAttributes(attributes(usage))
-            p.setOnPreparedListener { it.start() }
+            p.setOnPreparedListener {
+                it.start()
+                (playing as? Playing.Radio)?.let { r -> playing = r.copy(loading = false) }
+            }
             p.setOnErrorListener { _, what, extra -> giveUp("error $what/$extra"); true }
             p.setOnCompletionListener { giveUp("stream ended") }
             p.setDataSource(this, Uri.parse(station.stream))

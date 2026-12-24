@@ -105,11 +105,11 @@ fun WeatherScreen() {
 @Composable
 private fun NoWeather() = Column(Modifier.fillMaxSize()) {
     Title("Wetter")
-    Info(
+    if (Config.now.place != null && !Weather.failed) Waiting("Wetter wird geladen")
+    else Info(
         when {
             Config.now.place == null -> "Der Ort fehlt noch. Ein Helfer kann ihn in den Einstellungen eintragen."
-            Weather.failed -> "Das Wetter konnte nicht geladen werden. Bitte später noch einmal versuchen."
-            else -> "Wetter wird geladen …"
+            else -> "Das Wetter konnte nicht geladen werden. Bitte später noch einmal versuchen."
         },
     )
     if (Config.now.place != null && Weather.failed) {

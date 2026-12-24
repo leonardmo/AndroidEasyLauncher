@@ -29,7 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -124,11 +127,10 @@ fun Info(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.fillMaxWidth(), color = Ink, fontSize = 26.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
 }
 
-/** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud, 3 the keyboard. */
+/** Which bar buttons belong together: 0 moving around, 1 where the sound comes out, 2 how loud. */
 fun barGroup(name: String) = when (name) {
     "start", "back", "close", "hangup" -> 0
     "hearing", "speaker" -> 1
-    "keyboard" -> 3
     else -> 2
 }
 
@@ -180,10 +182,6 @@ fun BarGroup(names: List<String>, modifier: Modifier) {
                     else BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null, color = Red) {
                         BarService.instance?.closeApps()
                     }
-                    "keyboard" -> BarButton(
-                        "Tastatur", R.drawable.ic_keyboard, m, Keyboard.connected && BarService.instance != null,
-                        strong = Keyboard.on, color = if (Keyboard.on) Green else Slate,
-                    ) { Keyboard.toggle() }
                     "quieter" -> BarButton("Leiser", R.drawable.ic_quieter, m, word = false) { Sound.quieter() }
                     "louder" -> BarButton("Lauter", R.drawable.ic_louder, m, word = false) { Sound.louder() }
                 }
@@ -233,44 +231,32 @@ fun BarButton(
     }
 }
 
-/** Two buttons instead of one switch: each always does the same thing, the green one is active. */
+/** Two buttons instead of one switch: each always does the same thing. Green is where the sound comes out, red where it does not. */
 @Composable
 private fun SoundButton(hearing: Boolean, modifier: Modifier) {
-    val on = Sound.hearingAidOn
     val connected = Sound.connected
-    var waited by remember { mutableStateOf(false) }
-    LaunchedEffect(on, connected) {
-        waited = false
-        delay(25_000)
-        waited = true
-    }
     if (hearing) Choice(
-        "Hörgerät",
-        when {
-            !on -> null
-            connected -> "✓ verbunden"
-            waited -> "nicht gefunden"
-            else -> "wird gesucht …"
-        },
-        R.drawable.ic_hearing, on, modifier,
+        "Hörgerät", if (connected) "✓ verbunden" else if (Sound.searching) "wird gesucht" else if (Sound.hearingAidOn) "nicht gefunden" else "nicht verbunden",
+        R.drawable.ic_hearing, connected, modifier, off = Red, waiting = Sound.searching,
     ) { Sound.useHearingAid(true) }
     else Choice(
-        "Lautsprecher", null, R.drawable.ic_speaker, !on, modifier,
+        "Lautsprecher", null, R.drawable.ic_speaker, Sound.onSpeaker, modifier.holding(connected && !Both.wanted) { Both.start() }, off = Red,
     ) { Sound.useHearingAid(false) }
 }
 
+/** [off]: a strong colour while it is not [active]. */
 @Composable
-fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: Modifier, off: Color? = null, waiting: Boolean = false, onClick: () -> Unit) {
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
-        fill = if (active) Green else pale(Slate), ink = if (active) Color.White else Ink,
+        fill = if (active) Green else off ?: pale(Slate), ink = if (active || off != null) Color.White else Ink,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(painterResource(icon), null, Modifier.size(34.dp))
+                if (waiting) Circle(34.dp, LocalContentColor.current) else Icon(painterResource(icon), null, Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -278,6 +264,20 @@ fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: M
                 if (note != null) FitText(note, 17, FontWeight.Normal)
             }
         }
+    }
+}
+
+@Composable
+fun Circle(size: Dp, color: Color = Blue) = CircularProgressIndicator(Modifier.size(size), color, size / 9, Color.Transparent)
+
+/** Something is being fetched or done: the circle turns for as long as it takes. Nothing appears for what is there at once. */
+@Composable
+fun Waiting(text: String? = null, modifier: Modifier = Modifier, ink: Color = Ink) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(250); shown = true }
+    if (shown) Column(modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+        Circle(72.dp, if (ink == Ink) Blue else ink)
+        if (text != null) Text(text, color = ink, fontSize = 26.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
     }
 }
 

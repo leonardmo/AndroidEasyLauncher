@@ -21,7 +21,9 @@ class LayoutTest {
         assertEquals(listOf("close", "start", "back"), phone.bar.takeLast(3))
         assertEquals(phone.bar.takeLast(3), tablet.bar.takeLast(3))
         assertTrue("hearing" in tablet.bar)
-        assertTrue("keyboard" in tablet.bar)
+        assertEquals(listOf("hearing", "speaker"), tablet.bar.take(2))
+        assertEquals(60, tablet.hearingAidOffMinutes)
+        assertEquals(0, layout("tablet", """{"hearingAidOffMinutes": 0}""").hearingAidOffMinutes)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
         assertTrue(tablet.shows.first().newest)
@@ -30,7 +32,7 @@ class LayoutTest {
         assertEquals(setOf(Tiles.WHATSAPP), phone.messageApps)
         assertEquals(phone.messageApps, tablet.messageApps)
         assertEquals(listOf(1, 2, 2, 2), tileRows(phone.tiles, phone.columns).map { it.size })
-        assertEquals(listOf(5, 5), tileRows(tablet.tiles, tablet.columns).map { it.size })
+        assertEquals(listOf(4, 5), tileRows(tablet.tiles, tablet.columns).map { it.size })
     }
 
     @Test fun ownFileWinsAndNullMeansDefault() {

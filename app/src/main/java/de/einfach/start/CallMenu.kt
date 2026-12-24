@@ -86,7 +86,7 @@ fun CallMenu(at: Screen.People) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            known ?: return@Box
+            known ?: return@Box Waiting()
             val open = { p: Person -> Nav.go(Screen.OnePerson(p)) }
             when {
                 at.text.isNotBlank() -> key(at.text) {
@@ -95,7 +95,7 @@ fun CallMenu(at: Screen.People) {
                     else if (typing) Names(found.take(if (phone) 3 else 6), if (phone) 3 else 2, onClick = open)
                     else Names(found, onClick = open)
                 }
-                tab == CallTab.Recent -> calls?.let { list ->
+                tab == CallTab.Recent -> if (calls == null) Waiting() else calls?.let { list ->
                     if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> known.of(call.person).let { p -> RecentCard(call, p, m) { open(p) } } }
                 }
                 tab == CallTab.Favourites ->

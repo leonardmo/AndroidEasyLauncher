@@ -166,14 +166,19 @@ fun RadioScreen() {
             when {
                 radio == null -> "Radio"
                 radio.failed -> if (Device.online) "${radio.station.name} ist gerade nicht zu hören." else "Kein Internet."
+                radio.loading -> "${radio.station.name} wird geladen"
                 else -> "${radio.station.name} läuft"
             },
         )
         Box(Modifier.weight(1f)) {
             PagedGrid(Config.now.stations, 3, 2) { s, m ->
                 val active = radio?.station == s && !radio.failed
-                BigButton(s.name, m, color = if (active) Green else Blue, note = if (active) "✓ läuft" else null, size = 28) {
-                    AlarmService.radio(context, s)
+                val loading = active && radio.loading
+                Box(m) {
+                    BigButton(s.name, Modifier.fillMaxSize(), color = if (active) Green else Blue, note = if (loading) "wird geladen" else if (active) "✓ läuft" else null, size = 28) {
+                        AlarmService.radio(context, s)
+                    }
+                    if (loading) Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Circle(24.dp, Color.White) }
                 }
             }
         }

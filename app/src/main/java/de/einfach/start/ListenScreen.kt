@@ -47,13 +47,14 @@ fun ListenScreen() {
             val most = minOf(maxWidth, maxHeight, 420.dp)
             Box(Modifier.size(most * (0.6f + 0.4f * ring)).background(pale(if (state == Listen.State.On) Green else Slate), CircleShape))
             Box(Modifier.size(most * 0.55f).background(if (state == Listen.State.On) Green else Slate, CircleShape), Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_listen), null, Modifier.size(most * 0.32f), tint = Color.White)
+                if (state == Listen.State.Searching) Circle(most * 0.4f, Color.White)
+                Icon(painterResource(R.drawable.ic_listen), null, Modifier.size(most * if (state == Listen.State.Searching) 0.22f else 0.32f), tint = Color.White)
             }
         }
         Info(
             when (state) {
                 Listen.State.On -> "Tablet zur Person stellen"
-                Listen.State.Searching -> "Hörgerät wird gesucht …"
+                Listen.State.Searching -> "Hörgerät wird gesucht"
                 Listen.State.Off -> Listen.problem ?: "Aus"
             },
         )

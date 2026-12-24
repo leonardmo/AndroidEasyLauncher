@@ -3,11 +3,13 @@ package de.einfach.start
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.media.AudioManager
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -34,29 +36,37 @@ class CloseApps(private val service: AccessibilityService) {
         running = true
         HomeButton.paused = true
         HomeButton.refresh(service)
-        var sign: View? = null
         try {
             // Closing WhatsApp could end the call that is going on in it.
             if (service.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) {
-                sign = service.showSign("Bitte erst auflegen", R.drawable.ic_hangup)
-                delay(2500)
+                val sign = service.showSign("Bitte erst auflegen", R.drawable.ic_hangup, waiting = false)
+                delay(SIGN_TIME)
+                service.hideSign(sign)
                 return
             }
-            if (!service.ask("Alles schließen?", R.drawable.ic_close_all)) return
-            sign = service.showSign("Apps werden geschlossen", R.drawable.ic_close_all)
-            val done = clear()
-            goHome(service)
-            delay(400)
-            service.hideSign(sign)
-            sign = service.showSign(if (done) "Alles geschlossen" else "Das ging leider nicht", R.drawable.ic_close_all)
-            delay(1500)
+            if (!ask("Alles schließen?", R.drawable.ic_close_all)) return
+            // One sign for all of it: the circle while it works, then what came of it.
+            val sign = service.showSign("", R.drawable.ic_close_all)
+            try {
+                val done = clear()
+                goHome(service)
+                delay(400)
+                sign?.say(if (done) "Alles geschlossen" else "Das ging leider nicht")
+                delay(SIGN_TIME)
+            } finally {
+                service.hideSign(sign)
+            }
         } finally {
-            service.hideSign(sign)
             running = false
             HomeButton.paused = false
             HomeButton.refresh(service)
         }
     }
+
+    private var question: CompletableDeferred<Boolean>? = null
+
+    /** The screen went dark: nobody is there to answer. */
+    fun refuse() { question?.complete(false) }
 
     private suspend fun clear(): Boolean {
         if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)) return false
@@ -87,49 +97,64 @@ class CloseApps(private val service: AccessibilityService) {
         val id = getIdentifier("config_recentsComponentName", "string", "android")
         if (id == 0) null else ComponentName.unflattenFromString(getString(id))?.packageName
     }
+
+    /** A question over whatever is open. It waits for her answer; only a call or an alarm takes it away. */
+    private suspend fun ask(text: String, icon: Int): Boolean {
+        fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()
+        val answer = CompletableDeferred<Boolean>().also { question = it }
+        val sign = service.showSign(text, icon, waiting = false) {
+            fun choice(word: String, fill: Int, ink: Int, yes: Boolean) = TextView(service).apply {
+                this.text = word
+                gravity = Gravity.CENTER
+                setTextColor(ink)
+                typeface = resources.getFont(R.font.open_sans)
+                fontVariationSettings = "'wght' 700"
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
+                background = GradientDrawable().apply { setColor(fill); cornerRadius = dp(28).toFloat() }
+                setOnClickListener { answer.complete(yes) }
+                onlyMeant()
+            }
+            val row = LinearLayout(context).apply {
+                addView(choice("Nein", pale(Blue).toArgb(), deep(Blue).toArgb(), false), LinearLayout.LayoutParams(dp(150), dp(100)))
+                addView(choice("Ja", Red.toArgb(), Color.WHITE, true), LinearLayout.LayoutParams(dp(150), dp(100)).apply { marginStart = dp(24) })
+            }
+            addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(36) })
+        }
+        return try {
+            while (!answer.isCompleted) {
+                if (Calls.fullScreen || Calls.ringing != null || AlarmService.playing is Playing.Ringing) answer.complete(false)
+                withTimeoutOrNull(300) { answer.join() }
+            }
+            answer.await()
+        } finally {
+            question = null
+            service.hideSign(sign)
+        }
+    }
 }
 
-/** A question over whatever is open. No answer for a while means no: the button may have been brushed by accident. */
-private suspend fun AccessibilityService.ask(text: String, icon: Int): Boolean {
-    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    val answer = CompletableDeferred<Boolean>()
-    val sign = showSign(text, icon) {
-        fun choice(word: String, fill: Int, ink: Int, yes: Boolean) = TextView(this@ask).apply {
-            this.text = word
-            gravity = Gravity.CENTER
-            setTextColor(ink)
-            typeface = resources.getFont(R.font.open_sans)
-            fontVariationSettings = "'wght' 700"
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
-            background = GradientDrawable().apply { setColor(fill); cornerRadius = dp(28).toFloat() }
-            setOnClickListener { answer.complete(yes) }
-            onlyMeant()
-        }
-        val row = LinearLayout(context).apply {
-            addView(choice("Nein", pale(Blue).toArgb(), deep(Blue).toArgb(), false), LinearLayout.LayoutParams(dp(150), dp(100)))
-            addView(choice("Ja", Red.toArgb(), Color.WHITE, true), LinearLayout.LayoutParams(dp(150), dp(100)).apply { marginStart = dp(24) })
-        }
-        addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(36) })
-    }
-    return try {
-        withTimeoutOrNull(10_000) { answer.await() } == true
-    } finally {
-        hideSign(sign)
-    }
-}
+/** How long a sign can be read. The same for all of them; if the work behind one takes longer, it stays until that is done. */
+const val SIGN_TIME = 3000L
 
 /** Covers the screen while something is pressed in another app, so that nothing flickers and she knows what happens. */
-fun AccessibilityService.showSign(text: String, icon: Int, buttons: (LinearLayout.() -> Unit)? = null): View? {
-    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    val view = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+class Sign(context: Context, text: String, icon: Int, waiting: Boolean) : LinearLayout(context) {
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private val words = TextView(context)
+    private val circle = context.circle(Blue.toArgb())
+    private val since = SystemClock.uptimeMillis()
+
+    /** What is still missing of the time to read it. */
+    val left get() = (since + SIGN_TIME - SystemClock.uptimeMillis()).coerceAtLeast(0)
+
+    init {
+        orientation = VERTICAL
         gravity = Gravity.CENTER
         setBackgroundColor(Paper.toArgb())
         addView(ImageView(context).apply {
             setImageResource(icon)
             setColorFilter(deep(Blue).toArgb())
-        }, LinearLayout.LayoutParams(dp(96), dp(96)))
-        addView(TextView(context).apply {
+        }, LayoutParams(dp(96), dp(96)))
+        words.apply {
             this.text = text
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(20), dp(24), 0)
@@ -137,9 +162,21 @@ fun AccessibilityService.showSign(text: String, icon: Int, buttons: (LinearLayou
             typeface = resources.getFont(R.font.open_sans)
             fontVariationSettings = "'wght' 700"
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30f)
-        })
-        buttons?.invoke(this)
+        }
+        addView(words)
+        if (waiting) addView(circle, LayoutParams(dp(72), dp(72)).apply { topMargin = dp(24) })
     }
+
+    /** The work is over; the circle leaves its place empty, so that nothing jumps. */
+    fun say(text: String) {
+        words.text = text
+        circle.visibility = View.INVISIBLE
+    }
+}
+
+fun AccessibilityService.showSign(text: String, icon: Int, waiting: Boolean = true, buttons: (LinearLayout.() -> Unit)? = null): Sign? {
+    val view = Sign(this, text, icon, waiting)
+    buttons?.invoke(view)
     val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -160,7 +197,12 @@ fun AccessibilityService.hideSign(view: View?) {
     if (view != null) runCatching { getSystemService(WindowManager::class.java).removeView(view) }
 }
 
-/** After going back: the page underneath needs a moment to disappear. */
-fun BarService.hideSignSoon(view: View?) {
-    if (view != null) view.postDelayed({ hideSign(view) }, 500)
+/** The work is done: takes the sign off once it could be read, and the page underneath has had its moment to disappear. */
+fun AccessibilityService.hideSignSoon(sign: Sign?) {
+    sign ?: return
+    // What lies underneath cannot be seen, so it must not be tapped either.
+    val p = sign.layoutParams as WindowManager.LayoutParams
+    p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+    runCatching { getSystemService(WindowManager::class.java).updateViewLayout(sign, p) }
+    sign.postDelayed({ hideSign(sign) }, sign.left.coerceAtLeast(500))
 }

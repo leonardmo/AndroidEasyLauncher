@@ -20,7 +20,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **One search** for people, apps and films, spoken or typed
 - **Speak**: "Ruf Anna an", "Schreib Anna, ich komme später", "Weck mich um halb acht", "Schalte das ZDF ein". Calls,
   messages and alarms always wait for one tap on a green button
-- Photos, WhatsApp, ZDF, ARD, ChatGPT
+- Photos, WhatsApp, ChatGPT
 - The same button bar at the bottom of every app
 - **Close all apps** with one tap, from every page and every app
 - **Layout from a file** that can be changed while the app runs: [docs/config.md](docs/config.md)

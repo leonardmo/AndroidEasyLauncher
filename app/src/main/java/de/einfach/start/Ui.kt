@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -141,6 +142,13 @@ fun barWeight(name: String, phone: Boolean) = when (name) {
     else -> 1f
 }
 
+/** The two sound buttons side by side are one pill: whether [name] is joined to the button before and after it. */
+fun joined(name: String, names: List<String> = Config.now.bar): Pair<Boolean, Boolean> {
+    val i = names.indexOf(name)
+    fun sound(at: Int) = names.getOrNull(at)?.let { barGroup(it) == 1 } == true
+    return (sound(i) && sound(i - 1)) to (sound(i) && sound(i + 1))
+}
+
 /** Same bar, same places, on every screen. Which buttons it has comes from "bar" in the config. */
 @Composable
 fun BottomBar(names: List<String> = Config.now.bar) {
@@ -170,13 +178,13 @@ fun BottomBar(names: List<String> = Config.now.bar) {
 @Composable
 fun BarGroup(names: List<String>, modifier: Modifier) {
     val context = LocalContext.current
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (narrow()) 8.dp else 10.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (barGroup(names[0]) == 1) 0.dp else if (narrow()) 8.dp else 10.dp)) {
             names.forEach { name ->
                 val m = Modifier.weight(barWeight(name, narrow())).then(if (barGroup(name) == 2) Modifier else Modifier.onlyMeant())
                 when (name) {
                     "start" -> BarButton("Start", R.drawable.ic_home, m, strong = true) { Nav.home() }
                     "back" -> BarButton("Zurück", R.drawable.ic_back, m, !Nav.atHome) { Nav.back() }
-                    "hearing", "speaker" -> SoundButton(name == "hearing", m)
+                    "hearing", "speaker" -> SoundButton(name == "hearing", joined(name, names), m)
                     // During a call the same place ends the call.
                     "close" -> if (Phone.inCall) BarButton("Auflegen", R.drawable.ic_hangup, m, strong = true, color = Red) { Phone.hangUp(context) }
                     else BarButton("Alles zu", R.drawable.ic_close_all, m, BarService.instance != null, color = Red) {
@@ -233,23 +241,27 @@ fun BarButton(
 
 /** Two buttons instead of one switch: each always does the same thing. Green is where the sound comes out, red where it does not. */
 @Composable
-private fun SoundButton(hearing: Boolean, modifier: Modifier) {
+private fun SoundButton(hearing: Boolean, joined: Pair<Boolean, Boolean>, modifier: Modifier) {
+    val (before, after) = joined
+    val left = if (before) 0.dp else 28.dp
+    val right = if (after) 0.dp else 28.dp
+    val shape = if (before || after) RoundedCornerShape(left, right, right, left) else null
     val connected = Sound.connected
     if (hearing) Choice(
         "Hörgerät", if (connected) "✓ verbunden" else if (Sound.searching) "wird gesucht" else if (Sound.hearingAidOn) "nicht gefunden" else "nicht verbunden",
-        R.drawable.ic_hearing, connected, modifier, off = Red, waiting = Sound.searching,
+        R.drawable.ic_hearing, connected, modifier, off = Red, waiting = Sound.searching, shape = shape,
     ) { Sound.useHearingAid(true) }
     else Choice(
-        "Lautsprecher", null, R.drawable.ic_speaker, Sound.onSpeaker, modifier.holding(connected && !Both.wanted) { Both.start() }, off = Red,
+        "Lautsprecher", null, R.drawable.ic_speaker, Sound.onSpeaker, modifier.holding(connected && !Both.wanted) { Both.start() }, off = Red, shape = shape,
     ) { Sound.useHearingAid(false) }
 }
 
 /** [off]: a strong colour while it is not [active]. */
 @Composable
-fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: Modifier, off: Color? = null, waiting: Boolean = false, onClick: () -> Unit) {
+fun Choice(text: String, note: String?, icon: Int?, active: Boolean, modifier: Modifier, off: Color? = null, waiting: Boolean = false, shape: Shape? = null, onClick: () -> Unit) {
     PanelButton(
         onClick, modifier.heightIn(min = 76.dp).semantics { selected = active },
-        fill = if (active) Green else off ?: pale(Slate), ink = if (active || off != null) Color.White else Ink,
+        fill = if (active) Green else off ?: pale(Slate), ink = if (active || off != null) Color.White else Ink, shape = shape,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

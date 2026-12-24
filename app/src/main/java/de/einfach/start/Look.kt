@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -103,7 +104,9 @@ fun Look(content: @Composable () -> Unit) = MaterialTheme(lightColorScheme(prima
 fun Modifier.backdrop() = background(Paper)
 
 /** A flat Material 3 surface: told apart by its tone alone, without border, gradient or shadow. */
-fun Modifier.panel(radius: Dp, fill: Color = Surface) = clip(RoundedCornerShape(radius)).background(fill)
+fun Modifier.panel(radius: Dp, fill: Color = Surface) = panel(RoundedCornerShape(radius), fill)
+
+fun Modifier.panel(shape: Shape, fill: Color) = clip(shape).background(fill)
 
 /**
  * The bar lies where a hand holds the device, and its buttons lead away from what she is doing. A brush of the hand is
@@ -162,18 +165,18 @@ fun Modifier.holding(possible: Boolean, onHold: () -> Unit): Modifier = composed
     }
 }
 
-/** Everything that can be tapped; sinks in slightly while pressed. */
+/** Everything that can be tapped; sinks in slightly while pressed. Not with a [shape] of its own: joined buttons would come apart. */
 @Composable
 fun PanelButton(
     onClick: () -> Unit, modifier: Modifier = Modifier, radius: Dp = 28.dp, fill: Color = Surface,
-    ink: Color = Ink, enabled: Boolean = true, align: Alignment = Alignment.Center, content: @Composable () -> Unit,
+    ink: Color = Ink, enabled: Boolean = true, align: Alignment = Alignment.Center, shape: Shape? = null, content: @Composable () -> Unit,
 ) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(0.6f, 700f), label = "press")
+    val scale by animateFloatAsState(if (pressed && shape == null) 0.96f else 1f, spring(0.6f, 700f), label = "press")
     Box(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .panel(radius, fill)
+            .panel(shape ?: RoundedCornerShape(radius), fill)
             .clickable(touch, ripple(), enabled, role = Role.Button) {
                 // An unintended second tap must not press what the new page has in the same place.
                 if (SystemClock.uptimeMillis() - Nav.changed > 400) onClick()

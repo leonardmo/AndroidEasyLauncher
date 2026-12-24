@@ -13,6 +13,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.PowerManager
@@ -265,13 +266,16 @@ class BarService : AccessibilityService() {
         val ink = if (color == null) deep(tone).toArgb() else Color.WHITE
         // Held upright there is only room for the words that are really needed.
         val word = !small && (barGroup(name) == 1 || name == "hangup" || barGroup(name) == 0 && !upright)
-        val shape = GradientDrawable().apply {
-            setColor(color ?: pale(tone).toArgb())
-            cornerRadius = dp(24).toFloat()
+        val (before, after) = joined(name)
+        val left = if (before) 0f else dp(24).toFloat()
+        val right = if (after) 0f else dp(24).toFloat()
+        fun shape(fill: Int) = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadii = floatArrayOf(left, left, right, right, right, right, left, left)
         }
         val b = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = RippleDrawable(ColorStateList.valueOf(if (color == null) ink and 0x33FFFFFF else 0x40FFFFFF), shape, null)
+            background = RippleDrawable(ColorStateList.valueOf(if (color == null) ink and 0x33FFFFFF else 0x40FFFFFF), shape(color ?: pale(tone).toArgb()), null)
             contentDescription = label
             // Like the bar on the home screen: symbols alone on the phone, with a word on the tablet (volume never).
             addView(if (waiting) circle(ink) else ImageView(context).apply {
@@ -287,9 +291,9 @@ class BarService : AccessibilityService() {
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (resources.configuration.screenWidthDp > 1000) 19f else 14f)
             })
             setOnClickListener { onClick() }
-            if (barGroup(name) != 2) onlyMeant(onHold)
+            if (barGroup(name) != 2) onlyMeant(shape(HoldFill.toArgb()), onHold)
         }
-        parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = dp(3); marginEnd = dp(3) })
+        parent.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (upright && word) 1.8f else barWeight(name, small)).apply { marginStart = if (before) 0 else dp(3); marginEnd = if (after) 0 else dp(3) })
     }
 }
 
@@ -298,9 +302,9 @@ fun Context.circle(ink: Int) = ProgressBar(this).apply { indeterminateTintList =
 
 /** The same as [Modifier.onlyMeant] and [Modifier.holding] for buttons over other apps. */
 @SuppressLint("ClickableViewAccessibility") // it only takes taps away
-fun View.onlyMeant(onHold: (() -> Unit)? = null) {
+fun View.onlyMeant(filled: Drawable? = null, onHold: (() -> Unit)? = null) {
     val filling = onHold?.let {
-        val fill = ClipDrawable(GradientDrawable().apply { setColor(HoldFill.toArgb()); cornerRadius = 24 * resources.displayMetrics.density }, Gravity.START, ClipDrawable.HORIZONTAL)
+        val fill = ClipDrawable(filled, Gravity.START, ClipDrawable.HORIZONTAL)
         foreground = fill
         ValueAnimator.ofInt(0, 10_000).apply {
             startDelay = HOLD_BEGINS

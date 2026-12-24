@@ -73,7 +73,8 @@ object Nav {
     /** A film fills the whole screen. "Zurück" only makes it small again. */
     var full by mutableStateOf(false)
 
-    fun go(s: Screen) { full = false; stack.add(s) }
+    /** A finger sometimes taps twice; the page opens once. */
+    fun go(s: Screen) { full = false; if (s != current) stack.add(s) }
     fun back() { if (full) full = false else if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
@@ -81,8 +82,13 @@ object Nav {
 }
 
 class MainActivity : ComponentActivity() {
+    companion object { private var only: MainActivity? = null }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Never two of them, see goHome(). The one opened last stays.
+        only?.takeIf { it !== this && it.taskId != taskId }?.finishAndRemoveTask()
+        only = this
         lightEdges()
         window.isNavigationBarContrastEnforced = false
         setContent {
@@ -139,6 +145,11 @@ class MainActivity : ComponentActivity() {
         hideSystemBar()
         Device.onVisible()
         Sound.stopVideos()
+    }
+
+    override fun onDestroy() {
+        if (only === this) only = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

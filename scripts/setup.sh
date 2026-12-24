@@ -50,8 +50,12 @@ if [ "${OPTIONS#* --teamviewer }" != "$OPTIONS" ] && on shell pm path com.teamvi
 fi
 on shell cmd role add-role-holder android.app.role.HOME $APP
 if [ "${OPTIONS#* --no-lockscreen }" != "$OPTIONS" ]; then on shell locksettings set-disabled true; fi
-# Straight after an update, Home may still lead to the old launcher for a moment, so open ours by name.
-on shell am start -W -n $APP/.MainActivity >/dev/null
+# Straight after an update, Home may still lead to the old launcher for a moment, so try until ours is there.
+# Not "am start": that would open the home page a second time, as an ordinary app.
+for _ in 1 2 3 4 5; do
+  on shell input keyevent HOME; sleep 1
+  on shell dumpsys window | grep mCurrentFocus | grep -q "$APP/" && break
+done
 bar() { on shell dumpsys window windows | grep -q "Einfach Start Leiste"; }
 wait_bar() { for _ in 1 2 3 4 5; do bar && return; sleep 1; done; bar; }
 if ! wait_bar; then

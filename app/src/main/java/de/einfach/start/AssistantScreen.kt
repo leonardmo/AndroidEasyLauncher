@@ -3,6 +3,7 @@ package de.einfach.start
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,13 +42,22 @@ private val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
 fun SpeakButton(where: Where, modifier: Modifier) =
     BigButton("Sprechen", modifier, R.drawable.ic_mic, Green) { Nav.go(Screen.Assistant(where)) }
 
+private var listeningSince = 0L
+
 @Composable
 private fun rememberListener(onHeard: (String) -> Unit, onDeaf: () -> Unit): () -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val heard = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (r.resultCode == Activity.RESULT_OK && !heard.isNullOrBlank()) onHeard(heard)
     }
-    return { if (runCatching { launcher.launch(speech) }.isFailure) onDeaf() }
+    return {
+        // A second window would take the microphone away from the first.
+        val now = SystemClock.elapsedRealtime()
+        if (now - listeningSince > 1000) {
+            listeningSince = now
+            if (runCatching { launcher.launch(speech) }.isFailure) onDeaf()
+        }
+    }
 }
 
 /** Listens, understands, and leads to the page where the wish comes true. Whatever is no command is searched for in [where]. */

@@ -42,6 +42,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   (Galaxy S10, Android 12), so newer APIs need a version check.
 - Do not rename or move `MainActivity`, `BarService` or `NoticeService`: Android stores these names when the
   home app, accessibility service and notification access are granted, and a new name loses the grant.
+- Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.
 - The assistant only opens pages. Calling, sending and setting an alarm always need her tap on the green button.

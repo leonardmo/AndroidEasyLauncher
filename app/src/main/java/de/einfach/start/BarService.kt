@@ -289,7 +289,13 @@ class BarService : AccessibilityService() {
     }
 }
 
+/**
+ * The way Android's own home button goes. Started like an ordinary app, the home page would exist a second time
+ * beside the real one, and both would answer every tap: two listening windows, for example, that disturb each other.
+ */
 fun goHome(context: Context) {
+    Nav.home()
+    if (BarService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) == true) return
     Apps.start(
         context, Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
     )

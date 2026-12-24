@@ -4,12 +4,15 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
 import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneRow
 import android.provider.ContactsContract.Data
 
 data class Person(
     val id: Long, val name: String, val photo: Uri?,
     val chat: Uri?, val voice: Uri?, val video: Uri?, val number: String? = null,
+    /** Known only from a WhatsApp chat (see Chats), with its picture there. */
+    val chatId: String? = null, val picture: ImageBitmap? = null,
 )
 
 /** Favourites are the contacts with a star. [all] also has everybody else who can be reached. */
@@ -57,7 +60,13 @@ object People {
         return Contacts(all.filter { it.id in starred }, all)
     }
 
-    fun chat(c: Context, p: Person) = open(c, p.chat, CHAT)
+    /** Contacts first, then chats with people or groups that are not among them. */
+    fun everybody(context: Context): List<Person> {
+        val known = load(context).all
+        return known + Chats.load(context).filter { chat -> known.none { it.name == chat.name } }
+    }
+
+    fun chat(c: Context, p: Person) = if (p.chatId != null) Chats.open(c, p.chatId) else open(c, p.chat, CHAT)
     fun voice(c: Context, p: Person) = open(c, p.voice, VOICE)
     fun video(c: Context, p: Person) = open(c, p.video, VIDEO)
 

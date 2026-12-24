@@ -44,6 +44,11 @@ sealed interface Screen {
     data object Weather : Screen
     data object Photos : Screen
     data object Tv : Screen
+    data class Live(val channel: Int) : Screen
+    data class Films(val show: Show) : Screen
+    data class OneFilm(val film: Film) : Screen
+    data object Chats : Screen
+    data class Search(val where: Where, val text: String = "") : Screen
     data class OnePhoto(val index: Int) : Screen
     data object AllApps : Screen
     data class Missing(val id: String) : Screen
@@ -143,6 +148,11 @@ private fun StartApp() {
                         Screen.Weather -> WeatherScreen()
                         Screen.Photos -> PhotosScreen()
                         Screen.Tv -> TvScreen()
+                        is Screen.Live -> LiveScreen(screen.channel)
+                        is Screen.Films -> FilmsScreen(screen.show)
+                        is Screen.OneFilm -> FilmScreen(screen.film)
+                        Screen.Chats -> ChatsScreen()
+                        is Screen.Search -> SearchScreen(screen.where, screen.text)
                         is Screen.OnePhoto -> PhotoScreen(screen.index)
                         Screen.AllApps -> AllAppsScreen()
                         is Screen.Missing -> MissingScreen(screen.id)

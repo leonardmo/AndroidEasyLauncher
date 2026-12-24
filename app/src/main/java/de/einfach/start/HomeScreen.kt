@@ -176,10 +176,9 @@ fun openTile(context: Context, id: String) {
         Tiles.ALL -> Nav.go(Screen.AllApps)
         Tiles.WEATHER -> Nav.go(Screen.Weather)
         Tiles.PHOTOS -> Nav.go(Screen.Photos)
-        Tiles.TV -> {
-            if (AlarmService.playing is Playing.Radio) AlarmService.off()
-            Nav.go(Screen.Tv)
-        }
+        Tiles.TV -> Nav.go(Screen.Tv)
+        Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
+        Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.Chats)
         Tiles.CAMERA -> Apps.camera(context)
         Tiles.CHATGPT -> if (!Apps.talk(context)) Nav.go(Screen.Missing(id))
         else -> if (!Apps.launch(context, id)) Nav.go(Screen.Missing(id))
@@ -218,7 +217,7 @@ private fun tileNote(id: String): String? = when (id) {
 }
 
 /** Each function keeps one colour everywhere, as a second way to recognise it besides place and word. */
-private fun tileColor(id: String) = when (id) {
+fun tileColor(id: String) = when (id) {
     Tiles.PEOPLE, Tiles.WHATSAPP -> Green
     Tiles.DIAL, Tiles.ARD -> Blue
     Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
@@ -226,6 +225,7 @@ private fun tileColor(id: String) = when (id) {
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
     Tiles.PHOTOS -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
+    Tiles.SEARCH -> Color(0xFF7A5900)
     else -> Slate
 }
 
@@ -282,7 +282,7 @@ private fun Badged(count: Int, picture: @Composable () -> Unit) = Box {
 
 /** As large as possible without ever breaking a word in the middle. */
 @Composable
-private fun TileLabel(label: String, max: Int, lines: Int, align: TextAlign) {
+fun TileLabel(label: String, max: Int, lines: Int, align: TextAlign) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val size = (max downTo 13).firstOrNull { sp ->
@@ -317,6 +317,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.TV -> R.drawable.ic_tv
         Tiles.CAMERA -> R.drawable.ic_camera
         Tiles.ALL -> R.drawable.ic_apps
+        Tiles.SEARCH -> R.drawable.ic_search
         else -> null
     }
     if (own != null) return TileIcon(own, color, size, plain)
@@ -429,6 +430,7 @@ fun AllAppsScreen() {
                 color = Soft, fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
             )
         }
+        SearchButton(Where.Apps, Modifier.padding(bottom = 12.dp).fillMaxWidth())
         PagedGrid(apps, 6, 3, 2, 4) { app, m ->
             Card(m, onClick = { if (!Apps.launch(context, app.pkg)) Nav.go(Screen.Missing(app.pkg)) }) {
                 Column(Modifier.fillMaxSize().padding(6.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {

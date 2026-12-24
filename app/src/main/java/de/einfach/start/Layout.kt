@@ -5,6 +5,8 @@ import org.json.JSONObject
 
 data class Place(val name: String, val lat: Double, val lon: Double)
 data class Station(val name: String, val stream: String)
+/** A programme in the media libraries; [newest] plays the latest one at once instead of listing them. */
+data class Show(val name: String, val search: String, val newest: Boolean)
 data class Channel(val name: String, val stream: String, val app: String, val page: String)
 
 /** [color] fills the whole tile; [wide] gives it two columns. Both optional, like [label]. */
@@ -25,6 +27,7 @@ data class Layout(
     val callsOnSpeaker: Boolean = false,
     val ringerAlwaysLoud: Boolean = false,
     val channels: List<Channel> = emptyList(),
+    val shows: List<Show> = emptyList(),
     val stations: List<Station> = emptyList(),
     val snoozeMinutes: Int = 10,
     val radioMinutes: Int = 3,
@@ -70,6 +73,7 @@ fun parseLayout(o: JSONObject): Layout {
         channels = o.objects("tvChannels").map {
             Channel(it.getString("name"), it.getString("stream"), it.optString("app"), it.optString("page"))
         },
+        shows = o.objects("tvShows").map { Show(it.getString("name"), it.optString("search").ifBlank { it.getString("name") }, it.optBoolean("newest")) },
         stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) },
         snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
         radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),

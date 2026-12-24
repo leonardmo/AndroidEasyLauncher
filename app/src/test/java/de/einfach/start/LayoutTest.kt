@@ -23,6 +23,8 @@ class LayoutTest {
         assertTrue("hearing" in tablet.bar)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
+        assertTrue(tablet.shows.first().newest)
+        assertEquals("Tatort", tablet.shows.first { it.name == "Tatort" }.search)
         assertEquals(setOf(Tiles.WHATSAPP), phone.messageApps)
         assertEquals(phone.messageApps, tablet.messageApps)
         assertEquals(listOf(1, 2, 2, 2), tileRows(phone.tiles, phone.columns).map { it.size })

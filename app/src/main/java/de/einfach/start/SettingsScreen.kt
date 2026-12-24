@@ -66,6 +66,11 @@ fun SettingsScreen() {
                     Apps.start(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                     Unit
                 },
+                Triple("WhatsApp darf Kontakte lesen (für Anrufe mit einem Tipp)",
+                    context.packageManager.checkPermission(Manifest.permission.READ_CONTACTS, Tiles.WHATSAPP) == PackageManager.PERMISSION_GRANTED) {
+                    Apps.start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Tiles.WHATSAPP}")))
+                    Unit
+                },
                 Triple("Hotspot schalten (Systemeinstellungen ändern)", Hotspot.allowed(context)) {
                     Apps.start(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
                     Unit

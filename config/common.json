@@ -28,5 +28,19 @@
       "page": "https://www.zdf.de/live-tv"
     }
   ],
+  "tvShows": [
+    { "name": "Tagesschau", "search": "tagesschau", "newest": true },
+    { "name": "heute", "search": "heute 19 uhr", "newest": true },
+    { "name": "Tatort" },
+    { "name": "Rosenheim-Cops" },
+    { "name": "Bares für Rares" },
+    { "name": "In aller Freundschaft" },
+    { "name": "Traumschiff" },
+    { "name": "Rosamunde Pilcher" },
+    { "name": "Inga Lindström" },
+    { "name": "Terra X" },
+    { "name": "Spielfilme", "search": "Filme in der ARD" },
+    { "name": "Lokalzeit" }
+  ],
   "messageApps": ["com.whatsapp"]
 }

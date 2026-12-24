@@ -14,7 +14,10 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet)
 - **Weather**: now, hour by hour for the next 24 hours, and the next days
-- Live TV, photos, WhatsApp, ZDF, ARD, ChatGPT
+- **WhatsApp chats** as faces: one tap leads straight into the chat
+- **Television**: live, news and favourite programmes with one tap, plays inside the app and goes on where she stopped
+- **One search** for people, apps and films, spoken or typed
+- Photos, WhatsApp, ZDF, ARD, ChatGPT
 - The same button bar at the bottom of every app
 - **Close all apps** with one tap, from every page and every app
 - **Layout from a file** that can be changed while the app runs: [docs/config.md](docs/config.md)
@@ -47,6 +50,8 @@ In ChatGPT, allow the microphone and switch off "Background conversations" so it
 - "Lautsprecher" switches Bluetooth off completely, so a Bluetooth keyboard would disconnect too.
 - `setup.sh <serial> --teamviewer` allows TeamViewer Host to connect without confirmation on the device.
 - Weather comes from open-meteo.com; only the town's coordinates are sent.
+- Films are found through mediathekviewweb.de; only the search words are sent (never for contacts or apps alone).
+- "Sprechen" uses the speech recognition installed on the device, usually Google's.
 
 ## Development
 

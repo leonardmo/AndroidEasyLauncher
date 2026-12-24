@@ -149,37 +149,66 @@ private fun rememberSpeaker(): (String) -> Unit {
 @Composable
 fun PeopleScreen() {
     val context = LocalContext.current
+    val calls = Phone.possible(context)
     val people by produceState<Contacts?>(null, Device.visits) {
-        value = withContext(Dispatchers.IO) { People.load(context) }
+        value = withContext(Dispatchers.IO) {
+            // The tablet calls over WhatsApp, so whoever has a chat there belongs here too.
+            if (calls) People.load(context) else People.load(context).copy(all = People.everybody(context))
+        }
     }
     var everybody by rememberSaveable { mutableStateOf(false) }
     Column {
         Title("Wen anrufen?")
         val known = people ?: return@Column
-        if (known.all.isEmpty()) {
-            Info(
-                if (Phone.possible(context)) "Hier erscheinen die Kontakte. Ein Helfer kann sie in der Kontakte-App anlegen und mit einem Stern markieren."
-                else "Hier erscheinen Kontakte mit WhatsApp. Ein Helfer kann sie in der Kontakte-App anlegen und mit einem Stern markieren.",
-            )
-            return@Column
-        }
+        if (known.all.isEmpty()) return@Column NoPeople(calls)
         val some = known.favourites.isNotEmpty() && known.favourites.size < known.all.size
         val list = if (known.favourites.isEmpty() || everybody) known.all else known.favourites
-        Box(Modifier.weight(1f)) {
-            PagedGrid(list, 4, 2) { p, m ->
-                Card(m, onClick = { Nav.go(Screen.OnePerson(p)) }) {
-                    Column(Modifier.fillMaxSize().padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                        Portrait(p, Modifier.weight(1f))
-                        FitText(p.name, if (narrow()) 22 else 26)
-                    }
-                }
-            }
+        Box(Modifier.weight(1f)) { Faces(list) { Nav.go(Screen.OnePerson(it)) } }
+        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+            SearchButton(Where.People, Modifier.weight(1f))
+            if (some) BigButton(if (everybody) "Wichtigste" else "Alle", Modifier.weight(1f), R.drawable.ic_people, Slate) { everybody = !everybody }
         }
-        // On a phone the whole address book has to be in reach, on the tablet the favourites are enough.
-        if (some && Phone.possible(context)) BigButton(
-            if (everybody) "Nur die Wichtigsten zeigen" else "Alle Kontakte zeigen", Modifier.padding(top = 12.dp).fillMaxWidth(),
-            color = Slate, size = 22,
-        ) { everybody = !everybody }
+    }
+}
+
+@Composable
+private fun Faces(list: List<Person>, onClick: (Person) -> Unit) = PagedGrid(list, 4, 2) { p, m ->
+    Card(m, onClick = { onClick(p) }) {
+        Column(Modifier.fillMaxSize().padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Portrait(p, Modifier.weight(1f))
+            FitText(p.name, if (narrow()) 22 else 26)
+        }
+    }
+}
+
+/** Nobody to call: says why, and offers the next step. */
+@Composable
+private fun NoPeople(calls: Boolean) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
+    val context = LocalContext.current
+    val m = Modifier.widthIn(max = 460.dp).fillMaxWidth()
+    if (calls) Info("Noch keine Kontakte vorhanden.")
+    else {
+        Info("Noch keine Kontakte mit WhatsApp vorhanden.")
+        BigButton("WhatsApp öffnen", m, R.drawable.ic_chat, Green) { if (!Apps.launch(context, Tiles.WHATSAPP)) Nav.go(Screen.Missing(Tiles.WHATSAPP)) }
+    }
+}
+
+/** The latest WhatsApp chats as faces; one tap leads straight into the chat. */
+@Composable
+fun ChatsScreen() {
+    val context = LocalContext.current
+    val chats by produceState<List<Person>?>(null, Device.visits) { value = withContext(Dispatchers.IO) { Chats.load(context) } }
+    var failed by remember { mutableStateOf(false) }
+    Column {
+        Title("WhatsApp")
+        val list = chats ?: return@Column
+        if (failed) Info("Das hat nicht geklappt. Bitte WhatsApp öffnen.")
+        if (list.isEmpty()) Info("Noch keine Chats.")
+        Box(Modifier.weight(1f)) { if (list.isNotEmpty()) Faces(list) { failed = !People.chat(context, it) } }
+        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+            SearchButton(Where.People, Modifier.weight(1f))
+            BigButton(if (narrow()) "Alle Chats" else "Alle Chats in WhatsApp", Modifier.weight(1f), R.drawable.ic_chat, Green) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
+        }
     }
 }
 
@@ -189,10 +218,10 @@ fun personColor(name: String) = listOf(
 )[Math.floorMod(name.hashCode(), 6)]
 
 @Composable
-private fun Portrait(p: Person, modifier: Modifier) {
+fun Portrait(p: Person, modifier: Modifier) {
     val context = LocalContext.current
-    val photo by produceState<ImageBitmap?>(null, p.photo) {
-        value = withContext(Dispatchers.IO) {
+    val photo by produceState(p.picture, p) {
+        if (p.photo != null) value = withContext(Dispatchers.IO) {
             p.photo?.let { uri ->
                 runCatching {
                     context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
@@ -218,10 +247,16 @@ fun PersonScreen(p: Person) {
     }
     val buttons = @Composable { height: Int ->
         val m = Modifier.fillMaxWidth().heightIn(min = height.dp)
+        val chatOnly = p.chatId != null
+        if (chatOnly) {
+            BigButton("Chat öffnen", m, R.drawable.ic_chat, Green, size = 34) { failed = !People.chat(context, p) }
+            Info("Zum Anrufen im Chat oben auf den Hörer tippen.")
+        } else {
         if (p.number != null) BigButton("Anrufen", m, R.drawable.ic_call, Green, size = 34) { failed = !Phone.call(context, p.number) }
         if (p.number == null || p.video != null) BigButton("Anrufen mit Bild", m, R.drawable.ic_video, Green, p.video != null) { failed = !People.video(context, p) }
         if (p.number == null) BigButton("Anrufen ohne Bild", m, R.drawable.ic_call, Green, p.voice != null) { failed = !People.voice(context, p) }
         if (p.number == null || p.chat != null) BigButton("Nachricht schreiben", m, R.drawable.ic_chat, Blue, p.chat != null) { failed = !People.chat(context, p) }
+        }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
     }
     if (narrow()) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {

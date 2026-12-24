@@ -48,11 +48,12 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
+| `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
 | `messageApps` | Apps whose messages are shown (default: WhatsApp). Calls and missed calls are always shown, everything else never |
 
 ## Tile ids
 
 `@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
-clock · `@radio` radio · `@weather` · `@tv` live TV · `@photos` · `@camera` · `@all` all apps (always present).
+clock · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@search` search · `@photos` · `@camera` · `@all` all apps (always present).
 Any other app by its package name, for example `com.whatsapp`; list them with
 `adb -s <serial> shell pm list packages -3`.

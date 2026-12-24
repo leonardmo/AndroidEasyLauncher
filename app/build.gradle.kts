@@ -37,3 +37,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is only a stub in unit tests
 }
+
+// The tests read the layouts, so a changed layout has to run them again.
+tasks.withType<Test>().configureEach { inputs.dir(rootProject.file("config")) }

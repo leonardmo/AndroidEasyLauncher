@@ -93,7 +93,7 @@ class TypingService : InputMethodService() {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(0xFFE3E7F0.toInt())
         strip = LinearLayout(context).apply { setPadding(dp(4), dp(5), dp(4), dp(5)) }
-        addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 70 else 88)))
+        addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 104 else 116)))
         keys = KeysView(context, ::press)
         addView(keys, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(if (small) 4 * 58 else 4 * 68)))
     }
@@ -179,14 +179,21 @@ class TypingService : InputMethodService() {
                 if (trouble != null) {
                     row.addView(label(trouble), room(1f))
                     if (Dictation.canRetry) row.addView(button("Noch einmal", R.drawable.ic_send, pale(Blue).toArgb(), deep(Blue).toArgb()) { Dictation.retry() }, wide(first))
-                } else repeat(places) { row.addView(word(it), room(1f)) }
+                } else row.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    repeat(ROWS) { r ->
+                        addView(LinearLayout(context).apply { repeat(places / ROWS) { addView(word(r * places / ROWS + it), room(1f)) } },
+                            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { if (r > 0) topMargin = dp(6) })
+                    }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             }
         }
         // While she speaks, a stray touch must not type.
         keys?.alpha = if (mine && Dictation.state != Dictation.State.Off) 0.35f else 1f
     }
 
-    private val places get() = if (small) 2 else 3
+    /** In two rows, the best first. */
+    private val places get() = if (small) 4 else 8
     private fun room(weight: Float) = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight).apply { marginStart = dp(4); marginEnd = dp(4) }
     private fun wide(w: Int) = LinearLayout.LayoutParams(dp(w), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = dp(4); marginEnd = dp(4) }
 
@@ -202,12 +209,12 @@ class TypingService : InputMethodService() {
 
     private fun label(t: String) = text(if (small) 18f else 26f, Ink.toArgb()).apply { text = t; maxLines = 2 }
 
-    private fun face(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(20).toFloat() }
+    private fun face(color: Int, round: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(round).toFloat() }
 
-    private fun word(place: Int) = text(if (small) 24f else 32f, deep(Blue).toArgb()).apply {
+    private fun word(place: Int) = text(if (small) 20f else 24f, deep(Blue).toArgb()).apply {
         tag = "word$place"
         setPadding(dp(8), 0, dp(8), 0)
-        setAutoSizeTextTypeUniformWithConfiguration(15, if (small) 24 else 32, 1, TypedValue.COMPLEX_UNIT_DIP)
+        setAutoSizeTextTypeUniformWithConfiguration(14, if (small) 20 else 24, 1, TypedValue.COMPLEX_UNIT_DIP)
         show(this, offered.getOrNull(place))
         tapped { offered.getOrNull(place)?.let(::pick) }
     }
@@ -215,7 +222,7 @@ class TypingService : InputMethodService() {
     /** An empty place stays where it is, so that the others do not move under her finger. */
     private fun show(v: TextView, w: String?) {
         v.text = w.orEmpty()
-        v.background = face(if (w == null) 0xFFEDF0F6.toInt() else Color.WHITE)
+        v.background = face(if (w == null) 0xFFEDF0F6.toInt() else Color.WHITE, 14)
         v.isEnabled = w != null
     }
 
@@ -361,6 +368,7 @@ class TypingService : InputMethodService() {
     }
 
     companion object {
+        private const val ROWS = 2
         const val ERASE = "erase"
         const val ENTER = "enter"
         private var instance: TypingService? = null

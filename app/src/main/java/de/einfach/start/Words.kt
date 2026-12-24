@@ -26,7 +26,7 @@ class Words(list: Sequence<Pair<String, Int>>, private val said: Said = Said()) 
         if (typed.isEmpty()) {
             // Only after a space: a comma or bracket is not the end of what she wants to say.
             if (rest.isNotEmpty() && !rest.last().isWhitespace()) return emptyList()
-            return (said.after(last) + next[last.lowercase()].orEmpty()).distinct().take(count).map { if (begins) it.replaceFirstChar(Char::uppercase) else it }
+            return (said.after(last) + next[last.lowercase()].orEmpty() + common).distinct().filter { !it.equals(last, ignoreCase = true) }.take(count).map { if (begins) it.replaceFirstChar(Char::uppercase) else it }
         }
         val p = plain(typed)
         val found = HashMap<String, Int>()
@@ -71,49 +71,86 @@ class Words(list: Sequence<Pair<String, Int>>, private val said: Said = Said()) 
 
         /** What people begin and go on with, until her own habits are known. */
         private val next: Map<String, List<String>> = """
-            =ich,hallo,danke
-            hallo=ihr,zusammen,mein
-            guten=Morgen,Tag,Abend
-            gute=Nacht,Besserung,Reise
+            =ich,hallo,danke,liebe,wir,guten,wie,ja
+            hallo=ihr,zusammen,mein,liebe,meine,alle,wie,ich
+            guten=Morgen,Tag,Abend,Appetit,Rutsch,Flug
+            gute=Nacht,Besserung,Reise,Idee,Fahrt,Zeit,Nachricht
             vielen=Dank,lieben,herzlichen
-            danke=für,dir,euch
-            liebe=Grüße,Frau,alle
-            lieber=Herr,Gruß,nicht
-            viele=Grüße,liebe,Menschen
-            herzliche=Grüße,Glückwünsche
-            herzlichen=Glückwunsch,Dank
-            alles=Gute,Liebe,gut
-            schöne=Grüße,Weihnachten,Zeit
-            schönen=Abend,Tag,Sonntag
-            frohe=Weihnachten,Ostern
-            bis=morgen,bald,später
-            wie=geht,war,ist
-            geht=es,gut,nicht
-            es=geht,ist,war
-            ich=habe,bin,komme
-            wir=haben,sind,kommen
-            du=hast,bist,kannst
-            ihr=habt,seid,kommt
-            habe=ich,heute,dich
-            bin=ich,heute,zu
-            mir=geht,gut,nicht
-            dir=geht,und,alles
-            zu=Hause,dir,euch
-            wann=kommst,kommt,bist
-            kommst=du,heute,morgen
-            kannst=du,mir,bitte
-            hast=du,heute,Zeit
-            bist=du,heute,zu
-            ruf=mich,bitte
-            am=Montag,Samstag,Sonntag
-            um=drei,vier,zehn
-            heute=Abend,ist,war
-            morgen=früh,komme,um
-            auf=dich,euch,jeden
+            danke=für,dir,euch,schön,ich,mir,gut,und
+            liebe=Grüße,Frau,alle,Familie,Kinder,dich,euch
+            lieber=Herr,Gruß,nicht,Schatz,morgen,ein,zu
+            viele=Grüße,liebe,Menschen,Küsse,Leute,schöne
+            herzliche=Grüße,Glückwünsche,Einladung
+            herzlichen=Glückwunsch,Dank,Gruß
+            alles=Gute,Liebe,gut,klar,in,ist,andere,was
+            schöne=Grüße,Weihnachten,Zeit,Feiertage,Reise,Bilder,Woche
+            schönen=Abend,Tag,Sonntag,Dank,Urlaub,Feiertag,Gruß
+            schönes=Wochenende,Bild,Foto,Wetter,Fest
+            frohe=Weihnachten,Ostern,Feiertage,Festtage
+            frohes=Fest,neues
+            neues=Jahr,Handy
+            bis=morgen,bald,später,dann,heute,Sonntag,nächste,zum
+            wie=geht,war,ist,lange,schön,viel,immer,habt
+            geht=es,gut,nicht,mir,so,das,leider,wieder
+            es=geht,ist,war,gibt,hat,wird,tut,mir
+            ich=habe,bin,komme,freue,kann,möchte,wünsche,war
+            wir=haben,sind,kommen,freuen,können,waren,sehen,wollen
+            du=hast,bist,kannst,kommst,mir,mich,willst,noch
+            ihr=habt,seid,kommt,könnt,gut,wollt,alle,noch
+            sie=ist,hat,haben,sind,war,kommt,können,kommen
+            er=ist,hat,war,kommt,kann,wird,will
+            das=ist,war,Wetter,Essen,Bild,geht,wäre,habe
+            die=Kinder,Bilder,ganze,nächste,Zeit,Post,Fotos,Sonne
+            der=Arzt,Tag,Garten,Kaffee,Termin,Film,Kuchen
+            ist=es,das,ein,sehr,gut,schön,nicht,heute
+            war=es,ich,sehr,schön,heute,gestern,gut,beim
+            habe=ich,heute,dich,gestern,noch,schon,das,mich
+            haben=wir,heute,uns,noch,schon,gestern,sich
+            bin=ich,heute,zu,wieder,gut,so,noch,müde
+            sind=wir,heute,wieder,noch,gut,alle,sehr
+            hat=mir,sich,heute,mich,gestern,noch,das,sehr
+            und=ich,wir,dir,euch,die,das,alles,einen
+            mir=geht,gut,nicht,sehr,bitte,heute,leid,noch
+            dir=geht,und,alles,gut,einen,auch,heute,noch
+            euch=allen,gut,und,einen,auch,alles,sehr,bald
+            zu=Hause,dir,euch,mir,viel,spät,essen,Besuch
+            nach=Hause,dem,der,draußen
+            wann=kommst,kommt,bist,seid,ist,geht,habt
+            kommst=du,heute,morgen,am,mit,auch
+            kommt=ihr,heute,morgen,am,er,sie,noch
+            kannst=du,mir,bitte,mich
+            kann=ich,man,nicht,heute,leider,das,mich
+            hast=du,heute,Zeit,Lust,mir,schon
+            habt=ihr,Zeit,alles,schon
+            bist=du,heute,zu,schon,gut,wieder
+            seid=ihr,gut,wieder,schon,zu
+            ruf=mich,bitte,mal,doch,an
+            rufe=dich,ich,später,morgen,an
+            am=Montag,Dienstag,Mittwoch,Donnerstag,Freitag,Samstag,Sonntag,Telefon
+            um=drei,vier,zehn,zwei,elf,halb,acht,wie
+            heute=Abend,ist,war,habe,morgen,nicht,Mittag,Nachmittag
+            morgen=früh,komme,um,ist,Abend,Nachmittag,habe,gehe
+            gestern=Abend,war,habe,haben,waren
+            auf=dich,euch,jeden,dem,den,der,das,Wiedersehen
             freue=mich,dich
-            mich=auf,sehr,an
-            noch=einmal,nicht,etwas
+            mich=auf,sehr,an,schon,heute,über,nicht,gut
+            noch=einmal,nicht,etwas,ein,eine,immer,schön,viel
+            sehr=schön,gut,gefreut,lieb,viel,müde,lecker,gerne
+            nicht=mehr,so,gut,schlimm,kommen,vergessen,da,zu
+            gut=geschlafen,und,an,gehen,angekommen,dass,ist
+            bitte=ruf,noch,nicht,mal,um,bring
+            für=dich,euch,die,das,den,alles,mich,deine
+            mit=dir,euch,dem,der,den,mir,uns,Kuchen
+            im=Garten,Moment,Krankenhaus,Januar,Bett,Sommer,Fernsehen
+            wünsche=dir,euch,ich,allen,Ihnen
+            möchte=ich,gerne,dich,heute,nicht,noch
+            eine=gute,schöne,halbe,Stunde,Frage,Karte,Nachricht
+            ein=schönes,gutes,paar,bisschen,schöner,frohes,Kuchen
+            einen=schönen,guten,Termin,Kaffee,Kuchen,lieben
         """.trimIndent().lines().associate { it.substringBefore('=') to it.substringAfter('=').split(',') }
+
+        /** Where nothing better is known: they fit nearly everywhere. */
+        private val common = "und,ist,nicht,auch,ich,die,das,noch,wir".split(',')
 
         /** Small letters without dots and accents: "fur" finds "für". */
         fun plain(w: String): String {
@@ -189,7 +226,7 @@ class Said(private val file: File? = null) {
     @Synchronized fun often(word: String) = (8 * (words[word] ?: 0)).coerceAtMost(60)
     @Synchronized fun words(): List<String> = names + words.filter { it.value > 1 }.keys.toList()
     @Synchronized fun after(last: String): List<String> = "${last.lowercase()} ".let { start ->
-        pairs.entries.filter { it.key.startsWith(start) && it.value > 1 }.sortedByDescending { it.value }.take(3).map { it.key.removePrefix(start) }
+        pairs.entries.filter { it.key.startsWith(start) && it.value > 1 }.sortedByDescending { it.value }.take(8).map { it.key.removePrefix(start) }
     }
 
     private operator fun Set<String>.plus(more: List<String>) = toList() + more

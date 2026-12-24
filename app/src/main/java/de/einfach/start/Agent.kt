@@ -53,8 +53,12 @@ class Agent(private val tools: List<Tool>, private val rules: String, private va
     /** The names of the tools of the last turn, for the diary. */
     val used = ArrayList<String>()
 
+    /** The same with what went in and came out, for the [Protocol]. */
+    val trace = ArrayList<String>()
+
     suspend fun turn(said: String, sign: (String?) -> Unit = {}): Outcome {
         used.clear()
+        trace.clear()
         val before = messages.length()
         try {
             return work(said, sign)
@@ -81,7 +85,7 @@ class Agent(private val tools: List<Tool>, private val rules: String, private va
             }
             used += calls.map { it.name }
             if (calls.any { it.name == EMERGENCY }) {
-                calls.forEach { messages.put(result(it, "Gezeigt.")) }
+                calls.forEach { give(it, "Gezeigt.") }
                 return Outcome(emergency = true)
             }
 
@@ -93,31 +97,36 @@ class Agent(private val tools: List<Tool>, private val rules: String, private va
                     deeds += t.plan(c.fields)
                     "Wird gleich ausgeführt."
                 } catch (e: Refused) { open = true; "Geht nicht: ${e.message}" }
-                messages.put(result(c, result))
+                give(c, result)
             }
             val looks = calls.mapNotNull { c -> (tool(c) as? Look)?.let { c to it } }
             if (looks.isNotEmpty()) {
                 open = true
                 sign(looks.last().second.sign)
-                coroutineScope { looks.map { (c, t) -> async { c to look(t, c) } }.awaitAll() }.forEach { (c, r) -> messages.put(result(c, r)) }
+                coroutineScope { looks.map { (c, t) -> async { c to look(t, c) } }.awaitAll() }.forEach { (c, r) -> give(c, r) }
                 if (looks.any { it.second.foreign }) foreign = true
             }
-            calls.filter { tool(it) == null && it.name != ANSWER }.forEach { open = true; messages.put(result(it, "Dieses Werkzeug gibt es nicht.")) }
+            calls.filter { tool(it) == null && it.name != ANSWER }.forEach { open = true; give(it, "Dieses Werkzeug gibt es nicht.") }
 
             val said = calls.filter { it.name == ANSWER }
             // Not yet: it cannot know the results of the other tools of the same step.
-            if (said.isNotEmpty() && open) said.forEach { messages.put(result(it, "Noch nicht gezeigt: erst die anderen Ergebnisse ansehen, dann noch einmal antworten.")) }
+            if (said.isNotEmpty() && open) said.forEach { give(it, "Noch nicht gezeigt: erst die anderen Ergebnisse ansehen, dann noch einmal antworten.") }
             else if (said.isNotEmpty()) {
                 val (reply, wrong) = reply(said.first().fields)
                 if (wrong.isEmpty() && (reply.text.isNotEmpty() || reply.aloud.isNotEmpty() || deeds.isNotEmpty()) || ++corrections > 2) {
-                    said.forEach { messages.put(result(it, "Gezeigt.")) }
+                    said.forEach { give(it, "Gezeigt.") }
                     return Outcome(deeds, reply.takeIf { it.text.isNotEmpty() || it.aloud.isNotEmpty() })
                 }
-                said.forEach { messages.put(result(it, "Noch nicht gezeigt. " + wrong.ifEmpty { listOf("Der Text fehlt.") }.joinToString(" "))) }
+                said.forEach { give(it, "Noch nicht gezeigt. " + wrong.ifEmpty { listOf("Der Text fehlt.") }.joinToString(" ")) }
             } else if (!open) return Outcome(deeds)
             sign(null)
         }
         throw Refused("too many steps")
+    }
+
+    private fun give(c: Call, text: String) {
+        messages.put(result(c, text))
+        if (text != "Gezeigt.") trace += "${c.name} ${c.fields} → ${text.take(600)}"
     }
 
     private fun tool(c: Call) = tools.firstOrNull { it.name == c.name }

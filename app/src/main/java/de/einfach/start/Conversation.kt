@@ -36,11 +36,16 @@ class Conversation(private val where: Where) {
         if (page !is Page.Working) return
         val people = withContext(Dispatchers.IO) { People.everybody(context) }
         val layout = Config.now
+        Protocol.add(context, "SIE", heard)
         val wish = quick(heard, where, people.map { it.name }, layout, LocalDateTime.now(), Ai.ready, Device.online, first = agent == null) { People.named(it, layout.callPeople.orEmpty(), people).isNotEmpty() }
+        when {
+            wish != null -> Protocol.add(context, "OHNE MODELL", wish.toString())
+            else -> Unit
+        }
         when {
             wish is Wish.Emergency -> page = Page.Emergency(wish.number)
             wish != null -> fulfil(context, where, wish, people)
-            !Device.online -> page = Page.Failed("Kein Internet.")
+            !Device.online -> { Protocol.add(context, "FEHLER", "Kein Internet."); page = Page.Failed("Kein Internet.") }
             else -> ask(context, layout)
         }
     }
@@ -57,13 +62,26 @@ class Conversation(private val where: Where) {
         val out = try {
             a.turn(heard) { page = Page.Working(it) }
         } catch (e: CancellationException) {
+            Protocol.add(context, "ABGEBROCHEN", "Sie hat die Seite verlassen.")
             throw e
         } catch (e: Exception) {
             note("GESCHEITERT", e)
+            a.trace.forEach { Protocol.add(context, "SCHRITT", it) }
+            Protocol.add(context, "FEHLER", e.toString())
             page = Page.Failed(if (Device.online) "Das hat nicht geklappt." else "Kein Internet.")
             return
         }
         note("fertig")
+        a.trace.forEach { Protocol.add(context, "SCHRITT", it) }
+        out.deeds.forEach { Protocol.add(context, "GETAN", it.title + (it.note?.let { n -> " ($n)" } ?: "")) }
+        out.answer?.let { r ->
+            Protocol.add(context, "ANTWORT", r.text)
+            if (r.aloud.isNotEmpty()) Protocol.add(context, "VORGELESEN", r.aloud)
+            r.proposals.forEach { p -> Protocol.add(context, "KNOPF", listOfNotNull(p.deed.title, p.deed.note, p.hint).joinToString(" | ")) }
+            if (r.replies.isNotEmpty()) Protocol.add(context, "ANTWORTKNÖPFE", r.replies.joinToString(" | "))
+        }
+        if (out.emergency) Protocol.add(context, "NOTRUF", "gezeigt")
+        Protocol.add(context, "FERTIG", "nach ${(System.currentTimeMillis() - began + 500) / 1000} s")
         if (out.emergency) { page = Page.Emergency("112"); return }
         // Easy wishes need no page of their own; with an answer, "Zurück" leads back to it.
         if (out.answer == null) Nav.back() else page = Page.Told(out.answer)

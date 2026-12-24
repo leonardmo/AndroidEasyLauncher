@@ -44,6 +44,14 @@ class WordsTest {
         assertEquals("Danke", w.suggest("Hallo. dank").first())
     }
 
+    @Test fun thereIsEnoughToChooseFrom() {
+        val w = words()
+        listOf("", "Ich ", "Guten Morgen ", "Das Haus ", "Ich ko", "Wir geh").forEach { before ->
+            val found = w.suggest(before, 8)
+            assertEquals("$before: $found", 8, found.distinct().size)
+        }
+    }
+
     @Test fun learnsHerWords() {
         val said = Said()
         val w = words(said)

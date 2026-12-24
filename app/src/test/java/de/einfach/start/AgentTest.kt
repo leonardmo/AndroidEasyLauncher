@@ -60,6 +60,7 @@ class AgentTest {
         assertEquals("Ja, Regen.", a.text)
         assertEquals("Ja, es regnet.", a.aloud)
         assertFalse(agent.foreign)
+        assertEquals(listOf("own {} → Regen"), agent.trace)
         wellFormed()
     }
 
@@ -114,6 +115,11 @@ class AgentTest {
     @Test fun emergencyComesFirst() {
         model(call("notruf"))
         assertTrue(turn().emergency)
+    }
+
+    @Test fun theProtocolIsEasyToRead() {
+        assertEquals("\n12:00:00  SIE: Hallo\n", protocolLine("12:00:00", "SIE", " Hallo\n"))
+        assertEquals("12:00:00  ANTWORT: a\n              b\n", protocolLine("12:00:00", "ANTWORT", "a\n\nb"))
     }
 
     @Test fun aFailureLeavesNoTrace() {

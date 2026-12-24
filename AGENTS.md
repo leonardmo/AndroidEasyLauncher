@@ -22,6 +22,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
 | `Agent.kt`, `Tools.kt` | The assistant: a language model that works with a list of tools until the wish is fulfilled; the list itself and its instructions |
 | `Assistant.kt`, `Conversation.kt`, `AssistantScreen.kt` | "Sprechen": rules for the usual sentences (no model needed), connection to OpenRouter; one conversation; its page with answer and proposals, confirmation pages |
+| `Protocol.kt` | What was asked and answered, word for word, kept 60 days on the device only: `scripts/log.sh <serial> assistant` |
 | `Aloud.kt` | The voice of the assistant (speech model at OpenRouter, otherwise Android's) |
 | `Dictation.kt`, `DictationUi.kt` | The one way of speaking: "Sprechen", think as long as you like, "Fertig", then text; its button and sign for our pages |
 | `TypingService.kt`, `Words.kt`, `assets/words/` | The keyboard in all apps: "Sprechen" and large words above the keys (alone when a real keyboard is attached); what it suggests and learns (made by `scripts/dev/words/build.py`) |
@@ -101,7 +102,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - "Keine Fernhilfe" means that TeamViewer's lasting notification is missing for 15 seconds. `RemoteHelp.kt` then connects anew, which makes
   TeamViewer wait and show it again. Test with `scripts/dev/fake-teamviewer/`; `adb logcat -s RemoteHelp` shows every try.
 - Whatever can fail writes one line into the diary: `Diary.note("Festnetz", "…")`, in German, failures in CAPITALS; states that change are watched
-  in `Diary.watch`. Never names, numbers, or what somebody wrote, said or searched for. When something "did not work": `scripts/log.sh <serial>` first.
+  in `Diary.watch`. Never names, numbers, or what somebody wrote, said or searched for (that is only in `Protocol`, which is never sent anywhere). When something "did not work": `scripts/log.sh <serial>` first.
 - Never place emergency calls in tests. Test WhatsApp only with `scripts/dev/fake-whatsapp/`.
 
 ## Checking

@@ -121,7 +121,7 @@ private fun Told(talk: Conversation, answer: Answer, speaking: Speaking) = Colum
 
 /** What it does stands there large, in our words; why the assistant proposes it, below. */
 @Composable
-private fun ProposalButton(p: Proposal) = PanelButton({ Aloud.stop(); p.deed.act() }, Modifier.fillMaxWidth().heightIn(min = 84.dp), fill = pale(Blue), ink = deep(Blue)) {
+private fun ProposalButton(p: Proposal, context: Context = LocalContext.current) = PanelButton({ Aloud.stop(); Protocol.add(context, "GETIPPT", p.deed.title); p.deed.act() }, Modifier.fillMaxWidth().heightIn(min = 84.dp), fill = pale(Blue), ink = deep(Blue)) {
     val small = if (narrow()) 16.sp else 18.sp
     Row(Modifier.fillMaxWidth().padding(horizontal = if (narrow()) 12.dp else 16.dp, vertical = 8.dp), Arrangement.spacedBy(if (narrow()) 10.dp else 14.dp), Alignment.CenterVertically) {
         Icon(painterResource(p.deed.icon), null, Modifier.size(if (narrow()) 32.dp else 40.dp))

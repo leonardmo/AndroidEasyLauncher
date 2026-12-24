@@ -60,18 +60,19 @@ object Weather {
 
     fun search(name: String, done: (List<Place>?) -> Unit) {
         io.execute {
-            val result = runCatching {
-                val q = URLEncoder.encode(name.trim(), "UTF-8")
-                val json = get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=6&language=de")
-                val list = json.optJSONArray("results") ?: JSONArray()
-                List(list.length()) { i ->
-                    val o = list.getJSONObject(i)
-                    val region = o.optString("admin1")
-                    val label = o.getString("name") + if (region.isNotBlank()) " ($region)" else ""
-                    Place(label, o.getDouble("latitude"), o.getDouble("longitude"))
-                }
-            }.getOrNull()
+            val result = runCatching { places(name) }.getOrNull()
             main.post { done(result) }
+        }
+    }
+
+    /** Blocking. */
+    fun places(name: String): List<Place> {
+        val q = URLEncoder.encode(name.trim(), "UTF-8")
+        val list = get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=6&language=de").optJSONArray("results") ?: JSONArray()
+        return List(list.length()) { i ->
+            val o = list.getJSONObject(i)
+            val region = o.optString("admin1")
+            Place(o.getString("name") + if (region.isNotBlank()) " ($region)" else "", o.getDouble("latitude"), o.getDouble("longitude"))
         }
     }
 
@@ -86,7 +87,8 @@ object Weather {
         }
     }
 
-    private fun load(p: Place) = parse(
+    /** Blocking. */
+    fun load(p: Place) = parse(
         get(
             "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
                 "&current=temperature_2m,apparent_temperature,wind_speed_10m,weather_code,is_day" +

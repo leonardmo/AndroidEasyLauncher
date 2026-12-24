@@ -15,4 +15,6 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet); the hearing aid is connected again by itself and let go
   after an hour without use; holding "Lautsprecher" for 5 seconds plays on both
+- **"Sprechen"**: an assistant that opens and does things at once, asks back, answers aloud with a natural voice, searches the
+  internet and the media libraries, and proposes calls, films and pages as buttons. After reading the internet it can only propose
 - **"Zuhören"**: the tablet as a microphone near whoever speaks, without the noise around, in the hearing aid (music channel, full quality)

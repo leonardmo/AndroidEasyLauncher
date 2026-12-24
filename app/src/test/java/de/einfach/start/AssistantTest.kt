@@ -1,9 +1,9 @@
 package de.einfach.start
 
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,22 +70,52 @@ class AssistantTest {
         assertNull(said("Sturm der Liebe"))
     }
 
-    private fun answer(action: String, vararg more: Pair<String, String>) = JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put(
-        "content", JSONObject(mapOf("action" to action, "name" to "", "text" to "", "time" to "", "date" to "", "repeat" to "") + more).toString(),
-    ))))
+    private fun quick(s: String, where: Where = Where.Everything, ready: Boolean = true, online: Boolean = true, first: Boolean = true) =
+        quick(s, where, listOf("Anna Muster"), layout, now, ready, online, first) { it == "Anna" }
 
-    @Test fun theModelCanOnlyPickFromTheList() {
-        assertEquals(Wish.Message("Anna", "Ich komme später."), Ai.wish(answer("message", "name" to "Anna", "text" to "Ich komme später."), layout))
-        assertEquals(ring(7, 30, day = LocalDate.of(2026, 3, 5)), Ai.wish(answer("alarm", "time" to "07:30", "date" to "2026-03-05"), layout))
-        assertEquals(Wish.Open(Tiles.ALARM), Ai.wish(answer("alarm", "time" to "bald"), layout))
-        assertEquals(Wish.Live(1), Ai.wish(answer("live_tv", "name" to "zdf"), layout))
-        assertEquals(Wish.Answer("Rom ist die Hauptstadt."), Ai.wish(answer("question", "text" to "Rom ist die Hauptstadt."), layout))
-        assertNull(Ai.wish(answer("question"), layout))
-        assertNull(Ai.wish(answer("delete_everything"), layout))
-        assertNull(Ai.wish(answer("call"), layout))
-        val asked = Ai.question("Hallo", layout, now).toString()
-        assertTrue("claude-haiku-5.5" in asked && "deny" in asked)
-        assertFalse("Muster" in asked)
+    @Test fun easyWishesNeedNoModel() {
+        assertEquals(Wish.Louder, quick("Lauter"))
+        assertEquals(Wish.Call("Anna"), quick("Ruf Anna an"))
+        assertEquals(Wish.Open(Tiles.WEATHER), quick("Wetter"))
+        assertEquals("Tagesschau", (quick("Tagesschau") as Wish.Episodes).show.name)
+        // Not in Contacts: the number may be on the internet. A real question about the weather deserves an answer.
+        assertNull(quick("Ruf die Stadtbücherei an"))
+        assertNull(quick("Brauche ich morgen einen Regenschirm?"))
+        assertNull(quick("etwas Lustiges"))
+        // The answer to a question of the assistant.
+        assertNull(quick("Tagesschau", first = false))
+        assertEquals(Wish.Emergency("112"), quick("Ich brauche einen Krankenwagen", first = false))
+    }
+
+    @Test fun withoutAModelItIsASearch() {
+        assertEquals(Wish.Find("etwas Lustiges für heute Abend"), quick("etwas Lustiges für heute Abend", ready = false))
+        assertEquals(Wish.Call("Otto"), quick("Ruf Otto an", ready = false))
+        assertEquals(Wish.Find("Otto"), quick("Otto", online = false))
+        assertNull(quick("Wie hoch ist der Kölner Dom", online = false))
+        assertEquals(Wish.Find("Otto"), quick("Otto", Where.People))
+        assertEquals(Wish.Web("Wetter in Rom"), quick("Wetter in Rom", Where.Internet))
+    }
+
+    @Test fun onlyHarmlessNumbersAreOffered() {
+        listOf("0221 123456", "+49 221 123456", "0155 50001234", "116117", "0800 1234567").forEach { assertNull(it, callable(it)) }
+        listOf("0900 1234567", "0137 123456", "0180 5123456", "11833", "+43 1 23456", "0044 20 123456", "110", "123456", "0221").forEach { assertNotNull(it, callable(it)) }
+    }
+
+    @Test fun aNumberMustStandOnThePage() {
+        assertTrue(has("Tel.: 0221 / 12 34-56", "+49 221 123456"))
+        assertTrue(has("<a href='x'><b>+49</b> (0)221 <b>123</b>456</a>", "0221123456"))
+        assertFalse(has("Tel.: 0221 / 12 34-57", "0221 123456"))
+    }
+
+    @Test fun rulesNameNobody() {
+        val rules = assistantRules(layout, now, false, Where.Everything)
+        assertTrue("Mittwoch" in rules && "2026-03-04" in rules)
+        assertFalse("Muster" in rules)
+    }
+
+    @Test fun readsUpToTheEndOfASentence() {
+        assertEquals("Kurz.", spokenPart("Kurz."))
+        assertTrue(spokenPart("Das ist ein Satz. ".repeat(100)).let { it.length <= 900 && it.endsWith("Satz.") })
     }
 
     @Test fun pressesOnlyInTheRightChat() {

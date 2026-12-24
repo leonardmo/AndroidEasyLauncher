@@ -54,6 +54,27 @@ object Internet {
 
     fun same(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
 
+    /** The text of a page as it comes, at most half a megabyte. Only encrypted, and no other page than on that website. Blocking. */
+    fun source(url: String): String {
+        var at = url
+        repeat(4) {
+            val c = java.net.URL(at).openConnection() as? javax.net.ssl.HttpsURLConnection ?: return ""
+            c.connectTimeout = 6_000
+            c.readTimeout = 8_000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) AppleWebKit/537.36 Chrome Mobile Safari/537.36")
+            try {
+                if (c.responseCode in 300..399) {
+                    at = java.net.URL(java.net.URL(at), c.getHeaderField("Location")).toString()
+                    if (host(at) != host(url)) return ""
+                } else return c.inputStream.use { s -> val out = java.io.ByteArrayOutputStream(); val part = ByteArray(16_384)
+                    while (out.size() < 500_000) { val n = s.read(part); if (n < 0) break; out.write(part, 0, n) }
+                    out.toString("UTF-8") }
+            } finally { c.disconnect() }
+        }
+        return ""
+    }
+
     /** "Rhododendron schneiden | Mein schöner Garten" is too long for a button. */
     fun shortName(title: String, url: String) = title.split(" | ", " - ", " – ", " • ").first().trim().ifEmpty { host(url) }
 

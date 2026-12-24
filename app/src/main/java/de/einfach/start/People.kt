@@ -21,6 +21,8 @@ data class Person(
     val last: String = lastName(name),
     /** All of them, to recognise the one being dialled. */
     val numbers: List<String> = listOfNotNull(number),
+    /** Not from Contacts: the website the number was found on, or "" if she has said it herself. */
+    val source: String? = null,
 ) {
     val first: String get() = firstName(name)
 
@@ -141,8 +143,8 @@ object People {
     }
 
     /** Only a guess for somebody without a chat so far: a landline number has no WhatsApp. */
-    fun hasWhatsApp(p: Person) = p.chat != null || p.voice != null || p.chatId != null ||
-        listOfNotNull(p.mobile, p.number).any { n -> internationalNumber(n).let { it.startsWith("+") && (!it.startsWith("+49") || it.startsWith("+491")) } }
+    fun hasWhatsApp(p: Person) = p.source == null && (p.chat != null || p.voice != null || p.chatId != null ||
+        listOfNotNull(p.mobile, p.number).any { n -> internationalNumber(n).let { it.startsWith("+") && (!it.startsWith("+49") || it.startsWith("+491")) } })
 
     /** The people named in the config, in that order: by full name, otherwise everybody with that first or last name. */
     fun chosen(names: List<String>, all: List<Person>): List<Person> = names.flatMap { name ->

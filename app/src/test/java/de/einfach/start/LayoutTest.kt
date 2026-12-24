@@ -31,6 +31,8 @@ class LayoutTest {
         assertEquals(phone.voiceModel, tablet.voiceModel)
         assertTrue(phone.voiceModel.isNotEmpty())
         assertEquals("a/b", layout("tablet", """{"voiceModel": "a/b"}""").voiceModel)
+        assertTrue(phone.speechModel.isNotEmpty() && phone.speechVoice.isNotEmpty())
+        assertEquals("anna", layout("tablet", """{"speechVoice": "anna"}""").speechVoice)
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
         assertTrue(tablet.shows.first().newest)

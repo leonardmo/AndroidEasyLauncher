@@ -20,7 +20,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
-| `Assistant.kt`, `AssistantScreen.kt` | "Sprechen": fixed list of wishes, rules first, then a language model, which also answers questions; confirmation pages |
+| `Agent.kt`, `Tools.kt` | The assistant: a language model that works with a list of tools until the wish is fulfilled; the list itself and its instructions |
+| `Assistant.kt`, `Conversation.kt`, `AssistantScreen.kt` | "Sprechen": rules for the usual sentences (no model needed), connection to OpenRouter; one conversation; its page with answer and proposals, confirmation pages |
+| `Aloud.kt` | The voice of the assistant (speech model at OpenRouter, otherwise Android's) |
 | `Dictation.kt`, `DictationUi.kt` | The one way of speaking: "Sprechen", think as long as you like, "Fertig", then text; its button and sign for our pages |
 | `TypingService.kt`, `Words.kt`, `assets/words/` | The keyboard in all apps: "Sprechen" and large words above the keys (alone when a real keyboard is attached); what it suggests and learns (made by `scripts/dev/words/build.py`) |
 | `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
@@ -71,6 +73,13 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.
 - The assistant only opens pages. Calling, sending and setting an alarm always need her tap on the green button.
+- A new ability of the assistant is one more entry in `Tools.all`: `Look` finds something out, `Do` does something and can then also be
+  proposed as a button. What a button says comes from the app, not from the model. No special cases in `Agent.kt`.
+- A `Look` that brings in text by strangers is `foreign`. From then on the conversation can do nothing by itself, only propose; this is decided
+  in `Agent.kt`, not by the model. The internet is read by a request of its own that has no tools for the device.
+- Tools never return names or numbers from Contacts, or messages: what they return goes to the model. (Names of installed apps do, if one is not found.)
+  A telephone number needs a source: she said it, or the app itself found it on the website (`Tools.checked`); expensive and foreign ones are refused.
+- The key has a weekly limit. A step of the model costs about 0.1 cent, a research 1 to 2, an answer read aloud half a cent: test sparingly.
 - The phone only calls over its SIM card. The tablet calls by "Festnetz" or "Mit Bild" (WhatsApp, always video).
 - The landline is shared with ordinary telephones: never send a refusal (`decline`, `terminate` while ringing), it could
   silence them too. "Ablehnen" is only silent here. Test with `scripts/dev/festnetz-test/fake-exchange.py`, which reports it.

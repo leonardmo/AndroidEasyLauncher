@@ -207,13 +207,15 @@ fun PersonScreen(p: Person) {
         Spacer(Modifier.height(10.dp))
         FitText(p.name, if (phone) 42 else 60, lines = 2)
         if (p.number != null) Text(Phone.pretty(p.number), color = Soft, fontSize = 24.sp, lineHeight = 32.sp)
+        if (!p.source.isNullOrEmpty()) Text("Gefunden bei ${p.source}", color = Soft, fontSize = 20.sp, lineHeight = 28.sp)
     }
-    val favourite = @Composable { m: Modifier ->
+    // Somebody from the internet is in no list to be kept in.
+    val favourite = @Composable { m: Modifier -> if (p.source == null) {
         val on = people?.favourites?.any { it.name == p.name } == true
         Choice("Favorit", null, R.drawable.ic_star, on, m) {
             people?.let { Config.savePeople(People.toggled(Config.now.callPeople ?: it.favourites.map(Person::name), it.all, p.name)) }
         }
-    }
+    } }
     val ways = @Composable {
         val m = Modifier.fillMaxWidth().height(if (phone) 88.dp else 100.dp)
         val number = p.number?.takeIf { Phone.possible(context) }

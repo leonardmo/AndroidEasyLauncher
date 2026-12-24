@@ -57,5 +57,7 @@
   "callPeople": null,
   "telephone": true,
   "assistantModel": "anthropic/claude-haiku-5.5",
-  "voiceModel": "mistralai/voxtral-mini-transcribe-3-1"
+  "voiceModel": "mistralai/voxtral-mini-transcribe-3-1",
+  "speechModel": "qwen/qwen3-tts-1.7b",
+  "speechVoice": "serena"
 }

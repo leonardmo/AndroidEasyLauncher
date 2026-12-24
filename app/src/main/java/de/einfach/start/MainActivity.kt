@@ -55,7 +55,7 @@ sealed interface Screen {
     data class Films(val show: Show) : Screen
     data class OneFilm(val film: Film) : Screen
     data object Chats : Screen
-    data class Assistant(val where: Where, val said: String = "") : Screen
+    data class Assistant(val where: Where, val said: String = "") : Screen { val talk = Conversation(where) }
     data class Write(val person: Person, val text: String, val failed: Boolean = false) : Screen
     data class Which(val people: List<Person>, val text: String?) : Screen
     data class AlarmAsk(val alarm: Alarm) : Screen
@@ -83,14 +83,14 @@ object Nav {
     var changed = 0L; private set
 
     /** A finger sometimes taps twice; the page opens once. */
-    fun go(s: Screen) { if (s != current) { stack.add(s); changed = SystemClock.uptimeMillis() } }
+    fun go(s: Screen) { if (s != current) { Aloud.stop(); stack.add(s); changed = SystemClock.uptimeMillis() } }
     /** A page with pages of its own goes back through these first; false when it is at its first one. */
     var inside: (() -> Boolean)? = null
 
-    fun back() { if (inside?.invoke() != true && stack.size > 1) { stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
+    fun back() { if (inside?.invoke() != true && stack.size > 1) { Aloud.stop(); stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
-    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun home() { Aloud.stop(); while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -160,6 +160,11 @@ class MainActivity : ComponentActivity() {
         Sound.stopVideos()
     }
 
+    override fun onStop() {
+        super.onStop()
+        Aloud.stop()
+    }
+
     override fun onDestroy() {
         if (only === this) only = null
         super.onDestroy()
@@ -203,7 +208,7 @@ private fun StartApp() {
                         is Screen.Films -> FilmsScreen(screen.show)
                         is Screen.OneFilm -> FilmScreen(screen.film)
                         Screen.Chats -> ChatsScreen()
-                        is Screen.Assistant -> AssistantScreen(screen.where, screen.said)
+                        is Screen.Assistant -> AssistantScreen(screen.where, screen.said, screen.talk)
                         is Screen.Write -> WriteScreen(screen.person, screen.text, screen.failed)
                         is Screen.Which -> WhichScreen(screen.people, screen.text)
                         is Screen.AlarmAsk -> AlarmAskScreen(screen.alarm)

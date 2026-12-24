@@ -32,9 +32,9 @@ class Speaking(private val start: () -> Unit, private val owner: Any) {
     fun toggle() = if (state == Dictation.State.Off) start() else Dictation.finish()
 }
 
-/** Leaving the page or the app ends it without sending anything. */
+/** Leaving the page or the app ends it without sending anything. [awake]: the screen stays on for other reasons too. */
 @Composable
-fun rememberSpeaking(onText: (String) -> Unit): Speaking {
+fun rememberSpeaking(awake: Boolean = false, onText: (String) -> Unit): Speaking {
     val context = LocalContext.current
     val view = LocalView.current
     val text by rememberUpdatedState(onText)
@@ -42,7 +42,7 @@ fun rememberSpeaking(onText: (String) -> Unit): Speaking {
     val speaking = remember { Speaking({ Dictation.start(context, owner) { text(it) } }, owner) }
     LifecycleStartEffect(Unit) { onStopOrDispose { Dictation.cancel(owner) } }
     // She may think for longer than the screen stays on.
-    val busy = speaking.busy
+    val busy = speaking.busy || awake
     DisposableEffect(busy) {
         view.keepScreenOn = busy
         onDispose { view.keepScreenOn = false }
@@ -52,9 +52,9 @@ fun rememberSpeaking(onText: (String) -> Unit): Speaking {
 
 /** The same place and size for "Sprechen" and "Fertig", so that the finger need not look for it. */
 @Composable
-fun SpeakingButton(s: Speaking, modifier: Modifier, word: String = "Sprechen", strong: Boolean = true) = when (s.state) {
-    Dictation.State.Off -> BigButton(word, modifier, R.drawable.ic_mic, if (strong) Green else Blue, size = 34, onClick = s::toggle)
-    Dictation.State.Listening -> BigButton("Fertig", modifier, R.drawable.ic_done, Green, size = 34, onClick = s::toggle)
+fun SpeakingButton(s: Speaking, modifier: Modifier, word: String = "Sprechen", strong: Boolean = true, above: Boolean = false) = when (s.state) {
+    Dictation.State.Off -> BigButton(word, modifier, R.drawable.ic_mic, if (strong) Green else Blue, size = 34, above = above, onClick = s::toggle)
+    Dictation.State.Listening -> BigButton("Fertig", modifier, R.drawable.ic_done, Green, size = 34, above = above, onClick = s::toggle)
     Dictation.State.Working -> Box(modifier, Alignment.Center) { Circle(56.dp) }
 }
 

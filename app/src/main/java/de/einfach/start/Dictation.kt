@@ -64,6 +64,7 @@ object Dictation {
 
     fun start(c: Context, owner: Any, onText: (String) -> Unit) {
         if (turn != null) return
+        Aloud.stop()
         val t = Turn(c.applicationContext, owner, onText)
         problem = null
         canRetry = false

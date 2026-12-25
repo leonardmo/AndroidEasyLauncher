@@ -6,7 +6,7 @@ import { authOf, callKey, hashOf, newSecret } from '../public/keys.js'
 
 const port = 8799, at = `127.0.0.1:${port}`, root = new URL('..', import.meta.url).pathname
 const dev = spawn(root + 'node_modules/.bin/wrangler', ['dev', '--port', port, '--persist-to', `/tmp/bell-test-${process.pid}`,
-  ...Object.entries({ LOCAL: '1', ADMIN_KEY: 'test-admin', LIVEKIT_URL: 'wss://example.invalid', LIVEKIT_API_KEY: 'test', LIVEKIT_API_SECRET: 'test' }).flatMap(([k, v]) => ['--var', `${k}:${v}`])],
+  ...Object.entries({ LOCAL: '1', UNUSED: '1500', ADMIN_KEY: 'test-admin', LIVEKIT_URL: 'wss://example.invalid', LIVEKIT_API_KEY: 'test', LIVEKIT_API_SECRET: 'test' }).flatMap(([k, v]) => ['--var', `${k}:${v}`])],
   { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })
 let log = ''
 dev.stdout.on('data', d => log += d); dev.stderr.on('data', d => log += d)
@@ -89,6 +89,21 @@ try {
   one.say({ type: 'end' }); assert.equal((await again.hear('there')).count, 1)
   two.ws.close(); assert.equal((await again.hear('there')).count, 0)
   one.ws.close(); await new Promise(r => setTimeout(r, 200)); assert.equal(again.got.length, 0)
+
+  // A new key for the room: not soon after somebody was there, not while somebody is, and taken back if the message did not go out.
+  const g = newSecret(), [hf, hg] = [await hashOf(await authOf(f)), await hashOf(await authOf(g))]
+  const rekey = async (type = 'rekey') => { again.say({ type, hash: hg }); return (await again.hear('family')).hash }
+  assert.equal(await rekey(), hf)
+  await new Promise(r => setTimeout(r, 1700))
+  const sits = new Side(f); await sits.hear('room'); await again.hear('there'); await new Promise(r => setTimeout(r, 1700))
+  assert.equal(await rekey(), hf); sits.say({ type: 'end' }); await again.hear('there'); assert.equal(await rekey(), hf)
+  await new Promise(r => setTimeout(r, 1700))
+  assert.equal(await rekey(), hg); await new Side(f).hear('unknown')
+  assert.equal(await rekey('unkey'), hf); assert.equal(await rekey(), hg)
+  const late = new Side(g), other = await late.hear('room'); await again.hear('there'); assert.notEqual(other.call, r1.call)
+  again.say({ type: 'room' }); assert.equal((await again.hear('room')).call, other.call)
+  assert.equal(await rekey('unkey'), hg) // somebody used it: it stays
+  late.say({ type: 'end' }); await again.hear('there')
 
   // Somebody is taken off the list.
   assert.equal((await admin('DELETE', { id: 'caller-1' })).status, 200); await new Side(p).hear('unknown')

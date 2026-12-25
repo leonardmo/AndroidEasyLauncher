@@ -14,7 +14,9 @@ What the family opens to make a video call to the tablet, and the small service 
 
 A link is a key: whoever has it can ring the tablet, but sees and hears nothing before "Annehmen". Links made for one call work once.
 The link to the family's room (`#f.`) is one for all: whoever has it can enter at any time and sees whoever is there; the tablet is only there after a tap on "Videoanruf".
-If it got into the wrong hands: step 5 again for `family`, then step 6, and everybody gets the new one. Its key for sound and picture stays the same until then.
+If nobody of the family was there for 24 hours, the next tap on "Videoanruf" makes a new key: the message brings everybody the new link, and the old one ends. So the newest link
+stands in the chat, and the one in `calls.json` is only the first. The tablet makes the key, the doorbell decides whether it is time (`rekey`) and gets only its hash.
+If a link got into the wrong hands: step 5 again for `family`, then step 6, and everybody gets the new one.
 Cloudflare runs the page as well, so the encryption protects against everybody who only passes the call on, not against a changed page.
 
 ## Setting it up
@@ -44,5 +46,6 @@ WebSocket `/api/bell`, JSON. First `{type: hello, auth}`; then `ping` every minu
 | `ring {call, person}` | `answer {call}`, `decline {call}` or `busy {call}` |
 | `talk {call, url, token}` | `end {call}` |
 | `there {count}`: so many are in the family's room | `room`: access to it, answered with `room {call, url, token}` or `noroom` |
+| `family {hash}`: the key of the room that is good now | `rekey {hash}`: a new one, if it is time; `unkey`: the message did not go out, the old one again. Both answered with `family` |
 | `info`: somebody has "Info" open | `info {state}`: goes to everybody who asked in the last 15 seconds |
 | `gone`, `left`, `ended` | `invite {hash}` (answered with `invited {call}`): a link for one call |

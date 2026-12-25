@@ -6,6 +6,7 @@ const RING_ALIVE = 150_000 // the tablet, and everybody in the family's room, sa
 const INVITED = 2 * 3600_000 // how long a link in a message can be used
 const CHECK = 60_000 // a phone that lost the internet does not say goodbye
 const ASKED = 15_000 // so long after a question for "Info" the answers go there
+const UNUSED = 24 * 3600_000 // so long without anybody in the family's room, and the tablet may give it a new key
 const MOST = 8 // of the family in their room at once
 
 export default {
@@ -25,6 +26,7 @@ export class Home extends DurableObject {
     this.sql = ctx.storage.sql
     this.sql.exec('CREATE TABLE IF NOT EXISTS keys (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, id TEXT NOT NULL, expires INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS call (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT, room TEXT, person TEXT, state TEXT)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS family (one INTEGER PRIMARY KEY CHECK (one = 1), hash TEXT, used INTEGER, before TEXT, beforeUsed INTEGER)')
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
@@ -73,6 +75,7 @@ export class Home extends DurableObject {
       for (const old of this.ctx.getWebSockets()) if (old !== ws && who(old).kind === 'tablet') { old.serializeAttachment({ kind: 'replaced' }); old.close(4002, 'replaced') }
       ws.serializeAttachment({ kind: 'tablet', id: key.id, since: Date.now() })
       send(ws, { type: 'ready' })
+      if (this.key()) send(ws, { type: 'family', hash: this.key().hash })
       send(ws, { type: 'there', count: this.family().length })
       const call = this.call()
       if (call?.state === 'ringing' && this.caller(call.id)) send(ws, { type: 'ring', call: call.id, person: call.person })
@@ -81,6 +84,7 @@ export class Home extends DurableObject {
     if (key.kind === 'family') { // nobody has to answer: she comes by herself, or is there already
       if (this.family().length >= MOST) { send(ws, { type: 'full' }); return ws.close(1000, 'full') }
       ws.serializeAttachment({ kind: 'family', id: key.id, since: Date.now() })
+      this.use()
       send(ws, await this.room(key.hash, 'family-' + crypto.randomUUID()))
       await this.ctx.storage.setAlarm(Date.now() + CHECK)
       return this.tell()
@@ -103,10 +107,14 @@ export class Home extends DurableObject {
 
   async fromTablet(ws, m) {
     if (m.type === 'room') {
-      const key = this.sql.exec("SELECT hash FROM keys WHERE kind = 'family'").toArray()[0]
+      const key = this.key()
       return send(ws, key ? await this.room(key.hash, 'tablet') : { type: 'noroom' })
     }
     const call = this.call()
+    if (m.type === 'rekey' || m.type === 'unkey') {
+      if (m.type === 'rekey') this.rekey(m.hash); else this.unkey()
+      return send(ws, { type: 'family', hash: this.key()?.hash })
+    }
     if (m.type === 'invite') { // she calls: the page behind a link in a message is the other side
       if (!isHash(m.hash)) return
       if (call) this.over(call, 'ended')
@@ -146,6 +154,35 @@ export class Home extends DurableObject {
     return { type: 'room', call: id, url: this.env.LIVEKIT_URL, token: await access(this.env, id, identity) }
   }
 
+  /** The key of the room, and when somebody of the family was there last (or it was made). */
+  key() {
+    const hash = this.sql.exec("SELECT hash FROM keys WHERE kind = 'family'").toArray()[0]?.hash
+    if (!hash) return
+    const now = this.sql.exec('SELECT * FROM family').toArray()[0]
+    if (now?.hash === hash) return now
+    this.sql.exec('INSERT OR REPLACE INTO family VALUES (1, ?, ?, NULL, NULL)', hash, Date.now()) // made by the helper
+    return this.key()
+  }
+
+  use() { if (this.key()) this.sql.exec('UPDATE family SET used = ?, before = NULL', Date.now()) }
+
+  /** The tablet made a new key, and is about to send the link. Only if nobody can be surprised by it: otherwise the old one stays. */
+  rekey(hash) {
+    const now = this.key()
+    this.sql.exec('UPDATE family SET before = NULL') // what is taken back is only this one
+    if (!now || !isHash(hash) || this.family().length || Date.now() - now.used < (this.env.LOCAL && +this.env.UNUSED || UNUSED)) return
+    this.sql.exec("UPDATE keys SET hash = ? WHERE kind = 'family'", hash)
+    this.sql.exec('UPDATE family SET hash = ?, used = ?, before = ?, beforeUsed = ?', hash, Date.now(), now.hash, now.used)
+  }
+
+  /** The message with the new link did not go out: the old one, which everybody has, is good again. */
+  unkey() {
+    const now = this.key()
+    if (!now?.before || this.family().length) return
+    this.sql.exec("UPDATE keys SET hash = ? WHERE kind = 'family'", now.before)
+    this.sql.exec('UPDATE family SET hash = ?, used = ?, before = NULL', now.before, now.beforeUsed)
+  }
+
   family() { return this.ctx.getWebSockets().filter(ws => who(ws).kind === 'family' && this.alive(ws)) }
 
   tell() { const tablet = this.tablet(); if (tablet) send(tablet, { type: 'there', count: this.family().length }) }
@@ -153,6 +190,7 @@ export class Home extends DurableObject {
   leaves(ws) {
     if (who(ws).kind !== 'family') return
     ws.serializeAttachment({ kind: 'gone' })
+    this.use()
     this.tell()
   }
 

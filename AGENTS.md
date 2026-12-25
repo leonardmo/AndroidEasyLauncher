@@ -130,6 +130,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - The family's room (tile "Videoanruf", `@family`, `Video.join`) is always the same room and rings nobody. Alone in it she only waits: no camera, no LiveKit, and any call may take its place.
   Her tap writes to the chat that also gets "Problem", if nobody is there yet (not twice within a minute).
   So never test it on a real device: the real chat gets a message.
+- The room gets a new key by itself (`Video.renew`): with that message, if nobody of the family was there for 24 hours. So the link in the chat is the good one, and the keys made on the
+  tablet (`no_backup/family.json`) exist nowhere else; running `people.mjs family` and `video.sh` replaces them.
 - "Info" on the family's page shows how tablet, hearing aid and line are (`VideoInfo`, words in `server/public/info.js`). It goes through the doorbell, outside the encryption
   of the call: bare values only, never anything about people, messages or other apps. A new value needs an entry on both sides; an old app without it must still work.
 - "Mit Bild" calls people who have a personal link (their name is entered in the helper's settings) by a link over WhatsApp, everybody else by WhatsApp itself.

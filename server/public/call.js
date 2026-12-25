@@ -15,6 +15,7 @@ const MESSAGES = {
   declined: 'Gerade passt es nicht.',
   over: 'Dieser Anruf ist schon vorbei.',
   unknown: 'Dieser Link gilt nicht mehr.',
+  renewed: 'Dieser Link gilt nicht mehr.\nDer neueste steht im Chat.',
   ended: 'Aufgelegt.',
   lost: 'Die Verbindung ist abgebrochen.',
   full: 'Es sind schon zu viele da.',
@@ -73,7 +74,7 @@ async function heard(m) {
     await Promise.all(tracks.map(t => room.localParticipant.publishTrack(t)))
     show('talking')
     if (family) look()
-  } else if (m.type !== 'left') finish(MESSAGES[m.type] ?? MESSAGES.lost)
+  } else if (m.type !== 'left') finish(family && m.type === 'unknown' ? MESSAGES.renewed : MESSAGES[m.type] ?? MESSAGES.lost)
 }
 
 function makeRoom() {

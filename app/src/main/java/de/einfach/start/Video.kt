@@ -17,12 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -43,6 +45,7 @@ data class VideoTalk(
  */
 object Video {
     private const val FILE = "video.json"
+    private const val FAMILY = "family.json"
     private lateinit var app: Context
     private lateinit var file: File
     private lateinit var watcher: FileObserver
@@ -87,7 +90,7 @@ object Video {
         login = runCatching {
             JSONObject(file.readText()).run {
                 val people = getJSONObject("people")
-                VideoLogin(getString("url"), getString("key"), people.keys().asSequence().associateWith(people::getString), optString("family").ifEmpty { null })
+                VideoLogin(getString("url"), getString("key"), people.keys().asSequence().associateWith(people::getString), keys(optString("family").ifEmpty { null }))
             }
         }.getOrNull()
         names = login?.people?.keys.orEmpty().associateWith { store.getString("name:$it", "").orEmpty() }
@@ -102,6 +105,7 @@ object Video {
     fun forget() {
         if (inCall) hangUp()
         file.delete()
+        own.delete()
         stop()
         login = null
         Landline.apply()
@@ -125,7 +129,8 @@ object Video {
         when (m.optString("type")) {
             "ring" -> ring(which, m.optString("person"))
             "there" -> { there = m.optInt("count"); if (talk?.room == true && inCall) somebody() }
-            "room" -> if (talk?.room == true && inCall && call == null && there > 0 && !sending) { id = which; connect(m.getString("url"), m.getString("token")) }
+            "family" -> { fits(m.optString("hash")); answer?.complete(Unit) }
+            "room" -> if (talk?.room == true && inCall && call == null && there > 0 && !sending) { id = which; secret = login?.family.orEmpty(); connect(m.getString("url"), m.getString("token")) }
             "info" -> scope.launch { val state = VideoInfo.state(app, call); bell?.say("info") { put("state", state) } }
             "noroom" -> if (talk?.room == true) finish("Den Raum gibt es gerade nicht.")
             "talk" -> if (which == id) connect(m.getString("url"), m.getString("token"))
@@ -233,7 +238,7 @@ object Video {
     fun join(c: Context) {
         if (inCall) return Calls.show(c)
         if (Phone.inCall) return
-        secret = login?.family ?: return
+        if (!hasRoom()) return
         id = null
         Diary.note("Familie", "kommt dazu, schon da: $there")
         begin(VideoTalk("Familie", null, "Wird verbunden", room = true))
@@ -276,6 +281,7 @@ object Video {
         scope.launch {
             delay(600) // our page first, so that she sees what she pressed
             val chat = withContext(Dispatchers.IO) { runCatching { Report.recipient(app) }.getOrNull() }
+            if (!renew()) return@launch toldThem(false)
             val text = "Ich bin jetzt im Familienraum. Zum Dazukommen hier tippen:\n${login?.url}/#f.${login?.family}"
             val went = chat != null && talk?.room == true && inCall && WhatsApp.link(app, chat, text) { sent -> toldThem(sent) }
             if (!went) { if (chat == null) Diary.note("Familie", "NIEMAND FÜR DIE NACHRICHT EINGETRAGEN"); toldThem(false) }
@@ -289,12 +295,63 @@ object Video {
         if (!sending) return
         sending = false
         if (sent) told = SystemClock.elapsedRealtime()
+        else if (renewed) bell?.say("unkey") { }
+        renewed = false
         if (talk?.room != true || !inCall) return goHomeFromChat()
         Calls.show(app)
         if (there > 0) somebody() else {
             empty(if (sent) "Nachricht geschickt. Bitte warten" else "Die Nachricht ging nicht hinaus.")
             talk = talk?.copy(untold = !sent)
         }
+    }
+
+    // A new key for the room, if nobody was there for a day: the message brings everybody the new link, and an old one that got into
+    // the wrong hands ends. The doorbell decides whether it is time. The keys are made here, as nobody else may know them.
+
+    private val own get() = File(app.noBackupFilesDir, FAMILY)
+    private var given: String? = null // by scripts/video.sh
+    private var keys = emptyList<String>() // made here since then: the newest, and the one before
+    private var answer: CompletableDeferred<Unit>? = null
+    private var renewed = false
+
+    /** The one in use. A new one from the computer ends all that were made here. */
+    private fun keys(given: String?): String? {
+        this.given = given
+        val o = runCatching { JSONObject(own.readText()) }.getOrNull()?.takeIf { it.optString("given") == given }
+        keys = o?.getJSONArray("keys")?.let { a -> List(a.length(), a::getString) }.orEmpty()
+        return o?.getString("now") ?: given
+    }
+
+    private fun keep(now: String) = runCatching {
+        val new = File(app.noBackupFilesDir, "$FAMILY.new")
+        new.writeText(JSONObject().put("given", given).put("now", now).put("keys", JSONArray(keys)).toString())
+        check(new.renameTo(own))
+    }.onFailure { Diary.note("Familie", "SCHLÜSSEL NICHT GESPEICHERT", it) }.isSuccess
+
+    /** The doorbell says which key it goes by, whatever was lost on the way. */
+    private fun fits(hash: String) {
+        val key = (keys + listOfNotNull(given)).firstOrNull { CallKeys.hash(CallKeys.auth(it)) == hash }
+        if (key == null) return Diary.note("Familie", "SCHLÜSSEL PASST NICHT, scripts/video.sh")
+        if (key == login?.family) return
+        login = login?.copy(family = key)
+        keep(key)
+    }
+
+    /** False if the doorbell does not answer: then no link may go out, as nobody knows which one is good. */
+    private suspend fun renew(): Boolean {
+        val before = login?.family ?: return false
+        val next = CallKeys.new()
+        keys = listOf(next, before)
+        if (!keep(before)) return true // the old one does as well
+        val wait = CompletableDeferred<Unit>().also { answer = it }
+        if (bell?.say("rekey") { put("hash", CallKeys.hash(CallKeys.auth(next))) } != true || withTimeoutOrNull(5000) { wait.await() } == null) {
+            Diary.note("Familie", "KLINGEL ANTWORTET NICHT")
+            bell?.say("unkey") { } // in case it only answers late
+            return false
+        }
+        renewed = login?.family != before
+        if (renewed) Diary.note("Familie", "neuer Link")
+        return true
     }
 
     fun tellAgain() { if (!sending) { talk = talk?.copy(untold = false); empty(); tell() } }

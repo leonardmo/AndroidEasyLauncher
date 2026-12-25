@@ -88,10 +88,13 @@ fun ProgrammeScreen(s: Screen.Programme) {
                 Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                     when {
                         shown == null -> Waiting("Wird geladen")
-                        shown.all { it.list == null } -> ProgrammeFailed { attempt++ }
+                        windows.isEmpty() && shown.any { it.list == null } -> ProgrammeFailed { attempt++ }
                         windows.isEmpty() -> Info("Für diesen Tag gibt es kein Programm.")
                         else -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-                            shown.forEach { c -> Lines(c, windows[page], now, lines, Modifier.weight(1f).fillMaxHeight()) }
+                            shown.forEach { c ->
+                                val m = Modifier.weight(1f).fillMaxHeight()
+                                if (c.list == null) ChannelFailed(m) { attempt++ } else Lines(c, windows[page], now, lines, m)
+                            }
                         }
                     }
                 }
@@ -181,6 +184,13 @@ private fun Turning(s: Screen.Programme, day: LocalDate, windows: List<Window>, 
 private fun ProgrammeFailed(onRetry: () -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
     Info(if (Device.online) "Das Programm ist gerade nicht erreichbar." else "Kein Internet. Ohne Internet gibt es kein Programm.")
     BigButton("Noch einmal versuchen", Modifier.widthIn(max = 420.dp).fillMaxWidth(), color = Green, onClick = onRetry)
+}
+
+/** One channel is missing, the others are there: said in its own column, never as if it had nothing on. */
+@Composable
+private fun ChannelFailed(modifier: Modifier, onRetry: () -> Unit) = Column(modifier, Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    FitText("Programm gerade nicht erreichbar", 22, FontWeight.Normal, lines = 2, color = Ink)
+    BigButton("Noch einmal", Modifier.fillMaxWidth(), color = Green, onClick = onRetry)
 }
 
 /** On the way from the programme to the film. Only seen for a moment, unless there is no recording. */

@@ -2,6 +2,7 @@ package de.einfach.start
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
@@ -54,6 +55,25 @@ object Internet {
 
     fun host(url: String) = runCatching { Uri.parse(url).host }.getOrNull().orEmpty().removePrefix("www.")
     fun isGoogle(url: String) = Regex("(.+\\.)?google\\.(com|de)").matches(host(url))
+
+    /**
+     * The address of a map, if [url] leads to Google Maps: a link to its website, or one that asks for its app. The website is of no use
+     * without two fingers and wants its app at once, so this is the one app a website may lead to; only with a map in it, nothing else.
+     */
+    fun map(url: String): String? {
+        val address = if (!url.startsWith("intent:")) url else {
+            val (link, wishes) = url.removePrefix("intent:").split("#Intent;", limit = 2).takeIf { it.size == 2 } ?: return null
+            val wish = wishes.split(';')
+            if ("package=$MAPS" !in wish) return null
+            (wish.firstOrNull { it.startsWith("scheme=") }?.substringAfter('=') ?: return null) + ":" + link
+        }
+        return address.takeIf { maps.matches(it) }
+    }
+
+    const val MAPS = "com.google.android.apps.maps"
+    private val maps = Regex("(https://((www\\.)?google\\.(com|de)/maps|maps\\.google\\.(com|de)|maps\\.app\\.goo\\.gl|goo\\.gl/maps)([/?#].*)?|geo:.*)")
+
+    fun openMap(c: Context, url: String) = map(url)?.let { Apps.start(c, Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(MAPS)) } == true
 
     fun same(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
 
@@ -211,7 +231,7 @@ interface Watcher {
 /** Without it a page believes its window has no height. */
 private fun full() = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
-/** For looking things up only: no downloads, no other apps, no windows, no questions about place, camera or microphone. */
+/** For looking things up only: no downloads, no other apps but the map, no windows, no questions about place, camera or microphone. */
 @SuppressLint("SetJavaScriptEnabled")
 fun browser(context: Context, zoom: Int, watcher: Watcher) = WebView(context).apply {
     settings.javaScriptEnabled = true
@@ -248,6 +268,8 @@ fun browser(context: Context, zoom: Int, watcher: Watcher) = WebView(context).ap
         override fun onPageFinished(v: WebView, url: String?) = clean(v, url)
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame) return false
+            // Only if she has tapped: no website opens it by itself.
+            if ((r.hasGesture() || r.isRedirect) && Internet.openMap(v.context, r.url.toString())) return true
             when (r.url.scheme) {
                 "https" -> { watcher.leaving(); return false }
                 "http" -> { watcher.leaving(); v.loadUrl(r.url.buildUpon().scheme("https").build().toString()) }

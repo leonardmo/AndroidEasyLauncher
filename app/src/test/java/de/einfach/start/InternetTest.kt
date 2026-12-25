@@ -8,6 +8,16 @@ import java.io.File
 import java.time.LocalDateTime
 
 class InternetTest {
+    @Test fun mapsOnly() {
+        listOf("https://www.google.com/maps/dir//Beispielweg+1/", "https://maps.google.de/?q=Berlin", "https://maps.app.goo.gl/abc", "https://www.google.de/maps?q=a")
+            .forEach { assertEquals(it, it, Internet.map(it)) }
+        assertEquals("https://www.google.com/maps/dir//a", Internet.map("intent://www.google.com/maps/dir//a#Intent;scheme=https;package=com.google.android.apps.maps;end"))
+        listOf(
+            "https://www.google.com/search?q=maps", "https://www.google.com/mapsfoo", "https://example.org/https://www.google.com/maps/", "intent://a#Intent;scheme=https;package=org.example;end",
+            "intent://example.org/x#Intent;scheme=https;package=com.google.android.apps.maps;end", "intent://a", "tel:030123456",
+        ).forEach { assertNull(it, Internet.map(it)) }
+    }
+
     @Test fun addressesAreOpenedAndEverythingElseIsLookedUp() {
         mapOf(
             "ard.de" to "https://ard.de", " www.Chefkoch.de " to "https://www.Chefkoch.de", "http://example.org/a?b=1" to "https://example.org/a?b=1",

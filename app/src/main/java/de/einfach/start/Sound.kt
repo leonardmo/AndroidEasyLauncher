@@ -17,6 +17,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
@@ -31,7 +32,7 @@ fun volumeOf(level: Int, max: Int) = (level * max / levelsFor(max).toFloat()).ro
 
 /** Where the sound comes out: hearing aid (Bluetooth on) or tablet speaker (Bluetooth off). */
 object Sound {
-    private val bluetoothOutputs = setOf(
+    val bluetoothOutputs = setOf(
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
         AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET,
     )
@@ -45,7 +46,19 @@ object Sound {
     var connected by mutableStateOf(false); private set
     /** "Lautsprecher" during a landline call: only the call moves there, the hearing aid stays connected for the way back. */
     var callAloud by mutableStateOf(false); private set
-    val onHearingAid get() = connected && !callAloud
+    /** Where the voice of a landline call really comes out, asked of the opened sound again and again; null = no such call. */
+    private var callInAid by mutableStateOf<Boolean?>(null)
+    /** What was asked for and what is heard still differ: the button turns its circle until they agree, or the app gives up. */
+    private var moving by mutableStateOf(false)
+    val onHearingAid get() = callInAid ?: (connected && !callAloud)
+    /** For the button "Hörgerät". */
+    val waiting get() = searching || (moving && !callAloud)
+
+    fun callPlays(inAid: Boolean?, moving: Boolean = false) { callInAid = inAid; this.moving = moving }
+
+    /** A headphone shows its telephone channel first and its music channel half a second later, or never. */
+    private var firstWithoutMusic = 0L
+    val telephoneOnly get() = firstWithoutMusic != 0L && SystemClock.elapsedRealtime() - firstWithoutMusic > 2500
     /** Without a hearing aid Android plays on the loudspeaker, whatever was asked for. */
     val onSpeaker get() = !onHearingAid || Both.wanted
     /** Bluetooth is on and the hearing aid may still turn up. */
@@ -89,8 +102,9 @@ object Sound {
         }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
 
         audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = refresh()
-            override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = changed()
+            override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = changed()
+            private fun changed() { refresh(); Landline.route() }
         }, main)
         app.contentResolver.registerContentObserver(
             Settings.System.CONTENT_URI, true,
@@ -103,7 +117,10 @@ object Sound {
     private var wasOn = false
 
     fun refresh() {
-        val hearing = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in bluetoothOutputs }
+        val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val hearing = outputs.firstOrNull { it.type in bluetoothOutputs }
+        if (hearing == null || outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }) firstWithoutMusic = 0
+        else if (firstWithoutMusic == 0L) firstWithoutMusic = SystemClock.elapsedRealtime()
         if (hearing != null && !connected) store(app).edit().putString("last", hearing.productName.toString()).apply()
         // Just switched on, or just lost: it may come back by itself.
         if (hearing == null && hearingAidOn && (connected || !wasOn)) search()

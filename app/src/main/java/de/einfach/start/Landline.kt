@@ -251,6 +251,8 @@ object Landline {
         main.removeCallbacks(measure)
         if (loudest > SILENCE) Diary.note("Festnetz", "microphone: loudest %.0f dB".format(loudest * 2))
         loudest = SILENCE
+        wrong = 0
+        Sound.callPlays(null)
         CallSound.end()
         audio.mode = AudioManager.MODE_NORMAL
         talk = if (before != null && before.since == null && before.problem == null) before.copy(problem = why(which.reason)) else null
@@ -323,7 +325,22 @@ object Landline {
         override fun run() {
             loudest = maxOf(loudest, call?.recordVolume ?: return)
             main.postDelayed(this, 200)
+            compare() // last: opening the sound anew also starts this anew
         }
+    }
+
+    /** How often in a row the voice was not where it should be. */
+    private var wrong = 0
+
+    /** The buttons show where the voice really is. If it does not get where it should be, the sound is opened anew, three times. */
+    private fun compare() {
+        val inAid = CallSound.heardInAid(audio)
+        val wanted = Sound.connected && !Sound.callAloud
+        wrong = if (inAid == wanted) 0 else wrong + 1
+        Sound.callPlays(inAid, wrong in 1..80)
+        if (wrong == 0 || wrong % 20 != 0 || wrong > 80) return
+        Diary.note("Festnetz", if (wrong == 80) "TON NICHT GEWECHSELT, aufgegeben" else "TON NOCH AM FALSCHEN ORT, gewünscht: " + if (wanted) "Hörgerät" else "Lautsprecher")
+        if (wrong < 80) route(again = true)
     }
 
     private fun device(can: AudioDevice.Capabilities, vararg types: AudioDevice.Type): AudioDevice? {
@@ -335,7 +352,7 @@ object Landline {
      * Hearing aid if there is one and she did not ask for the loudspeaker ([Sound.callAloud]), otherwise the loudspeaker; always the microphone of the tablet ([CallSound]).
      * The telephone channel of a Bluetooth device ("Bluetooth") is the last resort: 8 kHz, and Samsung then records from it.
      */
-    fun route() {
+    fun route(again: Boolean = false) {
         val now = call?.takeIf { it.state == Call.State.StreamsRunning } ?: return
         val play = AudioDevice.Capabilities.CapabilityPlay
         val record = AudioDevice.Capabilities.CapabilityRecord
@@ -343,7 +360,7 @@ object Landline {
         CallSound.begin(audio)
         audio.mode = if (CallSound.music) AudioManager.MODE_NORMAL else AudioManager.MODE_IN_COMMUNICATION
         // The library opens the sound again only for another device, so by way of any other one.
-        if (before != CallSound.output) {
+        if (again || before != CallSound.output) {
             device(play, AudioDevice.Type.Unknown)?.let { now.outputAudioDevice = it }
             device(record, AudioDevice.Type.Unknown)?.let { now.inputAudioDevice = it }
         }
@@ -353,8 +370,6 @@ object Landline {
         if (out != null && out.id != now.outputAudioDevice?.id) now.outputAudioDevice = out
         val mic = device(record, AudioDevice.Type.Microphone)
         if (mic != null && mic.id != now.inputAudioDevice?.id) now.inputAudioDevice = mic
-        // Nothing of the hearing aid gets into the microphone, so nothing has to be taken out of the voice.
-        now.isEchoCancellationEnabled = !CallSound.onHearingAid
         core?.micGainDb = if (CallSound.music) GAIN else 0f
         Sound.refresh()
         main.removeCallbacks(measure)
@@ -369,7 +384,7 @@ object Landline {
      */
     private fun check() {
         val mics = audio.activeRecordingConfigurations.map { it.audioDevice?.type }
-        Diary.note("Festnetz", "in use: hearing aid ${CallSound.onHearingAid}, as music ${CallSound.music}, loudspeaker wanted ${Sound.callAloud}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
+        Diary.note("Festnetz", "in use: hearing aid ${CallSound.heardInAid(audio)} (wanted ${CallSound.onHearingAid}), as music ${CallSound.music}, loudspeaker wanted ${Sound.callAloud}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
     }
 
     // ---------- "Zuletzt" ----------

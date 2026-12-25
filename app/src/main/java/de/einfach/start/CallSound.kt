@@ -18,7 +18,7 @@ object CallSound {
         val all = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         val aid = if (Sound.callAloud) null else all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
         // A device that only has a telephone channel is left to the library.
-        val other = !Sound.callAloud && all.any { it.type in TELEPHONE_ONLY }
+        val other = !Sound.callAloud && Sound.telephoneOnly
         val out = aid ?: if (other) null else all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         if (out != null && out.id != output) audible(audio)
         output = out?.id ?: 0
@@ -39,7 +39,12 @@ object CallSound {
         if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) < least) runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, least, 0) }
     }
 
-    private val TELEPHONE_ONLY = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET)
+    /** Whether the voice really comes out of the hearing aid, whatever was asked for. */
+    fun heardInAid(audio: AudioManager): Boolean {
+        val id = if (works) playing() else 0
+        return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.id == id && it.type in Sound.bluetoothOutputs }
+    }
 
     private external fun set(channel: Int, microphone: Int)
+    private external fun playing(): Int
 }

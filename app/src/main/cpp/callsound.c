@@ -8,7 +8,7 @@
  * looks like music and like speech recognition, the recording Samsung changes least. The echo of the loudspeaker is then
  * removed by the library, which only does that if it believes that the device cannot (the last function below).
  *
- * Three functions of Android's AAudio and one of the library are replaced for libraries loaded after this one.
+ * Four functions of Android's AAudio and two of the library (the other one in callclean.c) are replaced for libraries loaded after this one.
  */
 #include <aaudio/AAudio.h>
 #include <android/log.h>
@@ -18,6 +18,7 @@
 
 static atomic_int music;       /* id of the device to play on as music, 0 = leave it to the library */
 static atomic_int microphone;  /* the same for the microphone */
+static atomic_int playing;     /* where Android says the sound opened last really plays */
 /* Milliseconds until the loudspeaker is heard in the microphone. Tried on a Galaxy Tab S10 FE: with 30 and 60 the echo is gone
  * down to the noise of the room, with 10 and 100 most of it stays. */
 #define ECHO_DELAY 45
@@ -51,6 +52,17 @@ void AAudioStreamBuilder_setInputPreset(AAudioStreamBuilder *builder, aaudio_inp
     ((void (*)(AAudioStreamBuilder *, aaudio_input_preset_t)) real("AAudioStreamBuilder_setInputPreset"))(builder, preset);
 }
 
+__attribute__((visibility("default")))
+aaudio_result_t AAudioStreamBuilder_openStream(AAudioStreamBuilder *builder, AAudioStream **stream) {
+    aaudio_result_t r = ((aaudio_result_t (*)(AAudioStreamBuilder *, AAudioStream **)) real("AAudioStreamBuilder_openStream"))(builder, stream);
+    if (direction == AAUDIO_DIRECTION_OUTPUT) {
+        int id = r == AAUDIO_OK ? ((int32_t (*)(AAudioStream *)) real("AAudioStream_getDeviceId"))(*stream) : 0;
+        atomic_store(&playing, id);
+        __android_log_print(ANDROID_LOG_INFO, "CallSound", "opened on %d, %d", id, r);
+    }
+    return r;
+}
+
 /* As the library expects it (5.4.128; its own is in mediastreamer2/devices.h). No flags: no echo removal built in. The library
  * follows the pointer behind them, so a field forgotten here ends the app at the first call: look again after every update. */
 struct sound_device { const char *manufacturer, *model, *platform; unsigned int flags; int delay, rate; const void *gains, *spare[4]; };
@@ -66,4 +78,9 @@ JNIEXPORT void JNICALL Java_de_einfach_start_CallSound_set(JNIEnv *env, jobject 
     (void) env; (void) self;
     atomic_store(&music, channel);
     atomic_store(&microphone, mic);
+}
+
+JNIEXPORT jint JNICALL Java_de_einfach_start_CallSound_playing(JNIEnv *env, jobject self) {
+    (void) env; (void) self;
+    return atomic_load(&playing);
 }

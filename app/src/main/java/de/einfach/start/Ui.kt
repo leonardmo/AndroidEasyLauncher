@@ -251,7 +251,7 @@ private fun SoundButton(hearing: Boolean, joined: Pair<Boolean, Boolean>, modifi
     val connected = Sound.connected
     if (hearing) Choice(
         "Hörgerät", if (connected) "✓ verbunden" else if (Sound.searching) "wird gesucht" else if (Sound.hearingAidOn) "nicht gefunden" else "nicht verbunden",
-        R.drawable.ic_hearing, Sound.onHearingAid, modifier, off = Red, waiting = Sound.searching, shape = shape,
+        R.drawable.ic_hearing, Sound.onHearingAid, modifier, off = Red, waiting = Sound.waiting, shape = shape,
     ) { Sound.useHearingAid(true) }
     else Choice(
         "Lautsprecher", null, R.drawable.ic_speaker, Sound.onSpeaker, modifier.holding(Sound.onHearingAid && !Both.wanted) { Both.start() }, off = Red, shape = shape,

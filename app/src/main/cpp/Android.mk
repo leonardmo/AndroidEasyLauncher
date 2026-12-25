@@ -1,9 +1,9 @@
 LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 LOCAL_MODULE := callsound
-LOCAL_SRC_FILES := callsound.c
-LOCAL_CFLAGS := -Wall -Wextra -Werror
-LOCAL_LDLIBS := -llog
+LOCAL_SRC_FILES := callsound.c callclean.c
+LOCAL_CFLAGS := -O3 -Wall -Wextra -Werror
+LOCAL_LDLIBS := -llog -lm
 # "global": libraries loaded later find our functions before Android's.
 LOCAL_LDFLAGS := -Wl,-z,global
 include $(BUILD_SHARED_LIBRARY)

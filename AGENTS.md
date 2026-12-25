@@ -14,7 +14,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `CallMenu.kt` | "Anrufen", the one calling page (favourites, all by first letter, people of the last calls, search), and the page of one person |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
-| `CallSound.kt`, `cpp/callsound.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
+| `CallSound.kt`, `cpp/callsound.c`, `cpp/callclean.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
@@ -105,7 +105,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - A landline call on the loudspeaker does the same, as Samsung's own recording for calls sounds muffled: it plays as music and records as for speech
   recognition (`audio_hw_route`: "device(mic) for usage(recognition)"). The echo is removed by the library (`MSWebRTCAEC`), which has to know how long it takes
   (`ECHO_DELAY` in `callsound.c`: 30 to 60 ms work, 10 and 100 do not). A sound played by the tablet itself says nothing about Samsung's own recording: it removes it.
+  Behind that the hiss of the microphone is removed (`callclean.c`, RNNoise), never before it: the echo would no longer be found.
   After an update of Linphone compare `struct sound_device` again and make a test call: a wrong field ends the app when a call begins.
+- During a landline call the two sound buttons show where the voice really comes out (`CallSound.heardInAid`), not what was asked for; until both agree the
+  circle turns and the sound is opened anew. A headphone shows its telephone channel first and its music channel half a second later (`Sound.telephoneOnly`).
 - During a landline call the two sound buttons move only the call (`Sound.callAloud`, `Landline.route`): the hearing aid stays connected.
   Bluetooth goes off after the call, if she had chosen "Lautsprecher". Outside of it they switch Bluetooth, as other apps' sound cannot be moved.
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the

@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -81,8 +81,8 @@ fun ProgrammeScreen(s: Screen.Programme) {
         if (!phone && !beside) names()
 
         BoxWithConstraints(Modifier.weight(1f)) {
-            // What the buttons below, or the names above, leave free. Larger letters need higher lines.
-            val room = maxHeight - (if (phone) 172.dp else 88.dp)
+            // What the days below, or the names above, and "Früher" and "Später" leave free. Larger letters need higher lines.
+            val room = maxHeight - 88.dp - (EDGE + 12.dp) * 2
             val lines = (room / (76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 8)
             val shown = all?.let { if (phone) listOf(it[one]) else it }
             val windows = remember(shown, lines) { Guide.windows(shown.orEmpty().map { it.list.orEmpty() }, lines) }
@@ -102,12 +102,33 @@ fun ProgrammeScreen(s: Screen.Programme) {
                     }
                 }
             }
-            val turning = @Composable { Turning(s, day, windows, page, now) }
-            if (beside) Beside(turning) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { names(); list(Modifier.weight(1f)) } }
-            else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { list(Modifier.weight(1f)); turning() }
+            val today = Guide.day(now)
+            val listing = @Composable { m: Modifier ->
+                Column(m, Arrangement.spacedBy(12.dp)) {
+                    // Past the end of a day the next one follows. Where that begins on the day before is only known once it is fetched.
+                    val before = windows.getOrNull(page - 1)?.from
+                    Edge("▲  Früher: " + (before?.let { "ab ${it.format(clock)} Uhr" } ?: name(day.minusDays(1), today)), before != null || day > today.minusDays(Guide.DAYS)) {
+                        s.at = before ?: Guide.begin(day).minusMinutes(1)
+                    }
+                    list(Modifier.weight(1f))
+                    val after = windows.getOrNull(page + 1)?.from
+                    val tomorrow = Guide.begin(day.plusDays(1))
+                    Edge("▼  Später: " + (after?.let { "ab ${it.format(clock)} Uhr" } ?: "${name(day.plusDays(1), today)} ab ${tomorrow.format(clock)} Uhr"), after != null || day < today.plusDays(Guide.DAYS)) {
+                        s.at = after ?: tomorrow
+                    }
+                }
+            }
+            if (beside) Beside({ Days(s, day, today) }) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { names(); listing(Modifier.weight(1f)) } }
+            else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { listing(Modifier.weight(1f)); Days(s, day, today) }
         }
     }
 }
+
+private val EDGE = 60.dp
+
+/** Above and below the programme, as wide as it is: where it goes on, and from when. */
+@Composable
+private fun Edge(text: String, enabled: Boolean, onClick: () -> Unit) = BigButton(text, Modifier.fillMaxWidth().height(EDGE), enabled = enabled, onClick = onClick)
 
 @Composable
 private fun Lines(c: DayOf, w: Window, now: LocalDateTime, lines: Int, modifier: Modifier) {
@@ -156,54 +177,32 @@ private fun name(day: LocalDate, today: LocalDate) = when (day) {
     else -> day.format(weekday)
 }
 
-/** Another day at the same time of day, or earlier and later; past the end of a day the next one follows. */
+/** Another day at the same time of day, and the way to her series. */
 @Composable
-private fun Turning(s: Screen.Programme, day: LocalDate, windows: List<Window>, page: Int, now: LocalDateTime) {
-    val today = Guide.day(now)
-    val first = today.minusDays(Guide.DAYS)
-    val last = today.plusDays(Guide.DAYS)
-    val days: @Composable RowScope.() -> Unit = {
-        BigButton("◀ " + name(day.minusDays(1), today), Modifier.weight(1f), enabled = day > first, size = 20) { s.at = s.at.minusDays(1) }
+private fun Days(s: Screen.Programme, day: LocalDate, today: LocalDate) {
+    val before = day > today.minusDays(Guide.DAYS)
+    val after = day < today.plusDays(Guide.DAYS)
+    val phone = narrow()
+    val shows = @Composable { m: Modifier -> BigButton("Sendungen", m, if (phone) null else R.drawable.ic_star, TvColor, size = 20) { Nav.go(Screen.Tv) } }
+    if (beside()) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(APART)) {
+        shows(Modifier.fillMaxWidth())
+        Column(Modifier.weight(1f), Arrangement.Center, Alignment.CenterHorizontally) {
+            FitText(name(day, today), 30, color = Ink)
+            FitText(day.format(dayAndMonth), 22, FontWeight.Normal, color = Ink, modifier = Modifier.padding(bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SideButton("◀", name(day.minusDays(1), today), Modifier.weight(1f), before) { s.at = s.at.minusDays(1) }
+                SideButton("▶", name(day.plusDays(1), today), Modifier.weight(1f), after) { s.at = s.at.plusDays(1) }
+            }
+        }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The phone only has room for the arrows.
+        BigButton(if (phone) "◀" else "◀ " + name(day.minusDays(1), today), Modifier.weight(if (phone) 0.55f else 1f), enabled = before, size = 20) { s.at = s.at.minusDays(1) }
         Column(Modifier.weight(0.9f), Arrangement.Center, Alignment.CenterHorizontally) {
             FitText(name(day, today), 22, color = Ink)
             FitText(day.format(dayAndMonth), 18, FontWeight.Normal, color = Ink)
         }
-        BigButton(name(day.plusDays(1), today) + " ▶", Modifier.weight(1f), enabled = day < last, size = 20) { s.at = s.at.plusDays(1) }
-    }
-    val times: @Composable RowScope.() -> Unit = {
-        val back = windows.getOrNull(page - 1)?.from ?: Guide.begin(day).minusMinutes(1)
-        val on = windows.getOrNull(page + 1)?.from ?: Guide.begin(day.plusDays(1))
-        if (beside()) {
-            SideButton("◀", "Früher", Modifier.weight(1f), page > 0 || day > first) { s.at = back }
-            SideButton("▶", "Später", Modifier.weight(1f), page < windows.lastIndex || day < last) { s.at = on }
-        } else {
-            BigButton("◀ Früher", Modifier.weight(1f), enabled = page > 0 || day > first, size = 20) { s.at = back }
-            BigButton("Später ▶", Modifier.weight(1f), enabled = page < windows.lastIndex || day < last, size = 20) { s.at = on }
-        }
-    }
-    val shows = @Composable { m: Modifier -> BigButton("Sendungen", m, if (narrow()) null else R.drawable.ic_star, TvColor, size = 20) { Nav.go(Screen.Tv) } }
-    if (beside()) Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
-        shows(Modifier.fillMaxWidth())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            FitText(name(day, today), 30, color = Ink)
-            FitText(day.format(dayAndMonth), 22, FontWeight.Normal, color = Ink, modifier = Modifier.padding(bottom = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SideButton("◀", name(day.minusDays(1), today), Modifier.weight(1f), day > first) { s.at = s.at.minusDays(1) }
-                SideButton("▶", name(day.plusDays(1), today), Modifier.weight(1f), day < last) { s.at = s.at.plusDays(1) }
-            }
-        }
-        // Turning pages is at the bottom of the column on every page.
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), content = times)
-    } else if (narrow()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = days)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            times()
-            shows(Modifier.weight(1f))
-        }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Row(Modifier.weight(1.4f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically, days)
-        Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = times)
-        shows(Modifier.weight(0.6f))
+        BigButton(if (phone) "▶" else name(day.plusDays(1), today) + " ▶", Modifier.weight(if (phone) 0.55f else 1f), enabled = after, size = 20) { s.at = s.at.plusDays(1) }
+        shows(Modifier.weight(1.1f).padding(start = if (phone) 0.dp else 12.dp))
     }
 }
 

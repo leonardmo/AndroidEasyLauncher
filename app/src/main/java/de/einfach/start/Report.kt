@@ -25,8 +25,7 @@ object Report {
     private var running = false
 
     fun start(service: BarService) {
-        val helper = Config.now.helper ?: return
-        if (running) return
+        if (Config.now.helper == null || running) return
         running = true
         // The page she was on, before anything of ours covers it.
         val from = if (HomeButton.launcherVisible) null else service.rootInActiveWindow?.packageName?.toString()
@@ -36,9 +35,7 @@ object Report {
                 val shot = picture(service)
                 val file = withContext(Dispatchers.IO) { runCatching { keep(service, shot) }.onFailure { Diary.note("Problem", "BILD NICHT GESPEICHERT", it) }.getOrNull() }
                 val person = withContext(Dispatchers.IO) { recipient(service) }
-                // A person by the first name, a group by its whole one.
-                val called = if (person == null || person.id >= 0 && person.chatId?.endsWith(GROUP) != true) helper.substringBefore(' ') else "„${person.name}“"
-                if (!service.ask("Bild an $called schicken?", R.drawable.ic_report, Green)) {
+                if (!service.ask("Bild schicken und um Hilfe bitten?", R.drawable.ic_report, Green)) {
                     Diary.note("Problem", "nicht geschickt")
                     return@launch
                 }
@@ -55,7 +52,6 @@ object Report {
         }
     }
 
-    private const val GROUP = "@g.us"
     private fun store(c: Context) = c.getSharedPreferences("report", Context.MODE_PRIVATE)
 
     /** WhatsApp names only its latest chats. So the address of the helper's one is kept whenever it is among them. */

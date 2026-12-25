@@ -6,14 +6,16 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.LruCache
-import android.util.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Collections
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlin.math.ceil
 
 /** [folder] is where it lies in the shared storage, for example "Fotos/2016-12". [taken]: milliseconds, if Android knows it. */
 data class Photo(val id: Long, val folder: String, val name: String, val taken: Long? = null)
@@ -103,22 +105,32 @@ object Photos {
 
     private fun uri(p: Photo): Uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, p.id)
 
-    private val small = object : LruCache<Long, ImageBitmap>(48 shl 20) {
+    private val small = object : LruCache<Long, ImageBitmap>(80 shl 20) {
         override fun sizeOf(key: Long, value: ImageBitmap) = value.width * value.height * 4
     }
 
-    fun ready(p: Photo): ImageBitmap? = small[p.id]
+    /** Several at once, but not a whole page: each photo is large while it is read. */
+    val reading = Dispatchers.IO.limitedParallelism(4)
 
-    /** For the tiles: Android keeps these small pictures itself, so only the first time takes a moment. */
-    fun thumbnail(context: Context, p: Photo): ImageBitmap? = small[p.id] ?: runCatching {
-        context.contentResolver.loadThumbnail(uri(p), Size(480, 480), null).asImageBitmap().also { small.put(p.id, it) }
-    }.getOrNull()
+    /** Photos smaller than their tile: these cannot become any sharper. */
+    private val tiny = Collections.synchronizedSet(HashSet<Long>())
 
-    /** For the whole screen, from the photo itself and the right way up. Null if it is damaged. */
-    fun large(context: Context, p: Photo, side: Int): ImageBitmap? = runCatching {
+    fun ready(p: Photo, width: Int, height: Int): ImageBitmap? = small[p.id]?.takeIf { p.id in tiny || it.width >= width && it.height >= height }
+
+    /** For a tile of this size, which it fills. From the photo itself: the small pictures Android keeps are too coarse for that. */
+    fun thumbnail(context: Context, p: Photo, width: Int, height: Int): ImageBitmap? = ready(p, width, height) ?: read(context, p) { w, h ->
+        maxOf(width.toFloat() / w, height.toFloat() / h).also { if (it >= 1) tiny += p.id }
+    }?.also { small.put(p.id, it) }
+
+    /** For the whole screen, the right way up. Null if it is damaged. */
+    fun large(context: Context, p: Photo, side: Int): ImageBitmap? = read(context, p) { w, h -> side.toFloat() / maxOf(w, h) }
+
+    /** Never larger than the photo is. */
+    private fun read(context: Context, p: Photo, scale: (Int, Int) -> Float): ImageBitmap? = runCatching {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri(p))) { d, info, _ ->
-            val longest = maxOf(info.size.width, info.size.height)
-            if (longest > side) d.setTargetSize((info.size.width.toLong() * side / longest).toInt().coerceAtLeast(1), (info.size.height.toLong() * side / longest).toInt().coerceAtLeast(1))
+            val (w, h) = info.size.width to info.size.height
+            val by = scale(w, h)
+            if (by < 1) d.setTargetSize(ceil(w * by).toInt(), ceil(h * by).toInt())
         }.asImageBitmap()
     }.onFailure { Diary.note("Fotos", "FOTO NICHT LESBAR: ${it.javaClass.simpleName}") }.getOrNull()
 }

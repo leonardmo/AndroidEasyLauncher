@@ -3,6 +3,7 @@ package de.einfach.start
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,10 +75,13 @@ private fun AlbumCard(album: Album, modifier: Modifier) = Card(modifier, PhotoCo
 @Composable
 private fun Small(photo: Photo, description: String?, modifier: Modifier) = key(photo) {
     val context = LocalContext.current
-    val image by produceState(Photos.ready(photo)) {
-        if (value == null) value = withContext(Dispatchers.IO) { Photos.thumbnail(context, photo) }
+    BoxWithConstraints(modifier) {
+        val (width, height) = constraints.maxWidth to constraints.maxHeight
+        val image by produceState(Photos.ready(photo, width, height), width, height) {
+            value = withContext(Photos.reading) { Photos.thumbnail(context, photo, width, height) }
+        }
+        image?.let { Image(it, description, Modifier.fillMaxSize(), alignment = Upper, contentScale = ContentScale.Crop) }
     }
-    Box(modifier) { image?.let { Image(it, description, Modifier.fillMaxSize(), alignment = Upper, contentScale = ContentScale.Crop) } }
 }
 
 /** One photo on black, as large as the screen allows, with its buttons always in the same place. */

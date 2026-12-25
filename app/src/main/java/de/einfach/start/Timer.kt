@@ -3,31 +3,24 @@ package de.einfach.start
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /** The longest a timer runs; for more there is the alarm clock. */
 const val LONGEST_TIMER = 24 * 60
-
-/** Any other time can be said. */
-private val choices = listOf(5, 10, 15, 20, 30, 60)
 
 /** "9:41", from an hour on "1:09:41". Begins with the full time and ends with 0:01, as on every kitchen timer. */
 fun countdown(millis: Long): String {
@@ -60,15 +53,22 @@ fun timerLeft(): Long? {
     return (end - now).coerceAtLeast(0)
 }
 
-/** One tap starts it. While it runs the same page shows what is left, and the one thing to do is to end it. */
+/** Set as the alarm clock is. While it runs the same page shows what is left, and the one thing to do is to end it. */
 @Composable
 fun TimerScreen() {
     val left = timerLeft()
-    if (left == null) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
-        Title("Timer: Wie viele Minuten?")
-        choices.chunked(3).forEach { row ->
-            Row(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
-                row.forEach { n -> BigButton("$n", Modifier.weight(1f).fillMaxHeight(), size = 52) { Alarms.startTimer(n); Nav.settle() } }
+    if (left == null) {
+        var hours by rememberSaveable { mutableIntStateOf(0) }
+        var minutes by rememberSaveable { mutableIntStateOf(10) }
+        val all = hours * 60 + minutes
+        Sided(listOf { m -> BigButton("Timer an", m, R.drawable.ic_timer, Green, enabled = all > 0, size = 30) { Alarms.startTimer(all); Nav.settle() } }) {
+            Column {
+                Title("Timer")
+                Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
+                    Wheel("Stunden", "$hours", Modifier.weight(1f)) { hours = Math.floorMod(hours + it, 24) }
+                    // In steps of five, so that a few taps are enough. Any other time can be said.
+                    Wheel("Minuten", "%02d".format(minutes), Modifier.weight(1f)) { minutes = Math.floorMod(minutes + it * 5, 60) }
+                }
             }
         }
     } else Centred(listOf { m -> BigButton("Timer aus", m, R.drawable.ic_timer, Red, size = 30) { Alarms.stopTimer(); Nav.settle() } }) {

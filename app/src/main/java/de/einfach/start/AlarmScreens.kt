@@ -77,9 +77,9 @@ fun AlarmNewScreen(a: Alarm) = Sided(listOf(Repeat.Once to "Einmal", Repeat.Dail
     }
 }
 
-/** The number between the two buttons that change it, as on an alarm clock. */
+/** The number between the two buttons that change it, as on an alarm clock. The timer has the same. */
 @Composable
-private fun Wheel(name: String, value: String, modifier: Modifier, change: (Int) -> Unit) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+fun Wheel(name: String, value: String, modifier: Modifier, change: (Int) -> Unit) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     val m = Modifier.fillMaxWidth().weight(1f).heightIn(max = 150.dp)
     BigButton("+", m, size = 52) { change(1) }
     Text(value, Modifier.semantics { contentDescription = "$name $value" }, color = Ink, fontSize = 84.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold)

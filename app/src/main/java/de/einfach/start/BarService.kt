@@ -84,7 +84,7 @@ class BarService : AccessibilityService() {
         addBar()
         // Repaint when sound output or a call changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Config.now, Phone.inCall, Sound.searching, Both.wanted) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Sound.callAloud, Config.now, Phone.inCall, Sound.searching, Both.wanted) }
                 .collect { fill(); update() }
         }
         scope.launch {
@@ -266,8 +266,8 @@ class BarService : AccessibilityService() {
                 // Closing the call's app would not help her; the same place ends the call instead.
                 "close" -> if (Phone.inCall) hangUp() else button(v, name, "Alles zu", R.drawable.ic_close_all, null, Red) { closeApps() }
                 "report" -> button(v, name, "Problem", R.drawable.ic_report, null) { report() }
-                "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (Sound.connected) green else red, waiting = Sound.searching) { Sound.useHearingAid(true) }
-                "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (Sound.onSpeaker) green else red, onHold = if (Sound.connected && !Both.wanted) Both::start else null) { Sound.useHearingAid(false) }
+                "hearing" -> button(v, name, "Hörgerät", R.drawable.ic_hearing, if (Sound.onHearingAid) green else red, waiting = Sound.searching) { Sound.useHearingAid(true) }
+                "speaker" -> button(v, name, "Lautsprecher", R.drawable.ic_speaker, if (Sound.onSpeaker) green else red, onHold = if (Sound.onHearingAid && !Both.wanted) Both::start else null) { Sound.useHearingAid(false) }
                 "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
                 "louder" -> button(v, name, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }

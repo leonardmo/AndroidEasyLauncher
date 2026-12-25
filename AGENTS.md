@@ -95,6 +95,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   records from the hearing aid, while Android still reports the tablet's microphone. Only the driver's log tells the truth:
   `adb logcat | grep audio_hw_route` (recording: "mic" or "speaker-mic", never "bt-sco-headset-in"; playing: "bt-a2dp-headphone").
   With a hearing aid the call therefore stays in `MODE_NORMAL`: in `MODE_IN_COMMUNICATION` Samsung plays it on the loudspeaker.
+- During a landline call the two sound buttons move only the call (`Sound.callAloud`, `Landline.route`): the hearing aid stays connected.
+  Bluetooth goes off after the call, if she had chosen "Lautsprecher". Outside of it they switch Bluetooth, as other apps' sound cannot be moved.
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or
   TeamViewer shows the screen, and must never carry calls or "Zuhören". `adb logcat -s Both` shows what it does.

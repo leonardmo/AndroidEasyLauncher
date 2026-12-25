@@ -251,6 +251,7 @@ object Landline {
         audio.mode = AudioManager.MODE_NORMAL
         talk = if (before != null && before.since == null && before.problem == null) before.copy(problem = why(which.reason)) else null
         Calls.phone(app, null)
+        Sound.callOver()
     }
 
     /** Always true: if it does not work, the call page says why. */
@@ -314,10 +315,10 @@ object Landline {
     }
 
     /**
-     * Hearing aid if there is one, otherwise the loudspeaker; always the microphone of the tablet ([CallSound]).
+     * Hearing aid if there is one and she did not ask for the loudspeaker ([Sound.callAloud]), otherwise the loudspeaker; always the microphone of the tablet ([CallSound]).
      * The telephone channel of a Bluetooth device ("Bluetooth") is the last resort: 8 kHz, and Samsung then records from it.
      */
-    private fun route() {
+    fun route() {
         val now = call?.takeIf { it.state == Call.State.StreamsRunning } ?: return
         val play = AudioDevice.Capabilities.CapabilityPlay
         val record = AudioDevice.Capabilities.CapabilityRecord
@@ -331,7 +332,7 @@ object Landline {
             device(record, AudioDevice.Type.Unknown)?.let { now.inputAudioDevice = it }
         }
         // To the library, the music channel is its loudspeaker.
-        val out = if (CallSound.music) device(play, AudioDevice.Type.Speaker)
+        val out = if (CallSound.music || Sound.callAloud) device(play, AudioDevice.Type.Speaker)
         else device(play, AudioDevice.Type.HearingAid, AudioDevice.Type.Bluetooth, AudioDevice.Type.Speaker)
         if (out != null && out.id != now.outputAudioDevice?.id) now.outputAudioDevice = out
         val mic = device(record, AudioDevice.Type.Microphone)
@@ -347,7 +348,7 @@ object Landline {
      */
     private fun check() {
         val mics = audio.activeRecordingConfigurations.map { it.audioDevice?.type }
-        Diary.note("Festnetz", "in use: music channel ${CallSound.music}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
+        Diary.note("Festnetz", "in use: music channel ${CallSound.music}, loudspeaker wanted ${Sound.callAloud}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
     }
 
     // ---------- "Zuletzt" ----------

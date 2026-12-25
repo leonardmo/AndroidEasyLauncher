@@ -43,8 +43,11 @@ object Sound {
     /** What was asked for last; follows the real Bluetooth state once that changes. */
     var hearingAidOn by mutableStateOf(false); private set
     var connected by mutableStateOf(false); private set
+    /** "Lautsprecher" during a landline call: only the call moves there, the hearing aid stays connected for the way back. */
+    var callAloud by mutableStateOf(false); private set
+    val onHearingAid get() = connected && !callAloud
     /** Without a hearing aid Android plays on the loudspeaker, whatever was asked for. */
-    val onSpeaker get() = !connected || Both.wanted
+    val onSpeaker get() = !onHearingAid || Both.wanted
     /** Bluetooth is on and the hearing aid may still turn up. */
     var searching by mutableStateOf(false); private set
     private val main = Handler(Looper.getMainLooper())
@@ -139,6 +142,13 @@ object Sound {
             HearingAid.stop()
             Listen.stop()
         }
+        // The sound of a landline call is our own, so it can move without Bluetooth going off and on.
+        if (Landline.inCall && connected) {
+            callAloud = !on
+            Landline.route()
+            return
+        }
+        callAloud = false
         if (a.isEnabled == on) {
             hearingAidOn = on
             refresh()
@@ -153,6 +163,9 @@ object Sound {
             refresh()
         } else Apps.start(app, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
     }
+
+    /** The sound of other apps cannot be moved: for them, "Lautsprecher" still means Bluetooth off. */
+    fun callOver() { if (callAloud) useHearingAid(false) }
 
     /** Back on the home screen: a film left open must not go on talking. Music and radio may. */
     fun stopVideos() {

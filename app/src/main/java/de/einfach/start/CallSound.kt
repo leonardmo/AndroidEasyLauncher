@@ -12,7 +12,7 @@ object CallSound {
 
     fun begin(audio: AudioManager) {
         if (!works) return
-        val channel = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }?.id ?: 0
+        val channel = if (Sound.callAloud) 0 else audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }?.id ?: 0
         if (channel != 0 && !music) audible(audio)
         music = channel != 0
         val own = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }

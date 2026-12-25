@@ -28,13 +28,19 @@ object HearingAid {
             if (connected(1500)) return@launch
             // The first attempt often comes before the hearing aid is listening.
             repeat(2) { i ->
-                val tapped = !Calls.fullScreen && tap(service)
+                // Until somebody answers, the call page has to stay in front, or the microphone stays off (Landline.apply).
+                while (Landline.inCall && Landline.talk?.since == null) delay(250)
+                if (Sound.connected) return@launch
+                val tapped = (!Calls.fullScreen || talking) && tap(service)
                 Diary.note("Hörgerät", "Versuch ${i + 1}: " + if (tapped) "angetippt" else "NICHT ANGETIPPT")
                 if (!tapped) return@launch
                 if (connected(14_000)) return@launch
             }
         }
     }
+
+    /** The page of an answered call may be covered for a moment; one that rings or an alarm may not. */
+    private val talking get() = Landline.talk?.since != null && Calls.ringing == null && !Calls.alarmInFront
 
     private suspend fun connected(millis: Int): Boolean {
         repeat(millis / 250) {
@@ -48,6 +54,7 @@ object HearingAid {
         val names = paired(service)
         if (names.isEmpty()) return false
         val sign = service.showSign("Hörgerät wird verbunden", R.drawable.ic_hearing)
+        val duringCall = Calls.inFront
         var opened = false
         try {
             opened = Apps.start(service, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -70,6 +77,7 @@ object HearingAid {
             return false
         } finally {
             if (opened) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            if (opened && duringCall && Landline.inCall) Landline.showCall()
             service.hideSignSoon(sign)
         }
     }

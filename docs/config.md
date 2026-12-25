@@ -43,7 +43,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `barInApps` | Show the button bar over other apps |
 | `startButtonLeft` | Floating Start button in full-screen video on the left edge |
 | `callsOnSpeaker` | Calls she makes start on the loudspeaker |
-| `ringerAlwaysLoud` | Undo "silent" and set the ringtone to full volume (phone default: on) |
+| `ringerAlwaysLoud` | Whenever it rings, then at full volume (phone default: on). Silent stays silent: the bell on the home screen shows and changes that |
 | `hearingAidOffMinutes` | Let go of the hearing aid when the screen has been off this long and nothing is playing (default 60, `0`: never) |
 | `helper` | Who gets the button "Problem": a name as in Contacts or WhatsApp (default: nobody, and no button). After a question it sends a picture of the screen and the last lines of the diary over WhatsApp. Easier to set in the helper settings |
 | `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |

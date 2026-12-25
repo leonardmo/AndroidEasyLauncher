@@ -102,9 +102,10 @@ private fun Header() {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (phone) 14.dp else 24.dp), Alignment.CenterVertically) {
-            val size = if (phone) 54 else 64
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (phone) 10.dp else 24.dp), Alignment.CenterVertically) {
+            val size = if (phone) 48 else 64
             Text(timeFormat.format(Device.now), color = Ink, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Bold)
+            if (phone) Bell()
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
                 Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -115,12 +116,33 @@ private fun Header() {
             } else {
                 Box(Modifier.weight(1f)) { FitText(dateFormat.format(Device.now), 30, align = TextAlign.Start) }
                 offline(Modifier)
+                Bell()
                 RemoteSign()
                 LandlineSign()
                 Battery()
             }
         }
         if (phone) offline(Modifier.fillMaxWidth())
+    }
+}
+
+/** Says how it is, and a tap changes it. The bell, not the loudspeaker: it is about calls and messages, not about films. */
+@Composable
+private fun Bell() {
+    val on = Sound.rings
+    val text = if (on) "Laut" else "Lautlos"
+    val icon = painterResource(if (on) R.drawable.ic_bell else R.drawable.ic_bell_off)
+    // The same width for both words, so that nothing beside it moves.
+    if (narrow()) PanelButton({ Sound.ring(!on) }, Modifier.size(78.dp, 72.dp).onlyMeant(), fill = if (on) Green else Red, ink = Color.White) {
+        Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, Modifier.size(36.dp))
+            FitText(text, 17)
+        }
+    } else PanelButton({ Sound.ring(!on) }, Modifier.size(196.dp, 72.dp).onlyMeant(), fill = if (on) Green else Red, ink = Color.White) {
+        Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(38.dp))
+            FitText(text, 26)
+        }
     }
 }
 

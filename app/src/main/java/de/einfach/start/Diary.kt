@@ -85,6 +85,7 @@ object Diary {
         on("Hörgerät") { if (Sound.connected) "verbunden" else if (Sound.searching) "wird gesucht" else if (Sound.hearingAidOn) "NICHT GEFUNDEN" else "getrennt, Bluetooth aus" }
         on("Beide zugleich") { if (Both.wanted) "an" else "aus" }
         on("Lautstärke") { "${Sound.level} von ${Sound.levels}" }
+        on("Klingel") { if (Sound.rings) "laut" else "LAUTLOS" }
         on("Festnetz") { if (Landline.online) "angemeldet" else "nicht angemeldet" }
         on("Anruf") { if (Phone.inCall) "läuft" else "keiner" }
         on("Anruf") { Landline.talk?.problem?.let { "PROBLEM $it" } }

@@ -67,6 +67,9 @@ object Sound {
         adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
         hearingAidOn = adapter?.isEnabled == true
         refresh()
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = refresh()
+        }, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
 
         app.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
@@ -107,6 +110,7 @@ object Sound {
         wasOn = hearingAidOn
         connected = hearing != null
         if (connected || !hearingAidOn) searching = false
+        rings = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
         levels = levelsFor(audio.getStreamMaxVolume(stream))
         level = levelOf(audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream))
     }
@@ -122,11 +126,24 @@ object Sound {
         else -> AudioManager.STREAM_MUSIC
     }
 
-    /** A phone silenced by accident would miss every call ("ringerAlwaysLoud" in the config). */
+    /** Whether calls and messages may be heard. Android's third way, only trembling, counts as silent. */
+    var rings by mutableStateOf(true); private set
+
+    /** The bell on the home screen. It stays as it was put, here or in Android: whoever silenced the device by accident sees it there. */
+    fun ring(on: Boolean) {
+        Diary.note("Klingel", if (on) "laut gewünscht" else "lautlos gewünscht")
+        runCatching { audio.ringerMode = if (on) AudioManager.RINGER_MODE_NORMAL else AudioManager.RINGER_MODE_SILENT }
+            // Without the access to notifications Android allows no silence, but trembling.
+            .recoverCatching { if (!on) audio.ringerMode = AudioManager.RINGER_MODE_VIBRATE else throw it }
+            .onFailure { Diary.note("Klingel", "GEHT NICHT", it) }
+        rings = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
+        if (rings) loudRinger()
+    }
+
+    /** If it rings, then as loud as it can ("ringerAlwaysLoud" in the config). */
     fun loudRinger() {
-        if (!Config.now.ringerAlwaysLoud) return
+        if (!Config.now.ringerAlwaysLoud || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         runCatching {
-            audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
             audio.setStreamVolume(AudioManager.STREAM_RING, audio.getStreamMaxVolume(AudioManager.STREAM_RING), 0)
         }
     }

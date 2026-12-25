@@ -3,21 +3,15 @@ package de.einfach.start
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,30 +21,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-// ---------- WhatsApp ----------
-
-/** The latest WhatsApp chats; one tap leads straight into the chat. */
-@Composable
-fun ChatsScreen() {
-    val context = LocalContext.current
-    val chats by produceState<List<Person>?>(null, Device.visits) { value = withContext(Dispatchers.IO) { Chats.load(context) } }
-    var failed by remember { mutableStateOf(false) }
-    Sided(listOf(
-        { m -> SearchButton(Where.People, m) },
-        { m -> BigButton("Alle Chats", m, R.drawable.ic_chat, Green) { failed = !Apps.launch(context, Tiles.WHATSAPP) } },
-    )) { Column {
-        Title("WhatsApp")
-        val list = chats ?: return@Column Waiting()
-        if (failed) Info("Das hat nicht geklappt. Bitte WhatsApp öffnen.")
-        if (list.isEmpty()) Info("Noch keine Chats.")
-        if (list.isNotEmpty()) Names(list) { failed = !People.chat(context, it) }
-    } }
-}
 
 /** Without a photo everybody still keeps a colour of their own. */
 fun personColor(name: String) = listOf(

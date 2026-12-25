@@ -50,7 +50,7 @@ enum class CallTab(val word: String, val icon: Int) {
 
 /**
  * The one page for calling, the same on phone and tablet: type a name, or favourites, everybody by the first letter
- * of the first or last name, and the people of the last calls. What is shown lives in the page itself, so "Zurück" from a person finds it again.
+ * of the first or last name, and the people of the last calls. "WhatsApp" is the same page with its latest chats, and a tap opens the chat. What is shown lives in the page itself, so "Zurück" from a person finds it again.
  */
 @Composable
 fun CallMenu(at: Screen.People) {
@@ -59,34 +59,41 @@ fun CallMenu(at: Screen.People) {
     val phone = narrow()
     val names = Config.now.callPeople
     val people by produceState<Contacts?>(null, Device.visits, names) {
-        value = withContext(Dispatchers.IO) { People.callable(context, names) }
+        value = withContext(Dispatchers.IO) { if (at.write) People.writable(context, names) else People.callable(context, names) }
     }
+    val chats by produceState<List<Person>?>(null, Device.visits) { if (at.write) value = withContext(Dispatchers.IO) { Chats.load(context) } }
+    var failed by remember(at) { mutableStateOf(false) }
     val calls by produceState<List<RecentCall>?>(null, Device.visits, Phone.inCall) {
         value = withContext(Dispatchers.IO) { Phone.recent(context) }
     }
     val known = people
     val tab = at.tab ?: if (known?.favourites?.isEmpty() == true) CallTab.All else CallTab.Favourites
     val typing = typing()
-    if (tab == CallTab.Recent) LaunchedEffect(Unit) { Notices.dismissMissedCalls() }
+    if (tab == CallTab.Recent && !at.write) LaunchedEffect(Unit) { Notices.dismissMissedCalls() }
 
     val dial = @Composable { m: Modifier -> BigButton("Nummer", m.height(76.dp), R.drawable.ic_dial, size = if (phone) 17 else 24, above = phone) { Nav.go(Screen.Dial) } }
+    // What only WhatsApp itself has: older chats, and people who are not in Contacts.
+    val app = @Composable { m: Modifier -> BigButton("WhatsApp", m.height(76.dp), R.drawable.ic_chat, size = if (phone) 17 else 24, above = phone) { failed = !Apps.launch(context, Tiles.WHATSAPP) } }
+    val more = if (at.write) app else dial.takeIf { Phone.possible(context) }
     val tabs: List<@Composable (Modifier) -> Unit> = CallTab.entries.map { t ->
-        { m -> Tab(t, t == tab && at.text.isBlank(), m.height(76.dp)) {
+        { m -> Tab(t, if (at.write && t == CallTab.Recent) R.drawable.ic_history else t.icon, t == tab && at.text.isBlank(), m.height(76.dp)) {
             keyboard?.hide()
-            Nav.replace(Screen.People(t))
+            Nav.replace(Screen.People(t, write = at.write))
         } }
     }
     val beside = beside()
     val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        if (at.write && !typing) Title("WhatsApp")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchField(at.text, "Name", { Nav.replace(at.copy(text = it)) }, Modifier.weight(1f)) { keyboard?.hide() }
-            if (!beside && Phone.possible(context)) dial(Modifier.width(if (phone) 104.dp else 220.dp))
+            if (!beside) more?.invoke(Modifier.width(if (phone) 104.dp else 220.dp))
         }
         // On the phone the keyboard needs this room.
         if (!beside && !(typing && phone)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { tabs.forEach { it(Modifier.weight(1f)) } }
+        if (failed) Info("Das hat nicht geklappt. Bitte WhatsApp öffnen.")
         Box(Modifier.weight(1f).fillMaxWidth()) {
             known ?: return@Box Waiting()
-            val open = { p: Person -> Nav.go(Screen.OnePerson(p)) }
+            val open = { p: Person -> if (at.write) failed = !People.chat(context, p) else Nav.go(Screen.OnePerson(p)) }
             when {
                 at.text.isNotBlank() -> key(at.text) {
                     val found = known.all.filter { Search.matches(at.text, it.name) }
@@ -94,6 +101,7 @@ fun CallMenu(at: Screen.People) {
                     else if (typing) Names(found.take(if (phone) 3 else 6), if (phone) 3 else 2, onClick = open)
                     else Names(found, onClick = open)
                 }
+                tab == CallTab.Recent && at.write -> chats?.let { if (it.isEmpty()) Info("Noch keine Chats.") else key(tab) { Names(it, onClick = open) } } ?: Waiting()
                 tab == CallTab.Recent -> if (calls == null) Waiting() else calls?.let { list ->
                     if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> known.of(call.person).let { p -> RecentCard(call, p, m) { open(p) } } }
                 }
@@ -106,13 +114,13 @@ fun CallMenu(at: Screen.People) {
             }
         }
     } }
-    if (beside) Sided(if (Phone.possible(context)) tabs + dial else tabs, content = page) else page()
+    if (beside) Sided(if (more != null) tabs + more else tabs, content = page) else page()
 }
 
 /** Green is where she is. The place of the three never changes. */
 @Composable
-private fun Tab(tab: CallTab, active: Boolean, modifier: Modifier, onClick: () -> Unit) = BigButton(
-    tab.word, modifier.semantics { selected = active }, tab.icon, if (active) Green else Slate,
+private fun Tab(tab: CallTab, icon: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) = BigButton(
+    tab.word, modifier.semantics { selected = active }, icon, if (active) Green else Slate,
     size = if (narrow()) 18 else 26, above = narrow(), onClick = onClick,
 )
 

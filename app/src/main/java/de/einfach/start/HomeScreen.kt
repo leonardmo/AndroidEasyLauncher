@@ -225,7 +225,7 @@ fun openTile(context: Context, id: String) {
         Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
         Tiles.INTERNET -> Nav.go(Screen.Internet())
         Tiles.ASSISTANT -> Nav.go(Screen.Assistant(Where.Everything))
-        Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.Chats)
+        Tiles.WHATSAPP -> if (context.packageManager.getLaunchIntentForPackage(id) == null) Nav.go(Screen.Missing(id)) else Nav.go(Screen.People(CallTab.Recent, write = true))
         Tiles.CAMERA -> Apps.camera(context)
         else -> if (!Apps.launch(context, id)) Nav.go(Screen.Missing(id))
     }

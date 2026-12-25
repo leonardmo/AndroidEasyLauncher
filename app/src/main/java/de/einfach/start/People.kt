@@ -130,8 +130,14 @@ object People {
     /** Everybody this device can call, by last name: the phone calls numbers, the tablet also over WhatsApp. */
     fun callable(context: Context, names: List<String>?): Contacts {
         val found = load(context)
-        val all = (if (Phone.cellular(context)) found.all.filter { it.number != null } else everybody(context))
-            .sortedWith(compareBy({ it.letters == setOf('#') }, { Search.plain(it.last) }, { Search.plain(it.name) }))
+        return sorted(found, if (Phone.cellular(context)) found.all.filter { it.number != null } else everybody(context), names)
+    }
+
+    /** Everybody who can be written to over WhatsApp, the groups among its latest chats as well. */
+    fun writable(context: Context, names: List<String>?): Contacts = sorted(load(context), everybody(context).filter(::hasWhatsApp), names)
+
+    private fun sorted(found: Contacts, who: List<Person>, names: List<String>?): Contacts {
+        val all = who.sortedWith(compareBy({ it.letters == setOf('#') }, { Search.plain(it.last) }, { Search.plain(it.name) }))
         val stars = found.favourites.map { it.id }.toSet()
         return Contacts(if (names == null) all.filter { it.id in stars } else chosen(names, all), all)
     }

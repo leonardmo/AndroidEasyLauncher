@@ -44,7 +44,8 @@ import kotlinx.coroutines.delay
 sealed interface Screen {
     data object Home : Screen
     data object Messages : Screen
-    data class People(val tab: CallTab? = null, val letter: Char? = null, val text: String = "") : Screen
+    /** Everybody to call, or with [write] everybody to write to over WhatsApp. */
+    data class People(val tab: CallTab? = null, val letter: Char? = null, val text: String = "", val write: Boolean = false) : Screen
     data object Dial : Screen
     data object Radio : Screen
     data object Listen : Screen
@@ -67,7 +68,6 @@ sealed interface Screen {
     data class Recording(val broadcast: Broadcast, val channel: Channel) : Screen
     data class Films(val show: Show) : Screen
     data class OneFilm(val film: Film) : Screen
-    data object Chats : Screen
     data class Assistant(val where: Where, val said: String = "") : Screen { val talk = Conversation(where) }
     data class Write(val person: Person, val text: String, val failed: Boolean = false) : Screen
     data class Which(val people: List<Person>, val text: String?) : Screen
@@ -241,7 +241,6 @@ private fun StartApp() {
                         is Screen.Recording -> RecordingScreen(screen.broadcast, screen.channel)
                         is Screen.Films -> FilmsScreen(screen.show)
                         is Screen.OneFilm -> FilmScreen(screen.film)
-                        Screen.Chats -> ChatsScreen()
                         is Screen.Assistant -> AssistantScreen(screen.where, screen.said, screen.talk)
                         is Screen.Write -> WriteScreen(screen.person, screen.text, screen.failed)
                         is Screen.Which -> WhichScreen(screen.people, screen.text)

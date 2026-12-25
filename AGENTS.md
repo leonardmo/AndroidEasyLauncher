@@ -41,7 +41,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached and which of its keys do nothing, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
 | `scripts/` | `setup.sh` (install), `release.sh` (publish a version for devices far away), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `video.sh` (give a device the keys of the video calls), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
 | `server/` | Video calls of our own: the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
-| `docs/` | `config.md`, pictures |
+| `docs/` | `config.md`, `setup.md` (setting up, limits, what is sent where), pictures |
 
 ## Rules for the interface
 

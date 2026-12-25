@@ -11,7 +11,7 @@ Of particular interest:
 
 - ways to make the app call, send or set something without her tap on the green button
 - text from a website, message or notification that makes the assistant do something
-- names, numbers, messages or what she said leaving the device, beyond what the README lists
+- names, numbers, messages or what she said leaving the device, beyond what `docs/setup.md` lists
 - the key or the landline login ending up in a log, the diary or a report
 
 Only the latest `main` is supported.

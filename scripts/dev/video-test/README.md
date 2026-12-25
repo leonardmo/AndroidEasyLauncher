@@ -13,7 +13,8 @@ we want it? It is the tablet's side; the other side is the page behind a persona
 | --- | --- | --- |
 | Hörgerät | music channel (A2DP), no call mode | microphone of the device; there is no echo to remove |
 | Lautsprecher | call mode | removed by the device |
-| Lautsprecher 2 | as for music | removed by WebRTC |
+| Lautsprecher 2 | as for music | ordinary recording, echo removed by WebRTC |
+| Lautsprecher 3 | as for music | recording for speech recognition, which Samsung changes least; echo removed by WebRTC |
 
 Changing the way connects anew. The page shows what is measured, not what was asked for; the same lines are in `adb logcat -s VideoTest`.
 On Samsung only the driver's log tells which microphone is really used: `adb logcat | grep audio_hw_route` (see `AGENTS.md`).
@@ -21,3 +22,6 @@ On Samsung only the driver's log tells which microphone is really used: `adb log
 `call.mjs … --tone` sends a test tone instead of the microphone. Not while the other side sends one too: each would remove the other's as echo.
 
 Sound and picture are encrypted from device to device (`e2eeOptions`); the server only passes them on.
+
+`adb shell am start -n de.einfach.videotest/.MainActivity --ez measure true` compares the ways of recording (`Microphones.kt`). On the tablet
+"Lautsprecher" sounds muffled: Samsung's own echo removal takes far more than the echo.

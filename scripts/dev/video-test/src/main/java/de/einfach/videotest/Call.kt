@@ -47,8 +47,11 @@ enum class Way(val label: String) {
     /** Like any telephone app: call mode, loudspeaker, echo removed by the device. */
     CALL("Lautsprecher"),
 
-    /** Loudspeaker as for music, echo removed by WebRTC. */
+    /** Loudspeaker as for music, ordinary recording, echo removed by WebRTC. */
     MUSIC("Lautsprecher 2"),
+
+    /** The same with the recording Samsung changes least: 10 to 20 dB more of the high pitches (Microphones.kt). */
+    CLEAR("Lautsprecher 3"),
 }
 
 object Sound {
@@ -72,7 +75,11 @@ class Call(private val c: Context, private val way: Way, private val tone: Boole
         if (own) audio.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let(audio::setCommunicationDevice)
         LiveKit.init(c)
         val module = JavaAudioDeviceModule.builder(c)
-            .setAudioSource(if (own) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC)
+            .setAudioSource(when (way) {
+                Way.CALL -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                Way.CLEAR -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+                else -> MediaRecorder.AudioSource.MIC
+            })
             .setUseHardwareAcousticEchoCanceler(own)
             .setUseHardwareNoiseSuppressor(own)
             .setAudioAttributes(attributes)

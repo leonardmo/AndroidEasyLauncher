@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var begin: Button
     private lateinit var end: Button
     private lateinit var ways: List<Button>
-    private var way = Way.CALL
+    private var way = Way.CLEAR
     private var bell: Bell? = null
     private var there = false
     private var ring: JSONObject? = null // somebody is ringing
@@ -85,6 +85,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("measure", false) && ring == null && talk == null) { finishCall(); Thread { Microphones.measure(applicationContext) }.start(); return }
         remember(intent)
         listen()
     }
@@ -135,7 +136,7 @@ class MainActivity : Activity() {
 
     private fun connect() {
         val talk = talk ?: return
-        if (way == Way.HEARING_AID && Sound.hearingAid(this) == null) { way = Way.CALL }
+        if (way == Way.HEARING_AID && Sound.hearingAid(this) == null) { way = Way.CLEAR }
         val key = Keys.call(JSONObject(access.getString("people", "{}")!!).optString(person), talk.getString("call"))
         hangUp()
         val now = Call(applicationContext, way, access.getBoolean("tone", false), access.getBoolean("camera", true))

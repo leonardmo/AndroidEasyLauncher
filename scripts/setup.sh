@@ -43,6 +43,8 @@ on shell ime set $APP/.TypingService >/dev/null
 # A key of an attached keyboard that is held down repeats only after 1.5 seconds (Android: 0.4), and more slowly.
 on shell settings put secure key_repeat_timeout 1500
 on shell settings put secure key_repeat_delay 100
+# The key with the stars on Samsung's keyboards opens no AI app. The other keys that open apps are stopped by our bar, see Keyboard.kt.
+on shell settings put system ai_key_disable 1
 # The bar is an accessibility service; keep any others (e.g. TeamViewer's) switched on.
 BAR=$APP/$APP.BarService
 CUR=$(on shell settings get secure enabled_accessibility_services | tr -d '\r')

@@ -38,7 +38,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Timer.kt` | The timer: its page and the one that asks. It rings as an alarm (`Alarms.timer`, `Alarms.isTimer`) |
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
-| `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
+| `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached and which of its keys do nothing, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
 | `scripts/` | `setup.sh` (install), `release.sh` (publish a version for devices far away), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `video.sh` (give a device the keys of the video calls), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
 | `server/` | Video calls of our own: the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
 | `docs/` | `config.md`, pictures |
@@ -150,6 +150,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Websites are for reading: no downloads, other apps, windows or permissions. One exception: a tapped link to Google Maps opens its app (`Internet.map`),
   as its website does nothing but ask for it. No website's script may run in the article page
   (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.
+- No key of an attached keyboard opens another app (`Keyboard.leadsAway`, called by `BarService` for every key while a keyboard is attached: keep it short, typing waits for it).
+  `adb shell input` goes past this filter; test with a made-up keyboard: `scripts/dev/test-keys.sh <serial>`.
 - "Keine Fernhilfe" means that TeamViewer's lasting notification is missing for 15 seconds. `RemoteHelp.kt` then connects anew, which makes
   TeamViewer wait and show it again. Test with `scripts/dev/fake-teamviewer/`; `adb logcat -s RemoteHelp` shows every try.
 - Whatever can fail writes one line into the diary: `Diary.note("Festnetz", "…")`, in German, failures in CAPITALS; states that change are watched

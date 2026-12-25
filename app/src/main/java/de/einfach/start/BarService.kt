@@ -1,6 +1,8 @@
 package de.einfach.start
 
 import android.accessibilityservice.AccessibilityService
+import android.view.KeyEvent
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
@@ -87,6 +89,7 @@ class BarService : AccessibilityService() {
             snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Sound.callAloud, Config.now, Phone.inCall, Sound.onHearingAid, Sound.waiting, Both.wanted, Nav.current, AlarmService.playing, Aloud.state, Listen.state) }
                 .collect { fill(); update() }
         }
+        scope.launch { snapshotFlow { Keyboard.connected }.collect(::watchKeys) }
         scope.launch {
             snapshotFlow { Sound.presses }.drop(1).collectLatest {
                 try {
@@ -137,6 +140,15 @@ class BarService : AccessibilityService() {
         update()
     }
     override fun onInterrupt() = Unit
+
+    /** On an attached keyboard nothing opens an app. Everything else goes on as if we were not there. */
+    override fun onKeyEvent(event: KeyEvent) = Keyboard.leadsAway(event)
+
+    /** Keys pass through here only while there is a keyboard, as each of them waits for us. */
+    private fun watchKeys(on: Boolean) {
+        val keys = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        serviceInfo = serviceInfo?.apply { flags = if (on) flags or keys else flags and keys.inv() } ?: return
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

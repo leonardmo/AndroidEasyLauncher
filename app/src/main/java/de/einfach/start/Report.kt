@@ -56,8 +56,11 @@ object Report {
 
     /** WhatsApp names only its latest chats. So the address of the helper's one is kept whenever it is among them. */
     fun remember(c: Context, chats: List<Person>, helper: String? = Config.now.helper) {
+        // Renamed: the address stays, and the page in WhatsApp is recognised by the new name.
+        val old = store(c)
+        if (old.getString("name", null) == helper) chats.firstOrNull { it.chatId == old.getString("chat", null) }?.let { old.edit().putString("title", it.name).apply() }
         val chat = chats.firstOrNull { it.name.equals(helper, ignoreCase = true) } ?: return
-        store(c).edit().putString("name", helper).putString("chat", chat.chatId).apply()
+        store(c).edit().putString("name", helper).putString("chat", chat.chatId).putString("title", chat.name).apply()
     }
 
     /** Who gets it. A group that was renamed meanwhile is still the same one, under its new name. */
@@ -67,7 +70,7 @@ object Report {
         all.firstOrNull { it.name.equals(helper, ignoreCase = true) }?.let { return it }
         val chat = store(c).getString("chat", null)?.takeIf { store(c).getString("name", null) == helper }
             ?: return People.chosen(listOf(helper), all).firstOrNull()
-        return Chats.load(c).firstOrNull { it.chatId == chat } ?: Person(-1, helper, null, null, null, null, chatId = chat)
+        return Chats.load(c).firstOrNull { it.chatId == chat } ?: Person(-1, store(c).getString("title", null) ?: helper, null, null, null, null, chatId = chat)
     }
 
     /** To where she was when it went wrong. */

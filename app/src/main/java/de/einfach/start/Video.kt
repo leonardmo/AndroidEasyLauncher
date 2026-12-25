@@ -228,7 +228,7 @@ object Video {
     private var sending = false
     private var told = 0L // when the family last got a message that she is there
 
-    /** One tap and she is there. If nobody else is, the family's chat gets the link; camera and microphone only begin when somebody comes. */
+    /** One tap and she is there. The family's chat hears of it each time, with the link; camera and microphone only begin when somebody comes. */
     fun join(c: Context) {
         if (inCall) return Calls.show(c)
         if (Phone.inCall) return
@@ -238,7 +238,8 @@ object Video {
         begin(VideoTalk("Familie", null, "Wird verbunden", room = true))
         Calls.show(c)
         if (!online) return finish("Gerade keine Verbindung.")
-        if (there > 0) somebody() else { empty(); tell() }
+        if (there > 0) talk = talk?.copy(text = "Nachricht wird geschickt") else empty()
+        if (!tell() && there > 0) somebody()
     }
 
     private fun enter() { bell?.say("room") { } }
@@ -267,9 +268,9 @@ object Video {
         if (there > 0) scope.launch { delay(3000); if (talk?.room == true && inCall) somebody() }
     }
 
-    /** To the chat that also gets "Problem". Not again if she only went out for a moment. */
-    private fun tell() {
-        if (SystemClock.elapsedRealtime() - told < 10 * 60_000 && told != 0L) return
+    /** To the chat that also gets "Problem". Not again if she only went out for a moment: then false. */
+    private fun tell(): Boolean {
+        if (SystemClock.elapsedRealtime() - told < 60_000 && told != 0L) return false
         val mine = talk
         sending = true
         scope.launch {
@@ -282,6 +283,7 @@ object Video {
             delay(25_000)
             if (sending && talk === mine) toldThem(false)
         }
+        return true
     }
 
     private fun toldThem(sent: Boolean) {

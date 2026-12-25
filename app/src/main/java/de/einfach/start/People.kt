@@ -167,7 +167,12 @@ object People {
     }
 
     /** The chat with [text] already written into it, which WhatsApp only offers for numbers. */
-    fun draft(c: Context, p: Person, text: String) = chatByNumber(c, p.mobile ?: p.number, text) || chat(c, p)
+    fun draft(c: Context, p: Person, text: String) = chatByNumber(c, p.mobile ?: p.number, text) || chat(c, p) || p.chatId != null && share(c, p.chatId, text)
+
+    /** A group that is no longer among WhatsApp's latest chats, which are the only ones it lets others open. */
+    private fun share(c: Context, chat: String, text: String) = Apps.start(
+        c, Intent(Intent.ACTION_SEND).setPackage(Tiles.WHATSAPP).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra("jid", chat),
+    )
 
     /** Works without WhatsApp knowing the contact; if the number has no WhatsApp, WhatsApp says so. */
     private fun chatByNumber(c: Context, number: String?, text: String? = null): Boolean {

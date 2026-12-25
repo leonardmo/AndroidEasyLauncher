@@ -18,26 +18,31 @@ public class Chat extends Activity {
         android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
         m.removeAllDynamicShortcuts();
         if (there) m.addDynamicShortcuts(java.util.List.of(new android.content.pm.ShortcutInfo.Builder(this, NUMBER + "@g.us")
-            .setShortLabel(GROUP).setCategories(java.util.Set.of("com.whatsapp.sharing.category.SHARE_TARGET_DEFAULT")).setLongLived(true)
+            .setShortLabel(group()).setCategories(java.util.Set.of("com.whatsapp.sharing.category.SHARE_TARGET_DEFAULT")).setLongLived(true)
             .setIntent(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + NUMBER), this, Chat.class)).build()));
     }
 
     /** A made-up group. */
-    private static final String GROUP = "Hilfe am Tablet", NUMBER = "120363000000000001";
+    private static final String FIRST = "Hilfe am Tablet", NUMBER = "120363000000000001";
+
+    /** adb shell am start -n com.whatsapp/.Chat --es group "Neuer Name"   renames it. */
+    private String group() { return getSharedPreferences("group", 0).getString("name", FIRST); }
 
     private void show(Intent i) {
+        if (i.hasExtra("group")) getSharedPreferences("group", 0).edit().putString("name", i.getStringExtra("group")).commit();
         chats(!i.getBooleanExtra("nochats", false));
         // adb shell am start -n com.whatsapp/.Chat --es message "Hallo"   lets a message arrive.
         if (i.hasExtra("message")) { message(i.getStringExtra("message")); finish(); return; }
-        if (Intent.ACTION_SEND.equals(i.getAction())) { picture(i); return; }
-        String number = i.getData() == null ? "" : i.getData().getLastPathSegment();
+        boolean shared = Intent.ACTION_SEND.equals(i.getAction());
+        if (shared && !"text/plain".equals(i.getType())) { picture(i); return; }
+        String number = shared ? String.valueOf(i.getStringExtra("jid")).split("@")[0] : i.getData() == null ? "" : i.getData().getLastPathSegment();
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(20, 80, 20, 200);
         TextView name = new TextView(this);
         name.setId(R.id.conversation_contact_name);
         // Numbers ending in 9 open the wrong chat, to see that nothing is pressed there.
-        name.setText(number.startsWith(NUMBER) ? GROUP : number.endsWith("9") ? "Jemand Anders" : "+" + number);
+        name.setText(number.startsWith(NUMBER) ? group() : number.endsWith("9") ? "Jemand Anders" : "+" + number);
         page.addView(name);
         for (String kind : new String[] {"Videoanruf", "Sprachanruf"}) {
             ImageButton call = new ImageButton(this);
@@ -70,7 +75,7 @@ public class Chat extends Activity {
         });
         setContentView(page);
         entry.requestFocus(); // as the real one does with a keyboard attached
-        String text = i.getData() == null ? null : i.getData().getQueryParameter("text");
+        String text = shared ? i.getStringExtra(Intent.EXTRA_TEXT) : i.getData() == null ? null : i.getData().getQueryParameter("text");
         if (text != null && !number.endsWith("9")) entry.setText(text);
     }
 
@@ -81,7 +86,7 @@ public class Chat extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(20, 80, 20, 200);
         TextView name = new TextView(this);
-        name.setText(String.valueOf(i.getStringExtra("jid")).endsWith("@g.us") ? GROUP : number.endsWith("9") ? "Jemand Anders" : "+" + number);
+        name.setText(String.valueOf(i.getStringExtra("jid")).endsWith("@g.us") ? group() : number.endsWith("9") ? "Jemand Anders" : "+" + number);
         page.addView(name);
         Button send = new Button(this);
         if (!number.endsWith("8")) send.setId(R.id.send);

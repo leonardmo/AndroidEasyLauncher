@@ -94,7 +94,10 @@ private fun Header() {
     val phone = narrow()
     val offline = @Composable { m: Modifier ->
         // Only appears when something needs doing, and says what.
-        if (!Device.online) BigButton("Kein Internet", m, color = Red, note = "Hier tippen") {
+        val calls = Signal.problem
+        if (calls != null) BigButton(calls.text, m, color = Red, note = "Hier tippen") { Apps.start(context, Intent(calls.settings)) }
+        // Without airplane mode the internet comes back too.
+        if (!Device.online && calls != NoCalls.Airplane) BigButton("Kein Internet", m, color = Red, note = "Hier tippen") {
             Apps.start(context, Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
         }
     }

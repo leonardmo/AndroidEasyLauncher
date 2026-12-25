@@ -27,6 +27,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Aloud.kt` | The voice of the assistant (speech model at OpenRouter, otherwise Android's) |
 | `Dictation.kt`, `DictationUi.kt` | The one way of speaking: "Sprechen", think as long as you like, "Fertig", then text; its button and sign for our pages |
 | `TypingService.kt`, `Words.kt`, `assets/words/` | The keyboard in all apps: "Sprechen" and large words above the keys (alone when a real keyboard is attached); what it suggests and learns (made by `scripts/dev/words/build.py`) |
+| `Safe.kt`, `cpp/safe.c` | What happens when the app breaks: it ends by itself before Android sees a crash; after three in ten minutes only a page with the bare necessities |
+| `Signal.kt` | Whether the phone can telephone at all: airplane mode, SIM card, network; the red sign on the home screen |
 | `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
@@ -71,6 +73,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   home app, accessibility service, notification access and keyboard are granted, and a new name loses the grant (so does `am force-stop`, for bar and keyboard).
 - After Bluetooth was switched off by a button Android connects nothing again, and apps may not ask for it. `HearingAid.kt`
   taps the device on Android's Bluetooth page behind a sign. Samsung puts invisible characters around the name there.
+- One crash that Android sees is enough: it forgets the home app and asks "Select a Home app", after two the bar stays off as well.
+  `Safe.kt` therefore ends the app itself. Never pass an exception on to Android's own handler. Test: `adb shell am crash de.einfach.start`, and
+  `kill -SEGV` for the libraries. Whatever starts with the app gets its own `part(…)` in `App.kt`, and writing a file may fail (storage full).
+- "Ablehnen" presses the button of the device's phone app. Android's `endCall()` ends the call that is going on, not the one that rings.
 - Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.
 - New config fields: `common.json` (default), `Layout.kt` (parse), `docs/config.md`, a case in `LayoutTest`.

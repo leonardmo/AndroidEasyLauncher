@@ -72,14 +72,22 @@ object RemoteHelp {
         }.getOrDefault(false)
         if (!bound) {
             runCatching { app!!.unbindService(link) }
-            if (installed(context)) main.postDelayed({ connect(context) }, 60_000)
+            if (installed(context)) later(60_000)
         }
+    }
+
+    private val retry = Runnable { app?.let(::connect) }
+
+    /** Only ever one try waiting, whoever asks for it. */
+    private fun later(wait: Long) {
+        main.removeCallbacks(retry)
+        main.postDelayed(retry, wait)
     }
 
     private fun again(wait: Long = 5_000) {
         running = false
         bound = false
         runCatching { app?.unbindService(link) }
-        main.postDelayed({ app?.let(::connect) }, wait)
+        later(wait)
     }
 }

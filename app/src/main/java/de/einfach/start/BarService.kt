@@ -77,9 +77,10 @@ class BarService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        App.ready(this)
+        if (Safe.on) return // Android's own bar stays
         instance = this
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        RemoteHelp.connect(this)
         addBar()
         // Repaint when sound output or a call changes.
         scope.launch {
@@ -122,6 +123,7 @@ class BarService : AccessibilityService() {
     fun launch(what: suspend CoroutineScope.() -> Unit) = scope.launch(block = what)
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (instance == null) return
         val pkg = event?.packageName?.toString()
         // Only real pages: signs and bars of ours lie over other apps.
         if (pkg != null && (pkg != packageName || HomeButton.launcherVisible)) Diary.app(this, pkg)
@@ -138,6 +140,7 @@ class BarService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (instance == null) return
         removeBar()
         addBar()
     }

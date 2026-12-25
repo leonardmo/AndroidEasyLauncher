@@ -91,7 +91,7 @@ object Landline {
 
     fun save(new: LandlineLogin?) {
         if (new == null) file.delete()
-        else file.writeText(JSONObject().put("number", new.number).put("user", new.user).put("password", new.password).put("server", new.server).toString())
+        else runCatching { file.writeText(JSONObject().put("number", new.number).put("user", new.user).put("password", new.password).put("server", new.server).toString()) }.onFailure { Diary.note("Festnetz", "ZUGANG NICHT GESPEICHERT", it) }
         stop()
         login = new
         apply()

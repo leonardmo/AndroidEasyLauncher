@@ -33,7 +33,7 @@ object Config {
         file = File(app.filesDir, "config.json")
         state = app.getSharedPreferences("prefs", Context.MODE_PRIVATE)
         state.getStringSet("seen", null)?.let { seen = it.toSet() }
-        moveOldSettings()
+        runCatching { moveOldSettings() }
         now = parseLayout(defaults(JSONObject()))
         reload()
     }
@@ -51,8 +51,8 @@ object Config {
             // What "scripts/config.sh pull" fetches: the complete layout as it is now.
             File(app.filesDir, "config-active.json").writeText(merged.toString(2).replace("\\/", "/"))
         }.onSuccess { error = null }.onFailure { error = it.message ?: it.toString() }
-        // Read back by scripts/config.sh, so a mistake is reported to whoever made it.
-        File(app.filesDir, "config-error.txt").writeText(error.orEmpty())
+        // Read back by scripts/config.sh, so a mistake is reported to whoever made it. Not worth a crash when storage is full.
+        runCatching { File(app.filesDir, "config-error.txt").writeText(error.orEmpty()) }
     }
 
     fun tile(id: String) = now.tiles.firstOrNull { it.id == id } ?: TileSpec(id)
@@ -87,7 +87,7 @@ object Config {
     private fun change(key: String, value: Any) {
         // Never overwrite a file somebody is in the middle of repairing.
         val own = runCatching { own() }.getOrElse { error = it.message; return }
-        write(own.put(key, value))
+        runCatching { write(own.put(key, value)) }.onFailure { error = "NICHT GESPEICHERT: $it"; return }
         reload()
     }
 

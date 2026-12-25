@@ -42,13 +42,12 @@ object Diary {
         note("App", "gestartet, Stand ${LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(version.lastUpdateTime), java.time.ZoneId.systemDefault()).truncatedTo(ChronoUnit.MINUTES)}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         writer.execute { runCatching { clean() } }
         ends(context, safe)
-        val before = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, why ->
-            // At once: the next moment the app is gone.
-            runCatching { append(line("App", "ABSTURZ " + why.stackTraceToString().lines().filter { "de.einfach" in it || !it.startsWith("\tat") }.take(25).joinToString("\n    ") { it.trim() })) }
-            before?.uncaughtException(thread, why)
-        }
+        Safe.news.forEach { note("App", it) }
     }
+
+    /** At once: the next moment the app is gone. */
+    fun crash(why: Throwable) =
+        append(line("App", "ABSTURZ " + why.stackTraceToString().lines().filter { "de.einfach" in it || !it.startsWith("\tat") }.take(25).joinToString("\n    ") { it.trim() }))
 
     /** Why the app ended the last times; Android remembers that even when the app could not write any more. */
     private fun ends(context: Context, safe: Context) = runCatching {
@@ -56,7 +55,7 @@ object Diary {
         val last = seen.getLong("ends", 0)
         val new = context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8).filter { it.timestamp > last }
         new.sortedBy { it.timestamp }.forEach { e ->
-            val what = when (e.reason) {
+            val what = if (Safe.broke(e) && e.reason == ApplicationExitInfo.REASON_EXIT_SELF) "Absturz" else when (e.reason) {
                 ApplicationExitInfo.REASON_CRASH -> "Absturz"
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "Absturz (nativ)"
                 ApplicationExitInfo.REASON_ANR -> "hing fest"
@@ -81,6 +80,7 @@ object Diary {
             }
         }
         on("Internet") { if (Device.online) "da" else "WEG" }
+        on("Telefonnetz") { Signal.problem?.let { "FEHLT: ${it.text}" } ?: "da" }
         on("Akku") { "${Device.battery / 10 * 10} %" + if (Device.charging) ", lädt" else "" }
         on("Hörgerät") { if (Sound.connected) "verbunden" else if (Sound.searching) "wird gesucht" else if (Sound.hearingAidOn) "NICHT GEFUNDEN" else "getrennt, Bluetooth aus" }
         on("Beide zugleich") { if (Both.wanted) "an" else "aus" }
@@ -113,7 +113,7 @@ object Diary {
     private val states = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** How things are right now, in one line: what is wrong may have begun long before the last lines. */
-    fun state() = listOf("Internet", "Akku", "Hörgerät", "Lautstärke", "Festnetz", "Fernhilfe").mapNotNull { a -> states[a]?.let { "$a $it" } }.joinToString(" · ")
+    fun state() = listOf("Internet", "Telefonnetz", "Akku", "Hörgerät", "Lautstärke", "Festnetz", "Fernhilfe").mapNotNull { a -> states[a]?.let { "$a $it" } }.joinToString(" · ")
 
     private var front = ""
 

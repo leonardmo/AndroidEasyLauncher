@@ -83,10 +83,10 @@ object Notices {
 
 class NoticeService : NotificationListenerService() {
     override fun onListenerConnected() {
+        App.ready(this)
         Notices.service = this
         update()
-        HomeButton.refresh(this)
-        RemoteHelp.connect(this)
+        if (!Safe.on) HomeButton.refresh(this)
     }
 
     override fun onListenerDisconnected() {
@@ -101,9 +101,10 @@ class NoticeService : NotificationListenerService() {
 
     private fun update() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
+        RemoteHelp.onNotices(active)
+        if (Safe.on) return
         Notices.all = active.mapNotNull(::read)
             .sortedWith(Notices.newestFirst)
-        RemoteHelp.onNotices(active)
         val talk = active.firstNotNullOfOrNull(::talking)
         if (talk?.hangUp != Notices.talk?.hangUp) Notices.talk = talk
         if (talk != null) WhatsAppCalls.rang(this, CallLog.Calls.INCOMING_TYPE)
@@ -127,16 +128,12 @@ class NoticeService : NotificationListenerService() {
         if (sbn.packageName == packageName || n.category != Notification.CATEGORY_CALL) return null
         if (Phone.handles(this, sbn.packageName)) return null
         val extras = n.extras
-        fun action(vararg words: String) = n.actions?.firstOrNull { a ->
-            words.any { a.title?.contains(it, ignoreCase = true) == true }
-        }?.actionIntent
         // Current apps use Android's call style with fixed fields; older ones only have labelled buttons.
         val type = extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
         if (type != 0 && type != Notification.CallStyle.CALL_TYPE_INCOMING) return null
         val answer = extras.intent(Notification.EXTRA_ANSWER_INTENT)
-            ?: action("annehmen", "answer", "accept", "video")
-        val decline = extras.intent(Notification.EXTRA_DECLINE_INTENT)
-            ?: action("ablehnen", "decline", "reject")
+            ?: n.action("annehmen", "answer", "accept", "video")
+        val decline = n.decline()
         if (answer == null || decline == null) return null
         @Suppress("DEPRECATION")
         val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON) as? Caller
@@ -146,6 +143,16 @@ class NoticeService : NotificationListenerService() {
         }.getOrNull()
         return Ringing(sbn.key, name.toString(), Apps.label(this, sbn.packageName), photo, { Notices.send(it, answer) }, { Notices.send(it, decline) })
     }
+
+    private fun Notification.action(vararg words: String) = actions?.firstOrNull { a ->
+        words.any { a.title?.contains(it, ignoreCase = true) == true }
+    }?.actionIntent
+
+    private fun Notification.decline() = extras.intent(Notification.EXTRA_DECLINE_INTENT) ?: action("ablehnen", "decline", "reject")
+
+    /** "Ablehnen" of the device's phone app: it means the ringing call, whatever else is going on. */
+    fun declineCall() = runCatching { activeNotifications }.getOrNull()
+        ?.firstNotNullOfOrNull { if (Phone.handles(this, it.packageName)) it.notification.decline() else null }
 
     @Suppress("DEPRECATION")
     private fun Bundle.intent(key: String) = getParcelable(key) as? PendingIntent

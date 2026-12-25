@@ -177,13 +177,15 @@ private const val CONNECTING = "Wird verbunden"
 
 @Composable
 private fun CallScreen(call: Ringing, answer: (Ringing) -> Boolean, decline: (Ringing) -> Boolean) {
+    val context = LocalContext.current
     var message by remember(call.key) { mutableStateOf<String?>(null) }
     var pressed by remember(call.key) { mutableStateOf(false) }
     LaunchedEffect(pressed) {
         if (!pressed) return@LaunchedEffect
         // Normally the call app reports back at once and closes this screen; never leave her stuck here.
         delay(if (call.practice) 2500 else 4000)
-        Calls.clear()
+        // Still ringing: it was not declined after all, and without this page she could not answer it either.
+        if (Calls.phoneRinging && Phone.rings(context)) { pressed = false; message = null } else Calls.clear()
     }
     if (call.practice) PracticeRingtone(!pressed)
     Column(

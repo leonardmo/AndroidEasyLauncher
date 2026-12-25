@@ -34,7 +34,7 @@ object Report {
             try {
                 Diary.note("Problem", "GEMELDET")
                 val shot = picture(service)
-                val file = withContext(Dispatchers.IO) { keep(service, shot) }
+                val file = withContext(Dispatchers.IO) { runCatching { keep(service, shot) }.onFailure { Diary.note("Problem", "BILD NICHT GESPEICHERT", it) }.getOrNull() }
                 if (!service.ask("Bild an ${helper.substringBefore(' ')} schicken?", R.drawable.ic_report, Green)) {
                     Diary.note("Problem", "nicht geschickt")
                     return@launch
@@ -86,7 +86,7 @@ object Report {
     /** For the helper's settings page: the whole diary, to whichever app they choose. */
     suspend fun shareDiary(c: Context) {
         val file = File(folder(c), "Protokoll.txt")
-        withContext(Dispatchers.IO) { Diary.all(file) }
+        if (withContext(Dispatchers.IO) { runCatching { Diary.all(file) }.isFailure }) return Diary.note("Problem", "PROTOKOLL NICHT GESPEICHERT")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri(c, file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri(null, uri(c, file))
         Apps.start(c, Intent.createChooser(send, "Protokoll senden").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

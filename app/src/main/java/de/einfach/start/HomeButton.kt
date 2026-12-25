@@ -29,6 +29,7 @@ object HomeButton {
 
     /** Shows the button wherever our bar is not visible; does nothing if it is already right. */
     fun refresh(context: Context) {
+        if (Safe.on) return // Android's own bar is there
         val service = BarService.instance
         val c: Context = service ?: context.applicationContext
         val awake = c.getSystemService(PowerManager::class.java).isInteractive &&

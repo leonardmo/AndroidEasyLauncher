@@ -8,12 +8,18 @@ import android.content.IntentFilter
 import android.os.UserManager
 
 class App : Application() {
+    companion object {
+        /** For everything Android may start before the message that the device was unlocked arrives. */
+        fun ready(c: Context) = (c.applicationContext as App).start()
+    }
+
     private var started = false
 
     override fun onCreate() {
         super.onCreate()
-        Diary.init(this)
-        Alarms.init(this)
+        Safe.init(this)
+        part("Protokoll") { Diary.init(this) }
+        part("Wecker") { Alarms.init(this) }
         // After a restart in the night only the alarm clock may run until somebody unlocks the device.
         if (getSystemService(UserManager::class.java).isUserUnlocked) start()
         else registerReceiver(object : BroadcastReceiver() {
@@ -28,19 +34,27 @@ class App : Application() {
     fun start() {
         if (started) return
         started = true
-        Config.init(this)
-        Ai.init(this)
-        Ads.init(this)
-        Sound.init(this)
-        Device.init(this)
-        Weather.init(this)
-        Keyboard.init(this)
-        Hotspot.init(this)
-        Phone.init(this)
-        Landline.init(this)
-        Listen.init(this)
-        Both.init(this)
-        Standby.init(this)
-        Diary.watch()
+        part("Einstellungen") { Config.init(this) }
+        part("Fernhilfe") { RemoteHelp.connect(this) }
+        if (Safe.on) return
+        part("Assistent") { Ai.init(this) }
+        part("Werbeblocker") { Ads.init(this) }
+        part("Ton") { Sound.init(this) }
+        part("Gerät") { Device.init(this) }
+        part("Telefonnetz") { Signal.init(this) }
+        part("Wetter") { Weather.init(this) }
+        part("Tastatur") { Keyboard.init(this) }
+        part("Hotspot") { Hotspot.init(this) }
+        part("Telefon") { Phone.init(this) }
+        part("Festnetz") { Landline.init(this) }
+        part("Zuhören") { Listen.init(this) }
+        part("Beide zugleich") { Both.init(this) }
+        part("Hörgerät") { Standby.init(this) }
+        part("Protokoll") { Diary.watch() }
+    }
+
+    /** One broken part must not take the home screen, the bar and the telephone with it. */
+    private fun part(name: String, start: () -> Unit) {
+        runCatching(start).onFailure { Diary.note("App", "START GEHT NICHT: $name", it) }
     }
 }

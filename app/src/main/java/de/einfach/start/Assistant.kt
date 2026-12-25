@@ -198,7 +198,7 @@ object Ai {
             if (now != stamp) { stamp = now; saved = runCatching { file.readText().trim() }.getOrDefault("") }
             return saved
         }
-        set(value) { if (value.isBlank()) file.delete() else file.writeText(value.trim()) }
+        set(value) { if (value.isBlank()) file.delete() else runCatching { file.writeText(value.trim()) }.onFailure { Diary.note("Assistent", "SCHLÜSSEL NICHT GESPEICHERT", it) } }
 
     val ready get() = key.isNotEmpty()
 

@@ -71,7 +71,7 @@ object Phone {
                 val (name, photo) = who(context, number)
                 Calls.phone(
                     context,
-                    Ringing(KEY, name, "Telefon", photo, { answer(it) }, { hangUp(it) }),
+                    Ringing(KEY, name, "Telefon", photo, { answer(it) }, { decline(it) }),
                 )
             }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
@@ -90,6 +90,14 @@ object Phone {
         telecom(c).acceptRingingCall()
         telecom(c).showInCallScreen(false)
     }.isSuccess
+
+    /** Only the ringing call. During another one Android's "endCall" would end that instead, so then the phone app has to do it. */
+    @Suppress("DEPRECATION")
+    private fun decline(c: Context) = Notices.send(c, Notices.service?.declineCall()) ||
+        !inCall && runCatching { telecom(c).endCall() }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    fun rings(c: Context) = runCatching { c.getSystemService(TelephonyManager::class.java).callState == TelephonyManager.CALL_STATE_RINGING }.getOrDefault(false)
 
     @Suppress("DEPRECATION")
     fun hangUp(c: Context) = if (Landline.inCall) Landline.hangUp() else if (!busy && Notices.talk != null) Notices.send(c, Notices.talk?.hangUp) else runCatching { telecom(c).endCall() }.getOrDefault(false)
@@ -156,7 +164,10 @@ object Phone {
 class PhoneReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED || !Phone.ready(context)) return
+        if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
+        App.ready(context)
+        // In an emergency Android's own phone app rings and shows the call.
+        if (Safe.on || !Phone.ready(context)) return
         Phone.onState(
             context, intent.getStringExtra(TelephonyManager.EXTRA_STATE),
             intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER),

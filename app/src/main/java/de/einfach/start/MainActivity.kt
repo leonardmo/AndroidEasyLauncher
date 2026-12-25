@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
@@ -98,11 +99,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        App.ready(this)
         // Never two of them, see goHome(). The one opened last stays.
         only?.takeIf { it !== this && it.taskId != taskId }?.finishAndRemoveTask()
         only = this
         lightEdges()
         window.isNavigationBarContrastEnforced = false
+        if (Safe.on) {
+            setContent { Look { SafePage() } }
+            // Our bar is not there, so Android's has to be seen.
+            return WindowCompat.getInsetsController(window, window.decorView).run {
+                isAppearanceLightNavigationBars = true
+                isAppearanceLightStatusBars = true
+                show(SystemInsets.Type.systemBars())
+            }
+        }
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
             LaunchedEffect(Config.now.landline, Config.now.telephone) { Landline.apply() }
@@ -148,12 +159,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun front(now: Boolean) {
+        if (Safe.on) return
         HomeButton.launcherVisible = now
         BarService.instance?.update() ?: HomeButton.refresh(this)
     }
 
     override fun onStart() {
         super.onStart()
+        if (Safe.on) return
         // Our own big bar is on this screen, so Android's would only be a second, confusing one.
         hideSystemBar()
         Device.onVisible()

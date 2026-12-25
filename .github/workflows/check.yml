@@ -6,10 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
+  privacy:
+    name: Privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No private data in the files
+        env:
+          EINFACH_PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: scripts/check-privacy.sh
+      - name: No private data in the new commits
+        env:
+          EINFACH_PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then scripts/check-privacy.sh --commits "$BASE..HEAD"
+          else scripts/check-privacy.sh --commits HEAD; fi
   build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

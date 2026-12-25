@@ -31,7 +31,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
-| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver) |
+| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
 | `docs/` | `config.md`, pictures |
 
 ## Rules for the interface
@@ -110,4 +110,15 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 `./gradlew testDebugUnitTest assembleDebug`, then try it on both `scripts/dev/emulator.sh phone` and `tablet`.
 Real devices: always name the serial, and check the model first.
 
-No names, serials, towns or phone numbers of real people in tracked files.
+## The repository is public
+
+No names, serials, towns, telephone numbers or addresses of real people in tracked files, commit messages, branch names, pictures or on
+GitHub (issues, pull requests, releases). Nothing about the people who use it beyond what a feature needs to be understood. Test data is made up
+("Anna Muster", `030 123456`, `<serial>`); notes about one installation go into `CLAUDE.local.md`.
+
+- `scripts/install-hooks.sh` once per clone. Then every commit and push runs `scripts/check-privacy.sh`: keys, serials, network addresses,
+  email addresses, and the private list in `.git/info/privacy-denylist` (names, families, towns, numbers: never committed). CI runs the same.
+- Commits are made with the GitHub noreply address. A hook that stops you is right: fix the commit, never pass `--no-verify`.
+- Look at every screenshot before committing it: real contacts, messages, numbers or the town in the weather must not be on it. Take them on an emulator.
+- What was pushed stays public even after it is deleted. If something private got out: tell the owner at once, then rewrite, not hide.
+- Never commit an APK, a signing key, `local.properties` or a file pulled from a device (`config.sh pull`, `log.sh`).

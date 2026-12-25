@@ -1,0 +1,36 @@
+name: Public text
+
+# Titles, descriptions and comments are public too. They are scanned as text; the branch of a pull request is
+# never checked out or run here.
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [opened, edited, reopened]
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    name: Privacy of public text
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Titles, texts and names of attached files
+        env:
+          EINFACH_PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: |
+          set -o pipefail
+          jq -r '[
+            .issue.title, .issue.body, .pull_request.title, .pull_request.body, .comment.body,
+            .release.name, .release.body, .release.tag_name, .release.assets[]?.name
+          ] | .[] | strings' "$GITHUB_EVENT_PATH" | scripts/check-privacy.sh --text

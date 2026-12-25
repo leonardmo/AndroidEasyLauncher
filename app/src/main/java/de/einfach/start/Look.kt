@@ -136,13 +136,13 @@ fun Modifier.onlyMeant() = pointerInput(Unit) {
     }
 }
 
-/** How long "Lautsprecher" is held for both; it begins to fill once this is clearly no tap. */
-const val HOLD = 5000L
+/** How long a button is held that can be held; it begins to fill once this is clearly no tap. */
+const val HOLD = 3000L
 const val HOLD_BEGINS = 500L
 val HoldFill = Color.White.copy(alpha = 0.45f)
 
-/** The one button that can also be held: it fills up from the left meanwhile. Letting go earlier does nothing. */
-fun Modifier.holding(possible: Boolean, onHold: () -> Unit): Modifier = composed {
+/** "Lautsprecher" and "Für Helfer" can be held: they fill up from the left meanwhile, with [fill]. Letting go earlier does nothing. */
+fun Modifier.holding(possible: Boolean, fill: Color = HoldFill, onHold: () -> Unit): Modifier = composed {
     val scope = rememberCoroutineScope()
     val done by rememberUpdatedState(onHold)
     val filled = remember { Animatable(0f) }
@@ -153,16 +153,16 @@ fun Modifier.holding(possible: Boolean, onHold: () -> Unit): Modifier = composed
             if (!now) return@awaitEachGesture
             // The time decides; animations may be switched off on the device.
             val time = scope.launch { delay(HOLD); done() }
-            val fill = scope.launch { delay(HOLD_BEGINS); filled.animateTo(1f, tween((HOLD - HOLD_BEGINS).toInt(), easing = LinearEasing)) }
+            val filling = scope.launch { delay(HOLD_BEGINS); filled.animateTo(1f, tween((HOLD - HOLD_BEGINS).toInt(), easing = LinearEasing)) }
             do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
             time.cancel()
-            fill.cancel()
+            filling.cancel()
             scope.launch { filled.snapTo(0f) }
         }
     }.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         // Only over the button itself, which is a little smaller while it is pressed.
-        drawRect(HoldFill, size = Size(size.width * filled.value, size.height), blendMode = BlendMode.SrcAtop)
+        drawRect(fill, size = Size(size.width * filled.value, size.height), blendMode = BlendMode.SrcAtop)
     }
 }
 

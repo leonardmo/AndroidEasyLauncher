@@ -138,7 +138,7 @@ fun SettingsScreen() {
                     TextButton({ Config.saveHearingAidOff(minutes) }) { Small(if (Config.now.hearingAidOffMinutes == minutes) "✓  $word" else word) }
                 }
             }
-            Small("Beide zugleich, Hörgerät und Lautsprecher: „Lautsprecher“ 5 Sekunden halten, während das Hörgerät verbunden ist.")
+            Small("Beide zugleich, Hörgerät und Lautsprecher: „Lautsprecher“ ${HOLD / 1000} Sekunden halten, während das Hörgerät verbunden ist.")
         }
         Line("Knopfleiste in anderen Apps anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
         Line("Start-Knopf am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }

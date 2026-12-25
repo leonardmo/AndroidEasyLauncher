@@ -82,4 +82,4 @@ if ! wait_bar; then
 fi
 wait_bar ||
   { echo "The button bar is not running. Please run this script once more."; exit 1; }
-echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 2 seconds."
+echo "Done. Change the layout with scripts/config.sh; weather town: Alle Apps > hold 'Für Helfer' for 3 seconds."

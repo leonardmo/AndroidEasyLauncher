@@ -5,7 +5,6 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -518,12 +515,8 @@ fun AllAppsScreen() {
             Title("Alle Apps", Modifier.weight(1f), TextAlign.Start)
             // A plain tap does nothing, so it cannot be opened by accident.
             Text(
-                if (phone) "Für Helfer\n(2 Sekunden halten)" else "Für Helfer: Einstellungen\n(2 Sekunden gedrückt halten)",
-                Modifier.padding(bottom = 10.dp).panel(20.dp).pointerInput(Unit) {
-                    detectTapGestures(onPress = {
-                        if (withTimeoutOrNull(2000) { tryAwaitRelease() } == null) Nav.go(Screen.Settings)
-                    })
-                }.padding(horizontal = 16.dp, vertical = 8.dp),
+                if (phone) "Für Helfer\n(${HOLD / 1000} Sekunden halten)" else "Für Helfer: Einstellungen\n(${HOLD / 1000} Sekunden gedrückt halten)",
+                Modifier.padding(bottom = 10.dp).holding(true, Slate.copy(alpha = 0.25f)) { Nav.go(Screen.Settings) }.panel(20.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 color = Soft, fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
             )
         }

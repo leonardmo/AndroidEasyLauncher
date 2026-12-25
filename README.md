@@ -15,7 +15,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
 - **Hearing aid / loudspeaker** as two fixed buttons (tablet); the hearing aid is connected again by itself and let go
-  after an hour without use; holding "Lautsprecher" for 5 seconds plays on both
+  after an hour without use; holding "Lautsprecher" for 3 seconds plays on both
 - **"Sprechen"**: an assistant that opens and does things at once, asks back, answers aloud with a natural voice, searches the
   internet and the media libraries, and proposes calls, films and pages as buttons. After reading the internet it can only propose
 - **"Zuhören"**: the tablet as a microphone near whoever speaks, without the noise around, in the hearing aid (music channel, full quality)
@@ -40,7 +40,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 2. `./gradlew assembleDebug`
 3. `adb devices -l`, then `scripts/setup.sh <serial>`. It only talks to the device you name.
 4. Open the most important people under "Anrufen" and tap "Favorit" (a star in Contacts works too, until then).
-5. Alle Apps > hold "Für Helfer" for 2 seconds > set the town for the weather.
+5. Alle Apps > hold "Für Helfer" for 3 seconds > set the town for the weather.
 
 **Phone:** to use the hotspot tile, set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect
 the tablet to it; after that it reconnects by itself.

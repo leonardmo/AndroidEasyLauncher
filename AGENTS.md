@@ -45,7 +45,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press. Two exceptions: a website
   (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take; and holding "Lautsprecher"
-  for 5 seconds adds it to the hearing aid (an extra for whoever sits beside her; the button fills up meanwhile).
+  for 3 seconds adds it to the hearing aid (an extra for whoever sits beside her; the button fills up meanwhile).
 - Whatever takes longer than a moment shows the turning circle: `Waiting` on a page, `Circle` in a button, `showSign` over
   other apps. Never only a text with dots, and never an empty page.
 - No menu, question or message with a button closes or changes by a timer: it waits for her. Only a call or an alarm may

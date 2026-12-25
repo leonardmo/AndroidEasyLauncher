@@ -7,7 +7,8 @@ data class Place(val name: String, val lat: Double, val lon: Double)
 data class Station(val name: String, val stream: String)
 /** A programme in the media libraries; [newest] plays the latest one at once instead of listing them. */
 data class Show(val name: String, val search: String, val newest: Boolean)
-data class Channel(val name: String, val stream: String, val app: String, val page: String)
+/** [guide]: where its programme comes from, see [Guide]. Without one it only plays live. */
+data class Channel(val name: String, val stream: String, val app: String, val page: String, val guide: String = "")
 
 /** One of her favourites on the page "Internet". */
 data class Website(val name: String, val url: String)
@@ -39,6 +40,8 @@ data class Layout(
     val callsOnSpeaker: Boolean = false,
     val ringerAlwaysLoud: Boolean = false,
     val channels: List<Channel> = emptyList(),
+    /** All that the helper can choose from; [channels] are the chosen ones. */
+    val allChannels: List<Channel> = emptyList(),
     val shows: List<Show> = emptyList(),
     val stations: List<Station> = emptyList(),
     val websites: List<Website> = emptyList(),
@@ -75,6 +78,12 @@ fun parseLayout(o: JSONObject): Layout {
     val messages = o.optString("messages", "tiles")
     require(messages in setOf("list", "strip", "tiles")) { "\"messages\" muss list, strip oder tiles sein: $messages" }
     val alarm = o.optJSONObject("alarm") ?: JSONObject()
+    val known = o.objects("tvChannelList").map(::channel)
+    // Only a name: one of the list. Written out: a channel of her own, or one from before there was a list.
+    val channels = o.optJSONArray("tvChannels")?.items().orEmpty().map { c ->
+        if (c is JSONObject) channel(c).let { own -> if (own.guide.isEmpty()) own.copy(guide = known.firstOrNull { it.name == own.name }?.guide.orEmpty()) else own }
+        else known.firstOrNull { it.name == c } ?: error("Unbekannter Sender in \"tvChannels\": $c")
+    }
     return Layout(
         phone = o.getString("device") == "phone",
         columns = o.optInt("columns", 5).coerceIn(1, 8),
@@ -98,9 +107,8 @@ fun parseLayout(o: JSONObject): Layout {
         startButtonLeft = o.optBoolean("startButtonLeft"),
         callsOnSpeaker = o.optBoolean("callsOnSpeaker"),
         ringerAlwaysLoud = o.optBoolean("ringerAlwaysLoud"),
-        channels = o.objects("tvChannels").map {
-            Channel(it.getString("name"), it.getString("stream"), it.optString("app"), it.optString("page"))
-        },
+        channels = channels,
+        allChannels = (known + channels).distinctBy { it.name },
         shows = o.objects("tvShows").map { Show(it.getString("name"), it.optString("search").ifBlank { it.getString("name") }, it.optBoolean("newest")) },
         stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) },
         websites = o.objects("websites").map { w ->
@@ -112,6 +120,11 @@ fun parseLayout(o: JSONObject): Layout {
         hearingAidOffMinutes = o.optInt("hearingAidOffMinutes", 60).coerceIn(0, 1440),
     )
 }
+
+private fun channel(o: JSONObject) = Channel(o.getString("name"), o.getString("stream"), o.optString("app"), o.optString("page"), o.optString("guide"))
+
+/** More have no room beside each other. */
+const val MAX_CHANNELS = 4
 
 val barButtons = setOf("start", "back", "close", "hearing", "speaker", "quieter", "louder", "report")
 

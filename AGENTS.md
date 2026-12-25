@@ -18,6 +18,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
+| `Guide.kt`, `GuideScreen.kt` | "Programm": what is on, day by day, as in a printed magazine; from a past programme to its recording |
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Ads.kt`, `assets/ads/` | The ad blocker of the browser: what is not loaded and what is hidden (lists made by `scripts/dev/ads/build.py`; run it again now and then) |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
@@ -117,6 +118,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - "Zuhören" plays only over the hearing aid's music channel (A2DP), never on the loudspeaker (it would howl). What waits to be played
   is delay she hears: keep it short. `adb logcat -s Listen` shows delay and gaps; 30 to 45 ms up to Bluetooth is normal.
 - Films and live television play with Media3 (ExoPlayer), not `VideoView`: Arte sends a format (CMAF) that Android's own player refuses (error -1007).
+- The programme of ARD, WDR and most others comes from programm-api.ard.de, that of ZDF from its press pages (its own interface wants a key). Both hosts ask crawlers
+  to stay away: fetch a day only when she opens it, never ahead or in the background. If the press pages fail, `Guide.shown` makes the past out of mediathekviewweb.de.
+  `Guide.recording` rather finds nothing than another episode.
 - Websites are for reading: no downloads, other apps, windows or permissions. One exception: a tapped link to Google Maps opens its app (`Internet.map`),
   as its website does nothing but ask for it. No website's script may run in the article page
   (its Content-Security-Policy). `onRenderProcessGone` must stay handled, or a bad page closes the home screen.

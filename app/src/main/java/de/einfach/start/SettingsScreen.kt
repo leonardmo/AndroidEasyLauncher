@@ -124,10 +124,11 @@ fun SettingsScreen() {
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 
-        Section("5. Internet")
+        Section("5. Internet und Fernsehen")
         Line("Werbung auf Internetseiten blockieren") { Switch(Config.now.adBlocker, Config::saveAdBlocker) }
         Small("Verlangt eine Seite, dass der Werbeblocker ausgeschaltet wird, geht das hier; er ist dann für alle Seiten aus.")
         Favourites()
+        Channels()
 
         Section("6. Hörgerät und Knopfleiste")
         if ("hearing" in Config.now.bar) {
@@ -280,6 +281,24 @@ private fun Favourites() {
         save()
     }
     if (address.isNotBlank() && url == null) Small("Das ist keine Internetadresse.")
+}
+
+/** The channels on the page "Fernsehen" and in its programme. */
+@Composable
+private fun Channels() {
+    val chosen = Config.now.channels
+    var adding by remember { mutableStateOf(false) }
+    Small("Fernsehsender, live und im Programm (${chosen.size}, höchstens $MAX_CHANNELS).")
+    chosen.forEachIndexed { i, c ->
+        Line("${i + 1}. ${c.name}") {
+            TextButton({ Config.saveChannels(chosen.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) { Small("Nach vorn") }
+            TextButton({ Config.saveChannels(chosen - c) }, enabled = chosen.size > 1) { Small("Entfernen") }
+        }
+    }
+    if (chosen.size < MAX_CHANNELS) TextButton({ adding = !adding }) { Small(if (adding) "Liste schließen" else "Sender hinzufügen …") }
+    if (adding && chosen.size < MAX_CHANNELS) Config.now.allChannels.filter { c -> chosen.none { it.name == c.name } }.forEach { c ->
+        Line(c.name) { TextButton({ Config.saveChannels(chosen + c) }) { Small("Hinzufügen") } }
+    }
 }
 
 /** The key itself is never shown again. */

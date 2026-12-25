@@ -70,6 +70,20 @@ class LayoutTest {
         assertEquals(emptyList<String>(), names("Otto"))
     }
 
+    @Test fun channelsAreChosenByNameOrWrittenOut() {
+        val usual = layout("tablet")
+        assertEquals(listOf("Das Erste", "ZDF", "WDR"), usual.channels.map { it.name })
+        assertEquals(listOf("daserste", Guide.ZDF, "wdr"), usual.channels.map { it.guide })
+        assertTrue(usual.allChannels.all { it.guide.isNotEmpty() && it.stream.startsWith("https://") })
+        assertEquals(usual.allChannels.size, usual.allChannels.map { it.name }.distinct().size)
+        // Files from before there was a list have everything written out, but no "guide".
+        val old = layout("tablet", """{"tvChannels": ["NDR", {"name": "ZDF", "stream": "https://x.example/1"}, {"name": "Eigener", "stream": "https://x.example/2"}]}""")
+        assertEquals(listOf("ndr", Guide.ZDF, ""), old.channels.map { it.guide })
+        assertEquals("https://x.example/1", old.channels[1].stream)
+        assertEquals(usual.allChannels.size + 1, old.allChannels.size)
+        assertTrue(runCatching { layout("tablet", """{"tvChannels": ["Das Zweite"]}""") }.isFailure)
+    }
+
     @Test fun typosAreReported() {
         assertTrue(runCatching { layout("phone", """{"tiles": ["@alrm"]}""") }.isFailure)
         assertTrue(runCatching { layout("phone", """{"websites": [{"name": "Alt", "url": "http://example.org"}]}""") }.isFailure)

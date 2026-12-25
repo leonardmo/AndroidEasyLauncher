@@ -65,6 +65,14 @@ object Config {
     fun savePeople(names: List<String>) = change("callPeople", JSONArray(names))
     fun saveWebsites(sites: List<Website>) =
         change("websites", JSONArray(sites.map { JSONObject().put("name", it.name).put("url", it.url) }))
+    /** Those from the list by name, so that a new address in a later version reaches them. */
+    fun saveChannels(channels: List<Channel>) {
+        val list = defaults(JSONObject()).getJSONArray("tvChannelList").let { a -> List(a.length()) { a.getJSONObject(it).getString("name") } }
+        change("tvChannels", JSONArray(channels.map { c ->
+            if (c.name in list) c.name
+            else JSONObject().put("name", c.name).put("stream", c.stream).put("app", c.app).put("page", c.page).put("guide", c.guide)
+        }))
+    }
     fun saveAdBlocker(on: Boolean) = change("adBlocker", on)
     fun saveHearingAidOff(minutes: Int) = change("hearingAidOffMinutes", minutes)
     fun saveHelper(name: String?) = change("helper", name ?: JSONObject.NULL)

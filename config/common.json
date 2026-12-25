@@ -17,19 +17,27 @@
     { "name": "1LIVE", "stream": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3" },
     { "name": "Deutschlandfunk", "stream": "https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3" }
   ],
-  "tvChannels": [
-    {
-      "name": "Das Erste",
-      "stream": "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8",
-      "app": "de.swr.avp.ard",
-      "page": "https://www.ardmediathek.de/"
-    },
-    {
-      "name": "ZDF",
-      "stream": "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8",
-      "app": "com.zdf.android.mediathek",
-      "page": "https://www.zdf.de/live-tv"
-    }
+  "tvChannels": ["Das Erste", "ZDF", "WDR"],
+  "tvChannelList": [
+    { "name": "Das Erste", "stream": "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8", "guide": "daserste", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "ZDF", "stream": "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8", "guide": "zdf", "app": "com.zdf.android.mediathek", "page": "https://www.zdf.de/live-tv" },
+    { "name": "WDR", "stream": "https://wdr-live.ard-mcdn.de/wdr/live/hls/de/master.m3u8", "guide": "wdr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "BR", "stream": "https://mcdn.br.de/br/fs/bfs_sued/hls/de/master.m3u8", "guide": "br", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "HR", "stream": "https://hr-live.ard-mcdn.de/hr/live/hls/de/master.m3u8", "guide": "hr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "MDR", "stream": "https://mdr-live.ard-mcdn.de/mdr/live/hls/de/master.m3u8", "guide": "mdr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "NDR", "stream": "https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_nds/master.m3u8", "guide": "ndr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "Radio Bremen", "stream": "https://rbhlslive.akamaized.net/hls/live/2020435/rbfs/master.m3u8", "guide": "radiobremen", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "RBB", "stream": "https://rbb-live.ard-mcdn.de/rbb/brandenburg/hls/de/master.m3u8", "guide": "rbb", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "SR", "stream": "https://sr-live.ard-mcdn.de/sr/live/hls/de/master.m3u8", "guide": "sr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "SWR", "stream": "https://mcdn.swr.de/swr/swrbwd/master.m3u8", "guide": "swr", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "arte", "stream": "https://arteliveext.akamaized.net/hls/live/2030993/artelive_de/index.m3u8", "guide": "arte", "app": "tv.arte.plus7", "page": "https://www.arte.tv/de/live/" },
+    { "name": "3sat", "stream": "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/high/master.m3u8", "guide": "3sat", "app": "com.zdf.android.mediathek", "page": "https://www.zdf.de/live-tv" },
+    { "name": "ZDFneo", "stream": "https://zdf-hls-16.akamaized.net/hls/live/2016499/de/veryhigh/master.m3u8", "guide": "neo", "app": "com.zdf.android.mediathek", "page": "https://www.zdf.de/live-tv" },
+    { "name": "ZDFinfo", "stream": "https://zdf-hls-17.akamaized.net/hls/live/2016500/de/veryhigh/master.m3u8", "guide": "info", "app": "com.zdf.android.mediathek", "page": "https://www.zdf.de/live-tv" },
+    { "name": "ONE", "stream": "https://mcdn-one.ard.de/ardone/hls/master.m3u8", "guide": "one", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "phoenix", "stream": "https://zdf-hls-19.akamaized.net/hls/live/2016502/de/high/master.m3u8", "guide": "phoenix", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "ARD alpha", "stream": "https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8", "guide": "alpha", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" },
+    { "name": "KiKA", "stream": "https://kika-live.ard-mcdn.de/kika/live/hls/de/master.m3u8", "guide": "kika", "app": "de.swr.avp.ard", "page": "https://www.ardmediathek.de/" }
   ],
   "tvShows": [
     { "name": "Tagesschau", "search": "tagesschau", "newest": true },

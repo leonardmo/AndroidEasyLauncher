@@ -49,7 +49,8 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
-| `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
+| `tvChannels` | The channels on the page "Fernsehen" and in its programme, in this order, at most four: names from `tvChannelList`, for example `["Das Erste", "ZDF", "WDR"]`. Easier to choose in the helper settings, 5. Internet und Fernsehen. A channel that is not in the list is written out like its entries |
+| `tvChannelList` | All channels to choose from: `[{ "name", "stream", "guide", "app", "page" }]`. `guide` says where the programme comes from: `"zdf"`, or the channel's name at programm-api.ard.de; app and page are the fallback if the stream fails |
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
 | `websites` | Favourites on the page "Internet": `[{ "name", "url" }]`, only `https://`. The button "Favorit" on a website changes this list, and so do the helper settings, 5. Internet |
 | `adBlocker` | Websites come without advertising (default: on). Some refuse to be read that way; then switch it off here or in the helper settings, 5. Internet |

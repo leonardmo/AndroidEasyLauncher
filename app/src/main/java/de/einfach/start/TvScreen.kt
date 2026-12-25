@@ -52,11 +52,11 @@ import kotlinx.coroutines.withContext
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val TvColor = Color(0xFF6750A4)
+val TvColor = Color(0xFF6750A4)
 
 // ---------- What is there to see ----------
 
-/** Live channels on top, below them her programmes: one tap shows the latest episodes. */
+/** Live channels on top with the printed programme, below them her series: one tap shows the latest episodes. */
 @Composable
 fun TvScreen() {
     val channels = Config.now.channels
@@ -64,11 +64,22 @@ fun TvScreen() {
         val live = @Composable { m: Modifier ->
             channels.forEachIndexed { i, c -> BigButton(c.name, m, if (narrow()) null else R.drawable.ic_tv, Green, note = "jetzt live", size = 28) { Nav.go(Screen.Live(i)) } }
         }
+        val programme = @Composable { m: Modifier -> BigButton("Programm", m, R.drawable.ic_programme, TvColor, size = 28) { Nav.go(Screen.Programme()) } }
         if (narrow()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { live(Modifier.weight(1f)) }
-            SearchButton(Where.Films, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                programme(Modifier.weight(1f))
+                SearchButton(Where.Films, Modifier.weight(1f))
+            }
+        } else if (channels.size > 3 || LocalConfiguration.current.screenWidthDp < 1000) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { live(Modifier.weight(1f)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                programme(Modifier.weight(1f))
+                SearchButton(Where.Films, Modifier.weight(1f))
+            }
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             live(Modifier.weight(1f).height(100.dp))
+            programme(Modifier.weight(1f).height(100.dp))
             SearchButton(Where.Films, Modifier.weight(1f).height(100.dp))
         }
         PagedGrid(Config.now.shows, 4, 3, 2, 3) { show, m ->

@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
@@ -53,6 +55,13 @@ sealed interface Screen {
     data object Photos : Screen
     data object Tv : Screen
     data class Live(val channel: Int) : Screen
+    /** Remembers day and time, so that "Zurück" from a film leads to the same place. */
+    class Programme : Screen {
+        var at by mutableStateOf(Guide.now())
+        /** Only on the phone, which shows one at a time. */
+        var channel by mutableIntStateOf(0)
+    }
+    data class Recording(val broadcast: Broadcast, val channel: Channel) : Screen
     data class Films(val show: Show) : Screen
     data class OneFilm(val film: Film) : Screen
     data object Chats : Screen
@@ -218,6 +227,8 @@ private fun StartApp() {
                         Screen.Photos -> PhotosScreen()
                         Screen.Tv -> TvScreen()
                         is Screen.Live -> LiveScreen(screen.channel)
+                        is Screen.Programme -> ProgrammeScreen(screen)
+                        is Screen.Recording -> RecordingScreen(screen.broadcast, screen.channel)
                         is Screen.Films -> FilmsScreen(screen.show)
                         is Screen.OneFilm -> FilmScreen(screen.film)
                         Screen.Chats -> ChatsScreen()

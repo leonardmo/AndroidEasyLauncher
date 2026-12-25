@@ -28,13 +28,14 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Dictation.kt`, `DictationUi.kt` | The one way of speaking: "Sprechen", think as long as you like, "Fertig", then text; its button and sign for our pages |
 | `TypingService.kt`, `Words.kt`, `assets/words/` | The keyboard in all apps: "Sprechen" and large words above the keys (alone when a real keyboard is attached); what it suggests and learns (made by `scripts/dev/words/build.py`) |
 | `Safe.kt`, `cpp/safe.c` | What happens when the app breaks: it ends by itself before Android sees a crash; after three in ten minutes only a page with the bare necessities |
+| `Update.kt` | A new version without a cable: the newest release on GitHub (`scripts/release.sh`), fetched and installed from the helper's settings or the page of `Safe` |
 | `Signal.kt` | Whether the phone can telephone at all: airplane mode, SIM card, network; the red sign on the home screen |
 | `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
-| `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
+| `scripts/` | `setup.sh` (install), `release.sh` (publish a version for devices far away), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
 | `server/` | Video calls of our own (not in the app yet): the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
 | `docs/` | `config.md`, pictures |
 
@@ -77,6 +78,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - One crash that Android sees is enough: it forgets the home app and asks "Select a Home app", after two the bar stays off as well.
   `Safe.kt` therefore ends the app itself. Never pass an exception on to Android's own handler. Test: `adb shell am crash de.einfach.start`, and
   `kill -SEGV` for the libraries. Whatever starts with the app gets its own `part(…)` in `App.kt`, and writing a file may fail (storage full).
+- A device takes a new version only if its number (`versionCode`, the count of commits) is higher and it is signed with the same key:
+  the debug key of the computer that installed it. `scripts/release.sh` builds from `origin/main` and publishes; CI builds have another key.
+  Installing ends the app for a moment, so never during a call or just before an alarm. Test: `./gradlew assembleDebug -PversionCode=1`.
 - "Ablehnen" presses the button of the device's phone app. Android's `endCall()` ends the call that is going on, not the one that rings.
 - Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
 - Alarms must survive everything: they live in device-protected storage and may not use `Config` before unlock.

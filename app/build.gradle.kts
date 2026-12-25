@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+fun commits(): Int = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD"); workingDir = rootDir }.standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1)
+
 android {
     namespace = "de.einfach.start"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -12,8 +16,10 @@ android {
         // MUST stay at 32: from 33 on, Android refuses BluetoothAdapter.enable()/disable(),
         // and the Hörgerät/Lautsprecher buttons would stop working.
         targetSdk = 32
-        versionCode = 1
-        versionName = "1.0"
+        // Rises by itself: the number of commits. A device takes a new version only if this number is higher (Update.kt),
+        // and scripts/release.sh publishes it as "v<number>". For a test: -PversionCode=5
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: commits()
+        versionName = versionCode.toString()
         ndk { abiFilters += "arm64-v8a" } // the telephone library is large, and all our devices are this kind
     }
     // The default layouts are the very files in /config, so there is only one copy of them.

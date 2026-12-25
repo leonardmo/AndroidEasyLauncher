@@ -186,6 +186,29 @@ fun SettingsScreen() {
         TextButton({ if (sure) Config.reset(); sure = !sure }) {
             Small(if (sure) "Wirklich alles auf den Grundzustand setzen?" else "Auf den Grundzustand zurücksetzen …")
         }
+
+        Section("${13 + shift}. Neue Version")
+        NewVersion()
+    }
+}
+
+/** A new version from GitHub, without a cable: see [Update]. */
+@Composable
+private fun NewVersion() {
+    val context = LocalContext.current
+    val allowed = remember(Device.visits) { Update.allowed(context) }
+    Small("Installiert ist Version ${remember { Update.version(context) }}.")
+    if (!allowed) {
+        Small("✗  Die App darf noch keine Apps installieren.")
+        TextButton({
+            Apps.start(context, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+        }) { Small("Erlauben") }
+    }
+    Update.state?.let { Small(it) }
+    if (Update.busy) Circle(28.dp)
+    else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton({ Update.check(context) }) { Small("Nach neuer Version suchen") }
+        Update.found?.let { TextButton({ Update.install(context) }) { Small("Version ${it.code} installieren") } }
     }
 }
 

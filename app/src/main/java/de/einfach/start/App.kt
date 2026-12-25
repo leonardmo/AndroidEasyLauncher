@@ -36,6 +36,7 @@ class App : Application() {
         started = true
         part("Einstellungen") { Config.init(this) }
         part("Fernhilfe") { RemoteHelp.connect(this) }
+        part("Neue Version") { Update.after(this) }
         if (Safe.on) return
         part("Assistent") { Ai.init(this) }
         part("Werbeblocker") { Ads.init(this) }

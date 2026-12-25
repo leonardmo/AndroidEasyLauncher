@@ -22,6 +22,10 @@ on shell appops set $APP PROJECT_MEDIA allow
 # Lets the hotspot button switch the hotspot (Android 12 to 15): Android hides that one call from normal
 # apps, so exactly this class is exempted. Survives restarts, not a factory reset.
 on shell appops set $APP WRITE_SETTINGS allow
+# A new version without a cable (scripts/release.sh, helper settings > "Neue Version"): the app may install its own
+# update, and may switch its bar on again afterwards.
+on shell appops set $APP REQUEST_INSTALL_PACKAGES allow
+on shell pm grant $APP android.permission.WRITE_SECURE_SETTINGS
 SDK=$(on shell getprop ro.build.version.sdk | tr -d '\r')
 if [ "$SDK" -le 35 ] && on shell pm list features | grep -q android.hardware.telephony; then
   OLD=$(on shell settings get global hidden_api_blacklist_exemptions | tr -d '\r')

@@ -115,5 +115,8 @@ fun SafePage() {
         Spacer(Modifier.height(10.dp))
         if (there(RemoteHelp.HOST)) BigButton("Fernhilfe", wide, R.drawable.ic_remote) { Apps.launch(context, RemoteHelp.HOST) }
         BigButton("Einstellungen", wide) { Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }
+        // For the helper: a repaired version may be the only way out of this page.
+        BigButton("Neue Version", wide, enabled = !Update.busy, note = Update.state) { Update.check(context, then = true) }
+        if (Update.busy) Circle(28.dp)
     }
 }

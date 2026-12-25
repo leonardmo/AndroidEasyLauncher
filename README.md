@@ -45,7 +45,11 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 the tablet to it; after that it reconnects by itself.
 **Tablet:** pair the hearing aid once in Android's Bluetooth settings.
 For the landline: helper settings > "10. Festnetz", number and login from Telekom's page on SIP clients.
-For the assistant: a key of openrouter.ai, helper settings > "8. Sprechen" or `scripts/config.sh key <serial>`.
+For the assistant: a key of openrouter.ai, helper settings > "9. Sprechen" or `scripts/config.sh key <serial>`.
+
+**Later, without a cable:** `scripts/release.sh` publishes what is on `main` as a release here on GitHub. On the device (over
+TeamViewer, for example): helper settings > "Neue Version" > "Nach neuer Version suchen", then install. It has to be built on the
+computer that installed the app, as Android only accepts an update signed with the same key.
 
 ## Good to know
 

@@ -397,7 +397,8 @@ private fun MessageList(modifier: Modifier) {
     val context = LocalContext.current
     val list = Notices.visible
     var first by remember { mutableIntStateOf(0) }
-    Column(modifier) {
+    // One surface with its label, as high as the tiles beside it; the messages on it are lighter.
+    Column(modifier.panel(28.dp, Frame).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
         Text(
             if (list.isEmpty()) "Nachrichten" else "Nachrichten (${list.size} neu)",
             color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
@@ -405,10 +406,7 @@ private fun MessageList(modifier: Modifier) {
         )
         if (list.isEmpty()) {
             val allowed = remember(Device.visits) { Notices.allowed(context) }
-            Box(
-                Modifier.fillMaxSize().panel(28.dp).padding(20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
                 Text(
                     if (allowed) "Keine neuen Nachrichten" else "Nachrichten sind noch nicht eingerichtet.\nBitte einen Helfer fragen.",
                     color = Soft, fontSize = 25.sp, lineHeight = 33.sp, textAlign = TextAlign.Center,
@@ -442,7 +440,7 @@ private fun MessageList(modifier: Modifier) {
 @Composable
 private fun MessageCard(n: Notice, height: Dp, onClick: () -> Unit) {
     val context = LocalContext.current
-    Card(Modifier.fillMaxWidth().height(height), if (n.isCall) Green else null, onClick = onClick) {
+    PanelButton(onClick, Modifier.fillMaxWidth().height(height), fill = if (n.isCall) pale(Green) else Paper) {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             // The face first; the small logo says which app it came with.
             Box(Modifier.size(68.dp)) {

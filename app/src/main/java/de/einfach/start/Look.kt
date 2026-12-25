@@ -61,6 +61,7 @@ val Ink = Color(0xFF1A1C22)
 val Soft = Color(0xFF44474F)
 val Paper = Color(0xFFF8F9FE)
 val Surface = Color(0xFFE3E7F0)
+val Frame = Color(0xFFD9DEE8) // holds several things together; what lies on it is [Paper]
 
 // What a button's colour means: green = the main thing to do, or "is on"; red = ends or removes something,
 // or is new; blue = everything else.

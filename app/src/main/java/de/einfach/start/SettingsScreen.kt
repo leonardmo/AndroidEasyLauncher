@@ -124,7 +124,12 @@ fun SettingsScreen() {
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 
-        Section("5. Hörgerät und Knopfleiste")
+        Section("5. Internet")
+        Line("Werbung auf Internetseiten blockieren") { Switch(Config.now.adBlocker, Config::saveAdBlocker) }
+        Small("Verlangt eine Seite, dass der Werbeblocker ausgeschaltet wird, geht das hier; er ist dann für alle Seiten aus.")
+        Favourites()
+
+        Section("6. Hörgerät und Knopfleiste")
         if ("hearing" in Config.now.bar) {
             Small("Hörgerät trennen, wenn der Bildschirm so lange aus ist:")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,14 +142,14 @@ fun SettingsScreen() {
         Line("Knopfleiste in anderen Apps anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
         Line("Start-Knopf am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
 
-        Section("6. Anruf üben")
+        Section("7. Anruf üben")
         Small("Zeigt den Anruf-Bildschirm, ohne dass jemand angerufen wird. Bei 10 Sekunden bleibt Zeit, den Bildschirm auszuschalten.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Calls.practice(context, 0) }) { Small("Probeanruf jetzt") }
             TextButton({ Calls.practice(context, 10) }) { Small("Probeanruf in 10 Sekunden") }
         }
 
-        Section("7. Fernhilfe mit TeamViewer")
+        Section("8. Fernhilfe mit TeamViewer")
         Small(
             when {
                 !RemoteHelp.installed(context) -> "TeamViewer Host ist nicht installiert."
@@ -154,16 +159,16 @@ fun SettingsScreen() {
         )
         TextButton({ if (!Apps.launch(context, RemoteHelp.HOST)) Nav.go(Screen.Missing(RemoteHelp.HOST)) }) { Small("TeamViewer Host öffnen") }
 
-        Section("8. Sprechen")
+        Section("9. Sprechen")
         AssistantKey()
 
         val shift = if (Config.now.landline && !Phone.cellular(context)) 1 else 0
         if (shift == 1) {
-            Section("9. Festnetz")
+            Section("10. Festnetz")
             LandlineLogin { ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
         }
 
-        Section("${9 + shift}. Android")
+        Section("${10 + shift}. Android")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }) { Small("Android-Einstellungen") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Small("Hörgerät koppeln (Bluetooth)") }
@@ -171,10 +176,10 @@ fun SettingsScreen() {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
         }
 
-        Section("${10 + shift}. Wenn etwas nicht geht")
+        Section("${11 + shift}. Wenn etwas nicht geht")
         Helper()
 
-        Section("${11 + shift}. Konfigurationsdatei")
+        Section("${12 + shift}. Konfigurationsdatei")
         Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
         Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
         var sure by remember { mutableStateOf(false) }
@@ -214,6 +219,44 @@ private fun Helper() {
         TextButton({ scope.launch { Report.shareDiary(context) } }) { Small("Protokoll senden …") }
     }
     lines?.asReversed()?.forEach { Text(it, fontSize = 15.sp) }
+}
+
+/** Her websites on the page "Internet". The star on a website changes the same list. */
+@Composable
+private fun Favourites() {
+    val sites = Config.now.websites
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Website?>(null) }
+    val url = Internet.website(address)
+    fun done() { name = ""; address = ""; editing = null }
+    Small("Kacheln auf der Seite „Internet“ (${sites.size}). Sechs passen auf eine Seite. „Favorit“ auf einer Internetseite ändert dieselbe Liste.")
+    sites.forEachIndexed { i, s ->
+        Line("${i + 1}. ${s.name}" + if (narrow()) "" else "  (${Internet.host(s.url)})") {
+            TextButton({ Config.saveWebsites(sites.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) { Small("Nach vorn") }
+            TextButton({ editing = s; name = s.name; address = s.url }) { Small("Ändern") }
+            TextButton({ Config.saveWebsites(sites - s); if (editing == s) done() }) { Small("Entfernen") }
+        }
+    }
+    val nameField = @Composable { m: Modifier -> OutlinedTextField(name, { name = it }, m, singleLine = true, label = { Text("Name") }) }
+    val addressField = @Composable { m: Modifier -> OutlinedTextField(address, { address = it }, m, singleLine = true, label = { Text("Adresse, z. B. wetter.de") }) }
+    val save = @Composable {
+        TextButton({
+            val new = Website(name.trim().ifEmpty { Internet.host(url!!) }, url!!)
+            Config.saveWebsites(if (editing in sites) sites.map { if (it == editing) new else it } else sites.filter { !Internet.same(it.url, new.url) } + new)
+            done()
+        }, enabled = url != null) { Small(if (editing == null) "Hinzufügen" else "Speichern") }
+    }
+    if (narrow()) {
+        nameField(Modifier.fillMaxWidth())
+        addressField(Modifier.fillMaxWidth())
+        save()
+    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        nameField(Modifier.weight(1f))
+        addressField(Modifier.weight(1.5f))
+        save()
+    }
+    if (address.isNotBlank() && url == null) Small("Das ist keine Internetadresse.")
 }
 
 /** The key itself is never shown again. */

@@ -30,6 +30,7 @@ class App : Application() {
         started = true
         Config.init(this)
         Ai.init(this)
+        Ads.init(this)
         Sound.init(this)
         Device.init(this)
         Weather.init(this)

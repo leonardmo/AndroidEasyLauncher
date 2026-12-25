@@ -8,11 +8,14 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -24,6 +27,7 @@ object Aloud {
 
     var state by mutableStateOf(State.Off); private set
 
+    private val END = ByteArray(0)
     private val main = Handler(Looper.getMainLooper())
     private var round: Round? = null
     private var voice: Voice? = null
@@ -87,34 +91,51 @@ object Aloud {
         val format = AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
         val size = maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), rate)
         val track = AudioTrack.Builder().setAudioAttributes(use).setAudioFormat(format).setBufferSizeInBytes(size).build()
+        // Fetched faster than it is spoken: a server need not wait for us, and does not hang up in the middle.
+        val parts = LinkedBlockingQueue<ByteArray>()
+        var broken: Throwable? = null
+        thread(name = "aloud-load") {
+            broken = runCatching {
+                val part = ByteArray(4096)
+                while (!r.over) {
+                    val n = from.read(part)
+                    if (n < 0) break
+                    if (n > 0) parts.put(part.copyOf(n))
+                }
+            }.exceptionOrNull()
+            parts.put(END)
+        }
         val all = ByteArrayOutputStream()
         try {
-            val part = ByteArray(4096)
             var frames = 0
-            var odd = 0 // a sample can be torn apart between two packets
+            fun play(sound: ByteArray, length: Int = sound.size) { frames += maxOf(0, track.write(sound, 0, length)) / 2 }
+            var odd = ByteArray(0) // a sample can be torn apart between two packets
             while (!r.over) {
-                val n = from.read(part, odd, part.size - odd)
-                if (n < 0) break
-                val whole = (odd + n) / 2 * 2
-                if (whole > 0) {
-                    if (frames == 0) {
-                        track.play()
-                        // A hearing aid needs a moment to wake up and would swallow the first word.
-                        frames += track.write(ByteArray(rate / 3 * 2), 0, rate / 3 * 2) / 2
-                        main.post { if (round === r) state = State.Speaking }
-                    }
-                    all.write(part, 0, whole)
-                    frames += maxOf(0, track.write(part, 0, whole)) / 2
+                val part = odd + (parts.poll(200, TimeUnit.MILLISECONDS) ?: continue)
+                if (part.size == odd.size) break // END
+                val whole = part.size / 2 * 2
+                odd = part.copyOfRange(whole, part.size)
+                if (whole == 0) continue
+                if (frames == 0) {
+                    track.play()
+                    // A hearing aid needs a moment to wake up and would swallow the first word.
+                    play(ByteArray(rate / 3 * 2))
+                    main.post { if (round === r) state = State.Speaking }
                 }
-                odd = odd + n - whole
-                if (odd == 1) part[0] = part[whole]
+                all.write(part, 0, whole)
+                play(part, whole)
             }
-            check(r.over || all.size() > 0) { "no sound" }
             if (r.over) return
-            kept = Kept(r.text, rate, all.toByteArray())
-            track.stop() // plays what is left
-            val end = System.currentTimeMillis() + size * 1000L / 2 / rate + 1500
-            while (!r.over && track.playbackHeadPosition in 1 until frames && System.currentTimeMillis() < end) Thread.sleep(40)
+            broken?.let { if (all.size() == 0) throw it else Diary.note("Vorlesen", "MITTENDRIN ABGEBROCHEN", it) }
+            check(all.size() > 0) { "no sound" }
+            if (broken == null) kept = Kept(r.text, rate, all.toByteArray())
+            // The last word: silence pushes it out of the buffer, and on the way to a hearing aid it needs a moment more.
+            // Not track.stop(): after that the position reads 0, and nobody knows when the end was heard.
+            val heard = frames + rate * 6 / 10
+            val end = System.currentTimeMillis() + size * 1000L / 2 / rate + 3000
+            play(ByteArray(rate * 2))
+            while (!r.over && track.playbackHeadPosition < heard && System.currentTimeMillis() < end) Thread.sleep(40)
+            Log.i("Aloud", "spoken ${heard - rate * 6 / 10}, played ${track.playbackHeadPosition} of $frames frames")
         } finally {
             runCatching { track.pause(); track.flush() }
             track.release()

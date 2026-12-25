@@ -233,8 +233,12 @@ object Ai {
 
     /** Text as sound, 16 bit mono; [play] gets the rate and the stream while it still arrives. Blocking, and throws if there is none. */
     fun speak(text: String, model: String, voice: String, play: (Int, InputStream) -> Unit) = open(
-        "/audio/speech", JSONObject().put("model", model).put("input", text).put("voice", voice).put("response_format", "pcm").toString(), 20_000,
+        "/audio/speech", JSONObject().put("model", model).put("input", text).put("voice", voice).put("response_format", "pcm").put("provider", german).toString(), 20_000,
     ) { c -> play(Regex("rate=(\\d+)").find(c.contentType.orEmpty())?.groupValues?.get(1)?.toInt() ?: 24_000, c.inputStream) }
+
+    /** Together reads German like an American, whatever language it is told (compared in December 2026). DeepInfra is told, or it guesses. */
+    private val german get() = JSONObject().put("ignore", JSONArray().put("together"))
+        .put("options", JSONObject().put("deepinfra", JSONObject().put("language", "German")))
 
     /** Only providers that keep nothing for training. */
     private val careful get() = JSONObject().put("data_collection", "deny").put("require_parameters", true)

@@ -65,6 +65,7 @@ object Config {
     fun savePeople(names: List<String>) = change("callPeople", JSONArray(names))
     fun saveWebsites(sites: List<Website>) =
         change("websites", JSONArray(sites.map { JSONObject().put("name", it.name).put("url", it.url) }))
+    fun saveAdBlocker(on: Boolean) = change("adBlocker", on)
     fun saveHearingAidOff(minutes: Int) = change("hearingAidOffMinutes", minutes)
     fun saveHelper(name: String?) = change("helper", name ?: JSONObject.NULL)
     fun saveBarInApps(on: Boolean) = change("barInApps", on)

@@ -19,6 +19,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
 | `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
+| `Ads.kt`, `assets/ads/` | The ad blocker of the browser: what is not loaded and what is hidden (lists made by `scripts/dev/ads/build.py`; run it again now and then) |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |
 | `Agent.kt`, `Tools.kt` | The assistant: a language model that works with a list of tools until the wish is fulfilled; the list itself and its instructions |
 | `Assistant.kt`, `Conversation.kt`, `AssistantScreen.kt` | "Sprechen": rules for the usual sentences (no model needed), connection to OpenRouter; one conversation; its page with answer and proposals, confirmation pages |
@@ -91,6 +92,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or
   TeamViewer shows the screen, and must never carry calls or "Zuhören". `adb logcat -s Both` shows what it does.
+- The assistant speaks German like a German only over DeepInfra; Together, the other provider of the same voice, sounds American even when told the
+  language (`Ai.speak`). `Aloud` pushes the last word out with silence and waits for it: never `AudioTrack.stop()`, after it the position reads 0.
 - `Dictation` records with the built-in microphone only (a hearing aid would change to its telephone channel). Recordings are never kept or
   written to the diary, and what the keyboard learned (`no_backup/said.json`) never leaves the device. Test without key and voice:
   `scripts/dev/fake-openrouter.py <emulator> "sentence"` or `--fail`.

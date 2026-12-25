@@ -42,6 +42,8 @@ data class Layout(
     val shows: List<Show> = emptyList(),
     val stations: List<Station> = emptyList(),
     val websites: List<Website> = emptyList(),
+    /** Websites come without advertising, as far as [Ads] knows it. */
+    val adBlocker: Boolean = true,
     val snoozeMinutes: Int = 10,
     val radioMinutes: Int = 3,
     /** Not used for this long, the hearing aid is let go. 0: never. */
@@ -104,6 +106,7 @@ fun parseLayout(o: JSONObject): Layout {
         websites = o.objects("websites").map { w ->
             Website(w.getString("name"), w.getString("url").also { require(it.startsWith("https://")) { "Internetseite muss mit https:// anfangen: $it" } })
         },
+        adBlocker = o.optBoolean("adBlocker", true),
         snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
         radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),
         hearingAidOffMinutes = o.optInt("hearingAidOffMinutes", 60).coerceIn(0, 1440),

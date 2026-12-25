@@ -22,6 +22,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -29,10 +30,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 
 /** A page with only its text and pictures, as Mozilla's Readability finds them. */
@@ -229,6 +232,20 @@ fun browser(context: Context, zoom: Int, watcher: Watcher) = WebView(context).ap
         override fun onJsBeforeUnload(v: WebView, url: String, text: String, r: JsResult): Boolean { r.confirm(); return true }
     }
     webViewClient = object : WebViewClient() {
+        @Volatile private var page = ""
+        // Not on the main thread: may wait for the lists.
+        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+            if (r.isForMainFrame) page = r.url.host.orEmpty()
+            else if (Config.now.adBlocker && (Ads.disguised(r.url.path.orEmpty(), r.requestHeaders["Accept"].orEmpty()) || Ads.now.blocks(r.url.toString(), page))) return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+            return null
+        }
+        /** More than once per page, as nobody knows which call finds the new page already there. */
+        private fun clean(v: WebView, url: String?) {
+            if (!Config.now.adBlocker) return
+            thread(name = "ads") { Ads.script(Internet.host(url.orEmpty())).let { s -> v.post { if (v.url == url) v.evaluateJavascript(s, null) } } }
+        }
+        override fun onPageCommitVisible(v: WebView, url: String?) = clean(v, url)
+        override fun onPageFinished(v: WebView, url: String?) = clean(v, url)
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame) return false
             when (r.url.scheme) {
@@ -238,7 +255,11 @@ fun browser(context: Context, zoom: Int, watcher: Watcher) = WebView(context).ap
             }
             return true
         }
-        override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) = watcher.started(url)
+        override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
+            page = Uri.parse(url).host.orEmpty()
+            watcher.started(url)
+            clean(v, url)
+        }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) watcher.failed(null) }
         override fun onReceivedSslError(v: WebView, h: SslErrorHandler, e: SslError) {
             h.cancel()

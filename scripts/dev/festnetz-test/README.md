@@ -22,6 +22,6 @@ While signed in it keeps the processor and Wi-Fi awake, which costs battery.
 Without a real line: `fake-exchange.py` next to this file, with an emulator. It prints REFUSED if the app ever
 answers in a way that would stop the other telephones ringing.
 
-For the launcher on the tablet emulator: `"telephone": false` in its config, then sign in under "9. Festnetz".
+For the launcher on the tablet emulator: `"telephone": false` in its config, then sign in under "10. Festnetz".
 
 The SIP library (Linphone) is GPLv3 or commercial.

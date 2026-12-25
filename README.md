@@ -24,7 +24,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed
 - **Internet**: Google and favourite websites in one tap. Articles open as one large column of text, without advertising, and can be read
-  aloud; "Original" shows the website itself. Websites fill the screen and are scrolled with the finger. No downloads, a warning before passwords and payments
+  aloud; "Original" shows the website itself. Websites fill the screen and are scrolled with the finger. Advertising is blocked (EasyList). No downloads, a warning before passwords and payments
 - **Keyboard** in every app with large words above the keys and "Sprechen"
 - Calls, messages and alarms always wait for one tap on a green button, also when they were spoken
 - Photos, WhatsApp
@@ -44,7 +44,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 **Phone:** to use the hotspot tile, set the hotspot's name and password once (helper settings > "Hotspot: Name und Passwort") and connect
 the tablet to it; after that it reconnects by itself.
 **Tablet:** pair the hearing aid once in Android's Bluetooth settings.
-For the landline: helper settings > "9. Festnetz", number and login from Telekom's page on SIP clients.
+For the landline: helper settings > "10. Festnetz", number and login from Telekom's page on SIP clients.
 For the assistant: a key of openrouter.ai, helper settings > "8. Sprechen" or `scripts/config.sh key <serial>`.
 
 ## Good to know
@@ -96,4 +96,5 @@ commit and push is then checked for keys, serials, addresses and the names in yo
 
 GPLv3, see [LICENSE](LICENSE); the telephone library (Linphone) requires it. Parts by others keep their own licences:
 RNNoise (BSD), Mozilla Readability (Apache 2.0), the word list (CC BY-SA 4.0, `app/src/main/assets/words/LICENSE.md`),
+the lists of the ad blocker (EasyList, GPLv3 or CC BY-SA 3.0, `app/src/main/assets/ads/LICENSE.md`),
 Open Sans (SIL OFL, `docs/font-license.txt`).

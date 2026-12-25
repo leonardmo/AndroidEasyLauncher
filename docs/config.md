@@ -51,10 +51,11 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
 | `tvChannels` | `[{ "name", "stream", "app", "page" }]`; app and page are the fallback |
 | `tvShows` | Programmes on the TV page: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |
-| `websites` | Favourites on the page "Internet": `[{ "name", "url" }]`, only `https://`. The button "Favorit" on a website changes this list |
+| `websites` | Favourites on the page "Internet": `[{ "name", "url" }]`, only `https://`. The button "Favorit" on a website changes this list, and so do the helper settings, 5. Internet |
+| `adBlocker` | Websites come without advertising (default: on). Some refuse to be read that way; then switch it off here or in the helper settings, 5. Internet |
 | `callPeople` | The favourites on the page "Anrufen", in this order, for example `["Erika", "Max Muster"]`: a first name or the full name as in Contacts or WhatsApp. The button "Favorit" on a person's page changes this list. `[]`: none. Not set (default): the contacts with a star |
 | `telephone` | `false`: call over WhatsApp even if the device could telephone (a tablet with a SIM card, or the tablet emulator) |
-| `landline` | A device without a SIM card telephones over the landline (tablet default: on). Does nothing until number and login are entered in the helper settings, 9. Festnetz; they are not in this file |
+| `landline` | A device without a SIM card telephones over the landline (tablet default: on). Does nothing until number and login are entered in the helper settings, 10. Festnetz; they are not in this file |
 | `assistantModel` | Language model at openrouter.ai for the assistant ("Sprechen"); it must be able to use tools. It also does the research on the internet. The key is not in this file: helper settings, or `scripts/config.sh key <serial>` |
 | `voiceModel` | Transcription model at openrouter.ai that turns what was said into text, everywhere there is "Sprechen". Without a key or internet Android's own recognition listens |
 | `speechModel`, `speechVoice` | Speech model at openrouter.ai and the voice of it that the assistant answers with (default: Qwen3 TTS, "serena"; a male one: `mistralai/voxtral-mini-tts-3-1` with `voice_3150`). It must deliver `pcm`. If it cannot be reached, Android's voice reads |

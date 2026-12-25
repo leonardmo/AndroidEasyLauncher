@@ -1,14 +1,13 @@
 # Video-Test
 
-A small separate app for one question: how good is a video call of our own, over [LiveKit](https://livekit.io), with the caller in the
-hearing aid and the microphone of the tablet? The same app runs on both devices. It does not touch the launcher.
+A small separate app for one question: how good is a video call of our own, over [LiveKit](https://livekit.io), with the sound where
+we want it? It is the tablet's side; the other side is the page behind a personal link. It does not touch the launcher.
 
-1. Make a project at cloud.livekit.io and an API key. Put `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` into a file
-   **outside** the repository: `../EinfachStart-private/livekit.env`, or wherever `EINFACH_LIVEKIT` points to.
-2. `scripts/dev/video-test/install.sh <serial> <serial>`
-3. `node scripts/dev/video-test/call.mjs <serial> tablet` and `… <serial> caller`: gives each device access to one room for a day.
-   The API key stays on the computer. Cables are not needed any more after this.
-4. "Verbinden" on both.
+1. Set up the doorbell: `server/README.md`.
+2. `scripts/dev/video-test/install.sh <serial>`
+3. `node scripts/dev/video-test/call.mjs <serial>` gives the app the tablet's key and opens it: "Bereit, wartet auf einen Anruf".
+   The cable is not needed any more after this. The app must stay open.
+4. Open a personal link on a phone and tap "Anrufen"; on the tablet "Annehmen".
 
 | Button | Sound | Microphone, echo |
 | --- | --- | --- |
@@ -19,7 +18,6 @@ hearing aid and the microphone of the tablet? The same app runs on both devices.
 Changing the way connects anew. The page shows what is measured, not what was asked for; the same lines are in `adb logcat -s VideoTest`.
 On Samsung only the driver's log tells which microphone is really used: `adb logcat | grep audio_hw_route` (see `AGENTS.md`).
 
-`call.mjs … --tone` sends a test tone instead of the microphone. Not on both sides at once: each would remove the other's tone as echo.
-Two emulators with cameras are too much for most computers; a browser with a made-up camera as the other side is lighter.
+`call.mjs … --tone` sends a test tone instead of the microphone. Not while the other side sends one too: each would remove the other's as echo.
 
 Sound and picture are encrypted from device to device (`e2eeOptions`); the server only passes them on.

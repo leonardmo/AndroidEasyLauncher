@@ -145,6 +145,8 @@ class Call(private val c: Context, private val way: Way, private val tone: Boole
         audio.mode = AudioManager.MODE_NORMAL
     }
 
+    val alone get() = room?.remoteParticipants?.isEmpty() ?: true
+
     /** What really happens, measured, not what was asked for. */
     suspend fun facts(): String {
         val room = room ?: return ""

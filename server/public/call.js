@@ -69,7 +69,8 @@ function makeRoom() {
   r.on(RoomEvent.TrackSubscribed, t => { t.kind === 'video' ? t.attach($('other')) : document.body.append(t.attach()); if (t.kind === 'video') say('') })
   r.on(RoomEvent.TrackUnsubscribed, t => t.detach().forEach(e => { if (e !== $('other')) e.remove() }))
   r.on(RoomEvent.ParticipantConnected, () => say(''))
-  r.on(RoomEvent.ParticipantDisconnected, () => finish(MESSAGES.ended))
+  // Hanging up comes over the doorbell. Without that she only lost the connection for a moment.
+  r.on(RoomEvent.ParticipantDisconnected, () => { say('Einen Moment …'); setTimeout(() => { if (r === room && !r.remoteParticipants.size) finish(MESSAGES.lost) }, 15_000) })
   r.on(RoomEvent.Reconnecting, () => say('Verbindung wird wiederhergestellt …'))
   r.on(RoomEvent.Reconnected, () => say(''))
   r.on(RoomEvent.EncryptionError, e => console.error('encryption', e))

@@ -124,11 +124,12 @@ fun SettingsScreen() {
         }
         Small("Weitere Apps erscheinen hier, sobald sie zum ersten Mal eine Nachricht geschickt haben.")
 
-        Section("5. Internet und Fernsehen")
+        Section("5. Internet, Fernsehen und Fotos")
         Line("Werbung auf Internetseiten blockieren") { Switch(Config.now.adBlocker, Config::saveAdBlocker) }
         Small("Verlangt eine Seite, dass der Werbeblocker ausgeschaltet wird, geht das hier; er ist dann für alle Seiten aus.")
         Favourites()
         Channels()
+        PhotoFolders()
 
         Section("6. Hörgerät und Knopfleiste")
         if ("hearing" in Config.now.bar) {
@@ -304,6 +305,31 @@ private fun Channels() {
     if (adding && chosen.size < MAX_CHANNELS) Config.now.allChannels.filter { c -> chosen.none { it.name == c.name } }.forEach { c ->
         Line(c.name) { TextButton({ Config.saveChannels(chosen + c) }) { Small("Hinzufügen") } }
     }
+}
+
+/** The folders on the page "Fotos". More of them are copied to the device with a cable or Quick Share and chosen here. */
+@Composable
+private fun PhotoFolders() {
+    val context = LocalContext.current
+    val chosen = Config.now.photoFolders
+    var adding by remember { mutableStateOf(false) }
+    val all by produceState<List<Photo>?>(null, Device.visits) { value = withContext(Dispatchers.IO) { Photos.load(context).orEmpty() } }
+    val there = remember(all) { all?.let(Photos::folders) }
+    fun missing(f: String) = there != null && there.orEmpty().none { it.equals(f, ignoreCase = true) }
+    Small("Ordner auf der Seite „Fotos“ (${chosen.size}), mit allem, was darin liegt. Ein einziger öffnet sich sofort. Ist keiner da, zeigt die Seite alle Fotos.")
+    chosen.forEachIndexed { i, f ->
+        Line("${i + 1}. $f" + if (missing(f)) "  (hier nicht vorhanden)" else "") {
+            TextButton({ Config.savePhotoFolders(chosen.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) { Small("Nach vorn") }
+            TextButton({ Config.savePhotoFolders(chosen - f) }) { Small("Entfernen") }
+        }
+    }
+    TextButton({ adding = !adding }) { Small(if (adding) "Liste schließen" else "Ordner hinzufügen …") }
+    if (!adding) return
+    // What lies in a chosen folder is shown already.
+    val more = there?.filter { f -> chosen.none { f.equals(it, ignoreCase = true) || f.startsWith("$it/", ignoreCase = true) } }
+    if (more == null) Circle(28.dp)
+    else if (more.isEmpty()) Small("Es gibt keinen weiteren Ordner mit Fotos.")
+    more?.forEach { f -> Line(f) { TextButton({ Config.savePhotoFolders(chosen + f) }) { Small("Hinzufügen") } } }
 }
 
 /** The key itself is never shown again. */

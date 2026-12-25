@@ -35,6 +35,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -295,9 +296,12 @@ fun Waiting(text: String? = null, modifier: Modifier = Modifier, ink: Color = In
     }
 }
 
-/** A grid that never scrolls: more entries mean more pages, turned with two labelled buttons. */
+/**
+ * A grid that never scrolls: more entries mean more pages, turned with two labelled buttons.
+ * [at]: an entry on the page that is shown, for whoever has to find the same page again.
+ */
 @Composable
-fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, phoneRows: Int = 3, cell: @Composable (T, Modifier) -> Unit) {
+fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, phoneRows: Int = 3, at: MutableIntState = rememberSaveable { mutableIntStateOf(0) }, cell: @Composable (T, Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         val phone = narrow()
@@ -305,8 +309,7 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, p
         val lines = if (phone) phoneRows else if (landscape) rows else rows + 1
         val size = columns * lines
         val pages = ((items.size + size - 1) / size).coerceAtLeast(1)
-        var page by rememberSaveable { mutableIntStateOf(0) }
-        val shown = page.coerceIn(0, pages - 1)
+        val shown = (at.intValue / size).coerceIn(0, pages - 1)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val content = items.drop(shown * size).take(size)
             for (r in 0 until lines) {
@@ -320,7 +323,7 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, p
             }
             if (pages > 1) {
                 PageButtons(if (phone) "Vorige" else "Vorherige Seite", if (phone) "Nächste" else "Nächste Seite", (if (phone) "" else "Seite ") + "${shown + 1} von $pages",
-                    shown > 0, shown < pages - 1, { page = shown - 1 }, { page = shown + 1 })
+                    shown > 0, shown < pages - 1, { at.intValue = (shown - 1) * size }, { at.intValue = (shown + 1) * size })
             }
         }
     }

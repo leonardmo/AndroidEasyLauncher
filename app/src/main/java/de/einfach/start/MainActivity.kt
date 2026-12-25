@@ -54,7 +54,8 @@ sealed interface Screen {
     data class AlarmEdit(val alarm: Alarm, val step: AlarmStep) : Screen
     data class OnePerson(val person: Person) : Screen
     data object Weather : Screen
-    data object Photos : Screen
+    /** [album] is null for the first page. Remembers which entry stands first, so that "Zurück" from a photo leads to the same place. */
+    class Photos(val album: Album? = null) : Screen { val at = mutableIntStateOf(0) }
     data object Tv : Screen
     data class Live(val channel: Int) : Screen
     /** Remembers day and time, so that "Zurück" from a film leads to the same place. */
@@ -74,7 +75,7 @@ sealed interface Screen {
     data class Search(val where: Where, val text: String = "") : Screen
     data class Internet(val text: String = "") : Screen
     data class Web(val url: String) : Screen
-    data class OnePhoto(val index: Int) : Screen
+    class OnePhoto(val album: Album, first: Int, val from: Photos) : Screen { var index by mutableIntStateOf(first) }
     data object AllApps : Screen
     data class Missing(val id: String) : Screen
     data object Settings : Screen
@@ -88,8 +89,11 @@ object Nav {
     /** Television and films fill the whole screen and bring their own bar. */
     val full get() = current is Screen.Live || current is Screen.OneFilm
 
+    /** A photo as well, but it is not always wide, so the device may be held as she likes. */
+    val dark get() = full || current is Screen.OnePhoto
+
     /** A website needs all the room as well, but keeps clock and battery. */
-    val ownBar get() = full || current is Screen.Web
+    val ownBar get() = dark || current is Screen.Web
 
     /** When the page changed last, see [PanelButton]. */
     var changed = 0L; private set
@@ -130,7 +134,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LaunchedEffect(BarService.instance) { hideSystemBar() }
             LaunchedEffect(Config.now.landline, Config.now.telephone) { Landline.apply() }
-            LaunchedEffect(Nav.full) { fillScreen(Nav.full) }
+            LaunchedEffect(Nav.dark, Nav.full) { fillScreen(Nav.dark, wide = Nav.full) }
             LaunchedEffect(Unit) {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
@@ -162,8 +166,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Films are wide, so the phone turns its picture too, even if turning is switched off. */
-    private fun fillScreen(on: Boolean) {
-        requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private fun fillScreen(on: Boolean, wide: Boolean) {
+        requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         window.insetsController?.apply {
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (on) hide(SystemInsets.Type.systemBars()) else show(SystemInsets.Type.systemBars())
@@ -213,8 +217,8 @@ private fun StartApp() {
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0 ||
             Keyboard.connected && BarService.instance != null && WindowInsets.areNavigationBarsVisible
         LaunchedEffect(typing) { BarService.typing = typing }
-        Column(Modifier.fillMaxSize().then(if (Nav.full) Modifier.background(Color.Black) else Modifier.backdrop()).safeDrawingPadding()) {
-            Box(Modifier.weight(1f).padding(horizontal = if (Nav.current is Screen.Web) 0.dp else if (Nav.full) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.current is Screen.Web) 0.dp else if (Nav.full) 4.dp else if (narrow()) 8.dp else 12.dp)) {
+        Column(Modifier.fillMaxSize().then(if (Nav.dark) Modifier.background(Color.Black) else Modifier.backdrop()).safeDrawingPadding()) {
+            Box(Modifier.weight(1f).padding(horizontal = if (Nav.current is Screen.Web) 0.dp else if (Nav.dark) 4.dp else if (narrow()) 12.dp else 20.dp, vertical = if (Nav.current is Screen.Web) 0.dp else if (Nav.dark) 4.dp else if (narrow()) 8.dp else 12.dp)) {
                 val screen = Nav.current
                 key(screen::class) {
                     when (screen) {
@@ -230,7 +234,7 @@ private fun StartApp() {
                         is Screen.AlarmEdit -> AlarmEditScreen(screen.alarm, screen.step)
                         is Screen.OnePerson -> PersonScreen(screen.person)
                         Screen.Weather -> WeatherScreen()
-                        Screen.Photos -> PhotosScreen()
+                        is Screen.Photos -> PhotosScreen(screen)
                         Screen.Tv -> TvScreen()
                         is Screen.Live -> LiveScreen(screen.channel)
                         is Screen.Programme -> ProgrammeScreen(screen)
@@ -245,13 +249,13 @@ private fun StartApp() {
                         is Screen.Search -> SearchScreen(screen.where, screen.text)
                         is Screen.Internet -> InternetScreen(screen.text)
                         is Screen.Web -> WebScreen(screen.url)
-                        is Screen.OnePhoto -> PhotoScreen(screen.index)
+                        is Screen.OnePhoto -> PhotoScreen(screen)
                         Screen.AllApps -> AllAppsScreen()
                         is Screen.Missing -> MissingScreen(screen.id)
                         Screen.Settings -> SettingsScreen()
                     }
                 }
-                if (!Nav.full) VolumeLevel(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth())
+                if (!Nav.dark) VolumeLevel(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth())
             }
             if (!typing && !Nav.ownBar) BottomBar()
         }

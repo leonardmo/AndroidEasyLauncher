@@ -33,6 +33,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Update.kt` | A new version without a cable: the newest release on GitHub (`scripts/release.sh`), fetched and installed from the helper's settings or the page of `Safe` |
 | `Signal.kt` | Whether the phone can telephone at all: airplane mode, SIM card, network; the red sign on the home screen |
 | `Diary.kt`, `Report.kt` | What the app did, a text file a day kept for two weeks; "Problem": picture of the screen and the last lines to the helper over WhatsApp |
+| `Photos.kt`, `PhotoScreens.kt` | "Fotos": the folders of `photoFolders` as albums, whatever lies in them; names with a date, years; one photo on the whole screen |
 | `Weather.kt`, `WeatherScreen.kt` | Forecast from open-meteo.com; its page |
 | `Alarms.kt`, `AlarmService.kt`, `AlarmActivity.kt`, `AlarmScreens.kt` | Alarm clock and radio |
 | `Timer.kt` | The timer: its page and the one that asks. It rings as an alarm (`Alarms.timer`, `Alarms.isTimer`) |

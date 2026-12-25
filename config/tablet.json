@@ -1,6 +1,6 @@
 {
   "device": "tablet",
-  "columns": 5,
+  "columns": 4,
   "messages": "list",
   "landline": true,
   "bar": ["hearing", "speaker", "quieter", "louder", "report", "close", "start", "back"],
@@ -13,6 +13,7 @@
     "@alarm",
     "@assistant",
     "@timer",
+    { "id": "@photos", "wide": true },
     "@all"
   ]
 }

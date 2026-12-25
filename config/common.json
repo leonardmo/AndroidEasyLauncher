@@ -59,6 +59,7 @@
     { "name": "Kochrezepte", "url": "https://www.chefkoch.de/" },
     { "name": "Garten", "url": "https://www.mein-schoener-garten.de/" }
   ],
+  "photoFolders": ["Fotos"],
   "adBlocker": true,
   "messageApps": ["com.whatsapp"],
   "callPeople": null,

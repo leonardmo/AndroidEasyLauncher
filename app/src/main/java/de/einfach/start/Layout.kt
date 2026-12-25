@@ -45,6 +45,8 @@ data class Layout(
     val shows: List<Show> = emptyList(),
     val stations: List<Station> = emptyList(),
     val websites: List<Website> = emptyList(),
+    /** Folders of the shared storage on the page "Fotos", see [Photos]. */
+    val photoFolders: List<String> = emptyList(),
     /** Websites come without advertising, as far as [Ads] knows it. */
     val adBlocker: Boolean = true,
     val snoozeMinutes: Int = 10,
@@ -114,6 +116,7 @@ fun parseLayout(o: JSONObject): Layout {
         websites = o.objects("websites").map { w ->
             Website(w.getString("name"), w.getString("url").also { require(it.startsWith("https://")) { "Internetseite muss mit https:// anfangen: $it" } })
         },
+        photoFolders = o.optJSONArray("photoFolders")?.items()?.map { (it as String).trim().trim('/') }?.filter { it.isNotEmpty() }?.distinct().orEmpty(),
         adBlocker = o.optBoolean("adBlocker", true),
         snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
         radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),

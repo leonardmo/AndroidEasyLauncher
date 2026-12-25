@@ -36,6 +36,8 @@ class LayoutTest {
         assertEquals(phone.stations, tablet.stations)
         assertTrue(phone.stations.isNotEmpty())
         assertTrue(tablet.shows.first().newest)
+        assertEquals(listOf("Fotos"), tablet.photoFolders)
+        assertEquals(listOf("Bilder/Garten", "Fotos"), layout("phone", """{"photoFolders": ["/Bilder/Garten/", "Fotos", " "]}""").photoFolders)
         assertEquals(5, tablet.websites.size)
         assertTrue(phone.adBlocker && tablet.adBlocker)
         assertFalse(layout("tablet", """{"adBlocker": false}""").adBlocker)
@@ -43,7 +45,7 @@ class LayoutTest {
         assertEquals(setOf(Tiles.WHATSAPP), phone.messageApps)
         assertEquals(phone.messageApps, tablet.messageApps)
         assertEquals(listOf(1, 2, 2, 2), tileRows(phone.tiles, phone.columns).map { it.size })
-        assertEquals(listOf(4, 5), tileRows(tablet.tiles, tablet.columns).map { it.size })
+        assertEquals(listOf(3, 4, 3), tileRows(tablet.tiles, tablet.columns).map { it.size })
     }
 
     @Test fun ownFileWinsAndNullMeansDefault() {

@@ -24,6 +24,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **"Zuhören"**: the tablet as a microphone near whoever speaks, without the noise around, in the hearing aid (music channel, full quality)
 - **Weather**: now and the next days; time, symbol and rain in columns above one temperature line, one tap for another day
 - **WhatsApp chats** as faces: one tap leads straight into the chat
+- **Photos**: any folders on the device as albums with large pictures; names like `2016-12` become "Dezember 2016" and are put together by year; one photo at a time on the whole screen, or all of them one after the other
 - **Television**: the programme of each day as in a printed magazine (the channel plays live, what is over plays from the media library), news and favourite programmes behind "Sendungen", fills the screen with its own bar (sound, pause, skip, back)
   and goes on where she stopped
 - **One search** for people, apps and films, spoken or typed

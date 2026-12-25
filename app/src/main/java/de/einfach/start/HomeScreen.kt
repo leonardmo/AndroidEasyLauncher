@@ -218,7 +218,7 @@ fun openTile(context: Context, id: String) {
         Tiles.TIMER -> Nav.go(Screen.Timer)
         Tiles.ALL -> Nav.go(Screen.AllApps)
         Tiles.WEATHER -> Nav.go(Screen.Weather)
-        Tiles.PHOTOS -> Nav.go(Screen.Photos)
+        Tiles.PHOTOS -> Nav.go(Screen.Photos())
         Tiles.TV -> Nav.go(Screen.Programme())
         Tiles.LISTEN -> Nav.go(Screen.Listen)
         Tiles.FAMILY -> Video.join(context)
@@ -273,10 +273,10 @@ fun tileColor(id: String) = when (id) {
     Tiles.PEOPLE, Tiles.WHATSAPP, Tiles.ASSISTANT -> Green
     Tiles.DIAL, Tiles.ARD, Tiles.INTERNET -> Blue
     Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
-    Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN -> Color(0xFF006A6A)
+    Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN, Tiles.FAMILY -> Color(0xFF006A6A)
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
     Tiles.TIMER -> Color(0xFF5D6300)
-    Tiles.PHOTOS, Tiles.FAMILY -> Color(0xFF9C2F6B)
+    Tiles.PHOTOS -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
     Tiles.SEARCH -> Color(0xFF7A5900)
     else -> Slate

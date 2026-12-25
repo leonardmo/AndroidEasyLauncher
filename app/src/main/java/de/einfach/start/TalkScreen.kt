@@ -82,7 +82,7 @@ fun TalkScreen(talk: Talk) {
                     }
                 }
             }
-            if (talk.problem == null) BottomBar(Config.now.bar.filter { barGroup(it) != 0 })
+            if (talk.problem == null) BottomBar(Config.now.bar.filter { barGroup(it) != 0 }) { true }
         }
         VolumeLevel(Modifier.align(Alignment.TopCenter).padding(16.dp).widthIn(max = 560.dp).fillMaxWidth())
     }

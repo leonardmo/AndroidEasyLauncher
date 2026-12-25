@@ -84,7 +84,7 @@ class BarService : AccessibilityService() {
         addBar()
         // Repaint when sound output or a call changes.
         scope.launch {
-            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Sound.callAloud, Config.now, Phone.inCall, Sound.onHearingAid, Sound.waiting, Both.wanted) }
+            snapshotFlow { listOf(Sound.hearingAidOn, Sound.connected, Sound.callAloud, Config.now, Phone.inCall, Sound.onHearingAid, Sound.waiting, Both.wanted, Nav.current, AlarmService.playing, Aloud.state, Listen.state) }
                 .collect { fill(); update() }
         }
         scope.launch {
@@ -234,6 +234,7 @@ class BarService : AccessibilityService() {
     val covering get() = bar != null && Config.now.barInApps && systemBarVisible
 
     fun update() {
+        if (own != HomeButton.launcherVisible) fill()
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         // Only drawn see-through instead of removed: a removed window would no longer hear about the bar.
         val here = if (HomeButton.launcherVisible) typing else covering
@@ -250,6 +251,9 @@ class BarService : AccessibilityService() {
         HomeButton.refresh(this)
     }
 
+    /** Whether the bar was last filled for a page of ours. */
+    private var own = false
+
     private fun fill() {
         val v = bar ?: return
         v.removeAllViews()
@@ -258,6 +262,7 @@ class BarService : AccessibilityService() {
         val red = 0xFFB3261E.toInt()
         val hangUp = { button(v, "hangup", "Auflegen", R.drawable.ic_hangup, red) { Phone.hangUp(this) } }
         if (Phone.inCall && "close" !in Config.now.bar) hangUp()
+        own = HomeButton.launcherVisible
         Config.now.bar.forEachIndexed { i, name ->
             if (i > 0 && !small && barGroup(name) != barGroup(Config.now.bar[i - 1])) gap(v)
             when (name) {
@@ -271,6 +276,8 @@ class BarService : AccessibilityService() {
                 "quieter" -> button(v, name, "Leiser", R.drawable.ic_quieter, null) { Sound.quieter() }
                 "louder" -> button(v, name, "Lauter", R.drawable.ic_louder, null) { Sound.louder() }
             }
+            // Over a page of ours, while she types, only what the page needs. The places stay.
+            if (own && !barShows(name)) v.getChildAt(v.childCount - 1).visibility = View.INVISIBLE
         }
     }
 

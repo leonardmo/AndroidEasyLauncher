@@ -69,22 +69,21 @@ fun CallMenu(at: Screen.People) {
     val typing = typing()
     if (tab == CallTab.Recent) LaunchedEffect(Unit) { Notices.dismissMissedCalls() }
 
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+    val dial = @Composable { m: Modifier -> BigButton("Nummer", m.height(76.dp), R.drawable.ic_dial, size = if (phone) 17 else 24, above = phone) { Nav.go(Screen.Dial) } }
+    val tabs: List<@Composable (Modifier) -> Unit> = CallTab.entries.map { t ->
+        { m -> Tab(t, t == tab && at.text.isBlank(), m.height(76.dp)) {
+            keyboard?.hide()
+            Nav.replace(Screen.People(t))
+        } }
+    }
+    val beside = beside()
+    val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchField(at.text, "Name", { Nav.replace(at.copy(text = it)) }, Modifier.weight(1f)) { keyboard?.hide() }
-            if (Phone.possible(context)) BigButton(
-                "Nummer", Modifier.width(if (phone) 104.dp else 220.dp).height(76.dp), R.drawable.ic_dial, size = if (phone) 17 else 24, above = phone,
-            ) { Nav.go(Screen.Dial) }
+            if (!beside && Phone.possible(context)) dial(Modifier.width(if (phone) 104.dp else 220.dp))
         }
         // On the phone the keyboard needs this room.
-        if (!(typing && phone)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CallTab.entries.forEach { t ->
-                Tab(t, t == tab && at.text.isBlank(), Modifier.weight(1f)) {
-                    keyboard?.hide()
-                    Nav.replace(Screen.People(t))
-                }
-            }
-        }
+        if (!beside && !(typing && phone)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { tabs.forEach { it(Modifier.weight(1f)) } }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             known ?: return@Box Waiting()
             val open = { p: Person -> Nav.go(Screen.OnePerson(p)) }
@@ -106,13 +105,14 @@ fun CallMenu(at: Screen.People) {
                 else -> key(at.letter) { Names(known.all.filter { at.letter == null || at.letter in it.letters }, letter = at.letter, onClick = open) }
             }
         }
-    }
+    } }
+    if (beside) Sided(if (Phone.possible(context)) tabs + dial else tabs, content = page) else page()
 }
 
 /** Green is where she is. The place of the three never changes. */
 @Composable
 private fun Tab(tab: CallTab, active: Boolean, modifier: Modifier, onClick: () -> Unit) = BigButton(
-    tab.word, modifier.height(76.dp).semantics { selected = active }, tab.icon, if (active) Green else Slate,
+    tab.word, modifier.semantics { selected = active }, tab.icon, if (active) Green else Slate,
     size = if (narrow()) 18 else 26, above = narrow(), onClick = onClick,
 )
 
@@ -236,10 +236,12 @@ fun PersonScreen(p: Person) {
             favourite(Modifier.fillMaxWidth())
         }
     } else Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
+        val left = Config.now.controlsLeft
+        if (left) Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ways() }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             name()
             favourite(Modifier.padding(top = 24.dp).width(260.dp))
         }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ways() }
+        if (!left) Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ways() }
     }
 }

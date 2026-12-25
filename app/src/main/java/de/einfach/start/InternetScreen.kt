@@ -68,18 +68,21 @@ fun InternetScreen(text: String) {
         Nav.go(Screen.Web(Internet.find(text)))
     }
     val field = @Composable { m: Modifier -> SearchField(text, Where.Internet.hint, { Nav.replace(Screen.Internet(it)) }, m, ::search) }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-        if (phone) {
+    val beside = beside()
+    val find: (@Composable (Modifier) -> Unit)? = if (text.isBlank()) null else ({ m ->
+        val site = Internet.website(text) != null
+        BigButton(if (site) "Öffnen" else "Bei Google suchen", m, if (site) R.drawable.ic_globe else R.drawable.ic_search, Green, size = 28, onClick = ::search)
+    })
+    val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        if (beside) field(Modifier.fillMaxWidth())
+        else if (phone) {
             field(Modifier.fillMaxWidth())
             if (!typing()) SpeakButton(Where.Internet, Modifier.fillMaxWidth())
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             field(Modifier.weight(2.4f))
             if (!speakingBelow()) SpeakButton(Where.Internet, Modifier.weight(1f))
         }
-        if (text.isNotBlank()) BigButton(
-            if (Internet.website(text) == null) "Bei Google suchen" else "Öffnen", Modifier.fillMaxWidth(),
-            if (Internet.website(text) == null) R.drawable.ic_search else R.drawable.ic_globe, Green, size = 28, onClick = ::search,
-        )
+        if (find != null) { if (!beside) find(Modifier.fillMaxWidth()) }
         else if (!typing()) PagedGrid(Config.now.websites, 3, 2) { site, m ->
             Card(m, onClick = { Nav.go(Screen.Web(site.url)) }) {
                 Column(Modifier.fillMaxSize().padding(10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -88,7 +91,9 @@ fun InternetScreen(text: String) {
                 }
             }
         }
-    }
+    } }
+    val speak = @Composable { m: Modifier -> SpeakButton(Where.Internet, m) }
+    if (beside) Sided(listOfNotNull(speak.takeIf { !speakingBelow() }, find), content = page) else page()
 }
 
 /** The website's own sign; until it is there, or without one, its first letter. */
@@ -291,10 +296,11 @@ fun WebScreen(start: String) {
         // Always the same call of the website, or turning the device would load it again.
         val side = if (beside && !typing) (if (low) 190.dp else 164.dp) else 0.dp
         val below = if (!beside && !typing) 88.dp else 0.dp
-        website(Modifier.fillMaxSize().padding(end = side, bottom = below))
+        val left = Config.now.controlsLeft
+        website(Modifier.fillMaxSize().padding(start = if (left) side else 0.dp, end = if (left) 0.dp else side, bottom = below))
         if (typing) Unit
         // Wide screens are short of height, so the bar stands at the side, "Zurück" in its usual corner.
-        else if (beside) Column(Modifier.align(Alignment.CenterEnd).width(side).fillMaxHeight().padding(8.dp), Arrangement.SpaceBetween) {
+        else if (beside) Column(Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).width(side).fillMaxHeight().padding(8.dp), Arrangement.SpaceBetween) {
             BarGroup(volume, Modifier.fillMaxWidth())
             Column(verticalArrangement = gap) {
                 tools.chunked(if (low) 2 else 1).forEach { some -> Row(horizontalArrangement = gap) { some.forEach { it(Modifier.weight(1f)) } } }

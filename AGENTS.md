@@ -49,6 +49,11 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   as possible. Rather leave something out and add it when it is asked for, than offer it in advance: no options "just in case", no second way to the
   same thing, no settings on her pages (one good default, changed in the helper settings if at all). A new feature starts with the question what can be left out.
 - Nothing looks chosen before she has chosen it: green is never a preselection. What finishes a page stands apart (`APART`) from what is changed on it.
+- The buttons of a page always stand in the same place: on a wide screen in one column at the side (`Sided`, `Centred`, `Beside`), as wide on every page, those that turn
+  pages at the bottom of it; on the phone and held upright below. Right is the default, the helper settings change it to the left (`controlsLeft`), the bar included.
+  Never a row of buttons under the content of a wide page. Exceptions: watching a film and calls, whose bar has its own arrangement.
+- The bar shows only what the page needs (`barShows`): sound and volume where something sounds, "Alles zu" on the home screen. What is left out leaves its place empty, nothing moves up.
+  "Problem", "Start" and "Zurück" are always there; over other apps the bar is complete.
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press. Two exceptions: a website
   (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take; and holding "Lautsprecher"
   for 3 seconds adds it to the hearing aid (an extra for whoever sits beside her; the button fills up meanwhile).

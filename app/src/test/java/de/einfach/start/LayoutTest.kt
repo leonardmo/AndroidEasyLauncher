@@ -52,6 +52,13 @@ class LayoutTest {
         assertEquals(listOf(3, 4, 3), tileRows(tablet.tiles, tablet.columns).map { it.size })
     }
 
+    @Test fun forTheLeftHandStartAndBackAreOnTheLeft() {
+        assertEquals(listOf("close", "start", "back"), layout("tablet").bar.takeLast(3))
+        val l = layout("tablet", """{"controlsLeft": true, "helper": "Max Muster"}""")
+        assertTrue(l.controlsLeft)
+        assertEquals(listOf("back", "start", "close", "report", "quieter", "louder", "hearing", "speaker"), l.bar)
+    }
+
     @Test fun ownFileWinsAndNullMeansDefault() {
         val l = layout("phone", """{"columns": 3, "bar": null, "tiles": ["@alarm"]}""")
         assertEquals(3, l.columns)

@@ -59,12 +59,14 @@ val TvColor = Color(0xFF6750A4)
 /** "Sendungen", behind the programme: her series, one tap shows the latest episodes, and the search for all others. */
 @Composable
 fun TvScreen() {
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-        SearchButton(Where.Films, Modifier.fillMaxWidth())
+    val beside = beside()
+    val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        if (!beside) SearchButton(Where.Films, Modifier.fillMaxWidth())
         PagedGrid(Config.now.shows, 4, 3, 2, 3) { show, m ->
             PanelButton({ Nav.go(Screen.Films(show)) }, m, fill = pale(TvColor), ink = Ink) { Box(Modifier.padding(10.dp)) { TileLabel(show.name, if (narrow()) 22 else 28, 2, TextAlign.Center) } }
         }
-    }
+    } }
+    if (beside) Sided(listOf { m -> SearchButton(Where.Films, m) }, content = page) else page()
 }
 
 /** The latest episodes of one programme, or straight into the newest one where only that counts (the news). */
@@ -212,10 +214,12 @@ private fun Watching(media: List<@Composable (Modifier) -> Unit>, line: (@Compos
             }
             line?.invoke()
             if (!beside) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                if (sound.isNotEmpty()) BarGroup(sound, Modifier.weight(2.5f))
+                val left = Config.now.controlsLeft
+                val back = @Composable { BarGroup(listOf("back"), Modifier.weight(1.2f)) }
+                val films = @Composable { Row(Modifier.weight(3f), Arrangement.spacedBy(10.dp)) { media.forEach { it(Modifier.weight(1f)) } } }
+                if (left) { back(); films() } else if (sound.isNotEmpty()) BarGroup(sound, Modifier.weight(2.5f))
                 BarGroup(volume, Modifier.weight(1.3f))
-                Row(Modifier.weight(3f), Arrangement.spacedBy(10.dp)) { media.forEach { it(Modifier.weight(1f)) } }
-                BarGroup(listOf("back"), Modifier.weight(1.2f))
+                if (!left) { films(); back() } else if (sound.isNotEmpty()) BarGroup(sound, Modifier.weight(2.5f))
             }
         }
         if (beside) Column(Modifier.width(172.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {

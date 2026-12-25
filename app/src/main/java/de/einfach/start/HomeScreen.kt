@@ -515,7 +515,8 @@ fun AllAppsScreen() {
         val calls = if (Tiles.PEOPLE in there) listOf(Tiles.DIAL, Tiles.RECENT) else emptyList() // both are on that page
         (Apps.pages(context) - there - calls - Tiles.CAMERA - Tiles.HOTSPOT).map { AppInfo(it, Apps.label(context, it)) } + Apps.all(context)
     }
-    Column {
+    val beside = beside()
+    val page = @Composable { Column {
         val phone = narrow()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Title("Alle Apps", Modifier.weight(1f), TextAlign.Start)
@@ -526,8 +527,8 @@ fun AllAppsScreen() {
                 color = Soft, fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
             )
         }
-        SearchButton(Where.Apps, Modifier.padding(bottom = 12.dp).fillMaxWidth())
-        PagedGrid(apps, 6, 3, 2, 4) { app, m ->
+        if (!beside) SearchButton(Where.Apps, Modifier.padding(bottom = 12.dp).fillMaxWidth())
+        PagedGrid(apps, 6, if (beside) 4 else 3, 2, 4) { app, m ->
             val own = app.pkg.startsWith("@")
             PanelButton({ if (own) openTile(context, app.pkg) else if (!Apps.launch(context, app.pkg)) Nav.go(Screen.Missing(app.pkg)) }, m, fill = if (own) pale(tileColor(app.pkg)) else Surface) {
                 Column(Modifier.fillMaxSize().padding(6.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -538,16 +539,16 @@ fun AllAppsScreen() {
                 }
             }
         }
-    }
+    } }
+    if (beside) Sided(listOf { m -> SearchButton(Where.Apps, m) }, content = page) else page()
 }
 
 @Composable
 fun MissingScreen(id: String) {
     val context = LocalContext.current
     val name = Apps.label(context, id)
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Centred(listOf { m -> BigButton("Im Play Store zeigen", m) { Apps.store(context, id) } }) {
         Title("$name ist noch nicht installiert.")
         Info("Ein Helfer kann die App aus dem Play Store holen.")
-        BigButton("Im Play Store zeigen", Modifier.widthIn(max = 420.dp).fillMaxWidth()) { Apps.store(context, id) }
     }
 }

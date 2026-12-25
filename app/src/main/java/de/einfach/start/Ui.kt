@@ -1,13 +1,7 @@
 package de.einfach.start
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.contentDescription
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +45,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -136,6 +141,24 @@ fun barGroup(name: String) = when (name) {
     else -> 2
 }
 
+/** The bar for the left hand: "Start" and "Zurück" at the left end. Sound and volume keep their order, as "louder" is always on the right. */
+fun mirrored(bar: List<String>): List<String> {
+    val groups = bar.fold(emptyList<List<String>>()) { done, name ->
+        if (done.isNotEmpty() && barGroup(done.last()[0]) == barGroup(name)) done.dropLast(1).plusElement(done.last() + name)
+        else done.plusElement(listOf(name))
+    }
+    return groups.reversed().flatMap { if (barGroup(it[0]) == 0) it.reversed() else it }
+}
+
+/** Whether the page shown needs this button of the bar. Whatever is left out leaves its place empty, so that the others stay where they are. */
+fun barShows(name: String): Boolean = when {
+    Phone.inCall || Nav.atHome -> true
+    name == "close" -> false
+    barGroup(name) == 0 -> true
+    else -> AlarmService.playing != null || Listen.state != Listen.State.Off || Aloud.state != Aloud.State.Off ||
+        Nav.current.let { it == Screen.Radio || it == Screen.Listen || it is Screen.Assistant || it is Screen.Web }
+}
+
 /** How wide a button is: symbols alone need less room than words. */
 fun barWeight(name: String, phone: Boolean) = when (name) {
     "quieter", "louder" -> if (phone) 0.85f else 0.55f
@@ -153,7 +176,7 @@ fun joined(name: String, names: List<String> = Config.now.bar): Pair<Boolean, Bo
 
 /** Same bar, same places, on every screen. Which buttons it has comes from "bar" in the config. */
 @Composable
-fun BottomBar(names: List<String> = Config.now.bar) {
+fun BottomBar(names: List<String> = Config.now.bar, shows: (String) -> Boolean = ::barShows) {
     val phone = narrow()
     val groups = names.fold(emptyList<List<String>>()) { done, name ->
         if (done.isNotEmpty() && barGroup(done.last()[0]) == barGroup(name)) done.dropLast(1).plusElement(done.last() + name)
@@ -165,11 +188,11 @@ fun BottomBar(names: List<String> = Config.now.bar) {
             // On a tablet held upright the two sound buttons get a row of their own.
             val sound = groups.filter { barGroup(it[0]) == 1 }
             val lines = if (sound.isEmpty() || (maxWidth > 1000.dp && !phone)) listOf(groups)
-            else listOf(sound, groups - sound.toSet()).filter { it.isNotEmpty() }
+            else listOf(sound, groups - sound.toSet()).filter { line -> line.any { g -> g.any(shows) } }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 lines.forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (line.size > 2 && names.size < 8) 28.dp else 18.dp)) {
-                        line.forEach { g -> BarGroup(g, Modifier.weight(g.map { barWeight(it, phone) }.sum())) }
+                        line.forEach { g -> BarGroup(g, Modifier.weight(g.map { barWeight(it, phone) }.sum()), shows) }
                     }
                 }
             }
@@ -178,12 +201,12 @@ fun BottomBar(names: List<String> = Config.now.bar) {
 }
 
 @Composable
-fun BarGroup(names: List<String>, modifier: Modifier) {
+fun BarGroup(names: List<String>, modifier: Modifier, shows: (String) -> Boolean = { true }) {
     val context = LocalContext.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (barGroup(names[0]) == 1) 0.dp else if (narrow()) 8.dp else 10.dp)) {
             names.forEach { name ->
                 val m = Modifier.weight(barWeight(name, narrow())).then(if (barGroup(name) == 2) Modifier else Modifier.onlyMeant())
-                when (name) {
+                if (!shows(name)) Spacer(m) else when (name) {
                     "start" -> BarButton("Start", R.drawable.ic_home, m, strong = true) { Nav.home() }
                     "back" -> BarButton("Zurück", R.drawable.ic_back, m, !Nav.atHome) { Nav.back() }
                     "hearing", "speaker" -> SoundButton(name == "hearing", joined(name, names), m)
@@ -296,12 +319,102 @@ fun Waiting(text: String? = null, modifier: Modifier = Modifier, ink: Color = In
     }
 }
 
+/** Whether there is room for the buttons of a page beside it. On the phone and on a tablet held upright they stand below it. */
+@Composable
+fun beside() = LocalConfiguration.current.run { screenWidthDp >= 900 && screenWidthDp > screenHeightDp }
+
+private val SIDE = 264.dp
+private val TURN = 124.dp
+
+/** The two buttons that turn pages; on a page with a column for its buttons they always stand at the bottom of it. */
+private class Turn(
+    val back: String, val next: String, val middle: String?, val canBack: Boolean, val canNext: Boolean, val up: Boolean = false,
+    val onBack: () -> Unit, val onNext: () -> Unit,
+)
+
+private class Side { var turn by mutableStateOf<Turn?>(null) }
+private val LocalSide = compositionLocalOf<Side?> { null }
+
+/** What is to be seen, and the buttons in a column at the side of the hand: always as wide, always in the same place. */
+@Composable
+fun Beside(buttons: @Composable () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable () -> Unit) = Row(modifier, Arrangement.spacedBy(APART)) {
+    val column = @Composable { Box(Modifier.width(SIDE).fillMaxHeight()) { buttons() } }
+    if (Config.now.controlsLeft) column()
+    Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+    if (!Config.now.controlsLeft) column()
+}
+
+/** Every page with buttons of its own: they stand at the side in the middle, or where there is no room for that, below. */
+@Composable
+fun Sided(buttons: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable () -> Unit) {
+    if (!beside()) return Column(modifier) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        if (buttons.isNotEmpty()) Row(Modifier.padding(top = APART), Arrangement.spacedBy(12.dp)) { buttons.forEach { it(Modifier.weight(1f).heightIn(min = 100.dp)) } }
+    }
+    val side = remember { Side() }
+    Beside({
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Room for turning pages is always kept free, except above a keyboard, where no page is turned.
+            val turning = if (maxHeight > 450.dp) TURN + 14.dp else 0.dp
+            val each = ((maxHeight - turning * 2 + 14.dp) / buttons.size.coerceAtLeast(1) - 14.dp).coerceIn(56.dp, 100.dp)
+            Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp)) { buttons.forEach { it(Modifier.fillMaxWidth().height(each)) } }
+            side.turn?.let { TurnButtons(it, Modifier.align(Alignment.BottomCenter)) }
+        }
+    }, modifier) { CompositionLocalProvider(LocalSide provides side) { content() } }
+}
+
+/** A page with little on it: that in the middle, and its one or two buttons. */
+@Composable
+fun Centred(buttons: List<@Composable (Modifier) -> Unit>, content: @Composable ColumnScope.() -> Unit) {
+    if (beside()) Sided(buttons) { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally, content) }
+    else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        content()
+        buttons.forEach { it(Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 100.dp)) }
+    }
+}
+
+@Composable
+private fun TurnButtons(t: Turn, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+    if (t.middle != null) FitText(t.middle, 20, FontWeight.Normal, color = Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SideButton(if (t.up) "▲" else "◀", t.back, Modifier.weight(1f), t.canBack, t.onBack)
+        SideButton(if (t.up) "▼" else "▶", t.next, Modifier.weight(1f), t.canNext, t.onNext)
+    }
+}
+
+/** An arrow above its word, two of them beside each other in the column. */
+@Composable
+fun SideButton(arrow: String, word: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) =
+    PanelButton(onClick, modifier.height(92.dp), enabled = enabled, fill = if (enabled) pale(Blue) else OffFill, ink = if (enabled) deep(Blue) else OffInk) {
+        Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            FitText(arrow, 28)
+            FitText(word, 20)
+        }
+    }
+
+/** Gives [turn] to the column of the page. */
+@Composable
+private fun Side.Shows(turn: Turn?) {
+    SideEffect { this.turn = turn }
+    DisposableEffect(this) { onDispose { this@Shows.turn = null } }
+}
+
 /**
  * A grid that never scrolls: more entries mean more pages, turned with two labelled buttons.
  * [at]: an entry on the page that is shown, for whoever has to find the same page again.
  */
 @Composable
 fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, phoneRows: Int = 3, at: MutableIntState = rememberSaveable { mutableIntStateOf(0) }, cell: @Composable (T, Modifier) -> Unit) {
+    if (beside()) {
+        val side = LocalSide.current
+        val size = wide * rows
+        val pages = ((items.size + size - 1) / size).coerceAtLeast(1)
+        val shown = (at.intValue / size).coerceIn(0, pages - 1)
+        val turn = if (pages == 1) null else Turn("Vorige", "Nächste", "Seite ${shown + 1} von $pages", shown > 0, shown < pages - 1, onBack = { at.intValue = (shown - 1) * size }, onNext = { at.intValue = (shown + 1) * size })
+        val cells = @Composable { Cells(items.drop(shown * size).take(size), wide, rows, Modifier.fillMaxSize(), cell) }
+        side?.Shows(turn)
+        return if (side != null || turn == null) cells() else Beside({ Box(Modifier.fillMaxSize()) { TurnButtons(turn, Modifier.align(Alignment.BottomCenter)) } }, content = cells)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         val phone = narrow()
@@ -311,19 +424,23 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, p
         val pages = ((items.size + size - 1) / size).coerceAtLeast(1)
         val shown = (at.intValue / size).coerceIn(0, pages - 1)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val content = items.drop(shown * size).take(size)
-            for (r in 0 until lines) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (c in 0 until columns) {
-                        val m = Modifier.weight(1f).fillMaxHeight()
-                        val i = r * columns + c
-                        if (i < content.size) cell(content[i], m) else Spacer(m)
-                    }
-                }
-            }
+            Cells(items.drop(shown * size).take(size), columns, lines, Modifier.weight(1f), cell)
             if (pages > 1) {
                 PageButtons(if (phone) "Vorige" else "Vorherige Seite", if (phone) "Nächste" else "Nächste Seite", (if (phone) "" else "Seite ") + "${shown + 1} von $pages",
                     shown > 0, shown < pages - 1, { at.intValue = (shown - 1) * size }, { at.intValue = (shown + 1) * size })
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> Cells(content: List<T>, columns: Int, lines: Int, modifier: Modifier, cell: @Composable (T, Modifier) -> Unit) = Column(modifier, Arrangement.spacedBy(12.dp)) {
+    for (r in 0 until lines) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (c in 0 until columns) {
+                val m = Modifier.weight(1f).fillMaxHeight()
+                val i = r * columns + c
+                if (i < content.size) cell(content[i], m) else Spacer(m)
             }
         }
     }
@@ -345,15 +462,19 @@ fun PageButtons(
     }
 }
 
-/** Long content: can be dragged, but "Weiter unten"/"Weiter oben" buttons appear so nobody has to. */
+/** Long content: can be dragged, but "Weiter unten"/"Weiter oben" buttons appear so nobody has to. [main]: these stand in the column of the page. */
 @Composable
-fun ScrollArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ScrollArea(modifier: Modifier = Modifier, main: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val side = if (main) LocalSide.current else null
+    val long = state.maxValue in 1 until Int.MAX_VALUE
+    val step = (state.viewportSize * 0.8f).toInt()
+    side?.Shows(if (!long) null else Turn("Oben", "Unten", null, state.canScrollBackward, state.canScrollForward, up = true,
+        onBack = { scope.launch { state.animateScrollTo(state.value - step) } }, onNext = { scope.launch { state.animateScrollTo(state.value + step) } }))
     Column(modifier) {
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(state), content = content)
-        if (state.maxValue in 1 until Int.MAX_VALUE) {
-            val step = (state.viewportSize * 0.8f).toInt()
+        if (long && side == null) {
             Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
                 BigButton("▲  Weiter oben", Modifier.weight(1f), size = 20, enabled = state.canScrollBackward) {
                     scope.launch { state.animateScrollTo(state.value - step) }

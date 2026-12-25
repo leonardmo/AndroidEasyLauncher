@@ -1,7 +1,7 @@
 {
   "textScale": 1.0,
   "barInApps": true,
-  "startButtonLeft": false,
+  "controlsLeft": false,
   "weatherPlace": null,
   "landline": false,
   "callsOnSpeaker": false,

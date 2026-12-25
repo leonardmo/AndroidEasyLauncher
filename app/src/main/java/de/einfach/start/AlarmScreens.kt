@@ -33,18 +33,16 @@ import java.time.LocalDateTime
 fun AlarmListScreen() {
     // One that has just rung for the only time is kept for a moment, but does not count any more.
     val alarms = Alarms.all.filter { nextRing(it, Device.now) != null }
-    Column(Modifier.fillMaxSize()) {
-        Title("Wecker")
-        Box(Modifier.weight(1f)) {
-            if (alarms.isEmpty()) Info("Kein Wecker")
-            else PagedGrid(alarms, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
-        }
-        Row(Modifier.padding(top = APART), Arrangement.spacedBy(14.dp)) {
-            val m = Modifier.weight(1f).heightIn(min = 100.dp)
-            BigButton("Neuer Wecker", m, R.drawable.ic_alarm, Green, size = 28, above = narrow()) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId()))) }
-            Config.now.alarmStation?.let { radio ->
-                BigButton("Neuer Radiowecker", m, R.drawable.ic_radio, Green, size = 28, above = narrow()) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId(), station = radio))) }
-            }
+    val above = narrow() || beside()
+    Sided(listOfNotNull(
+        { m -> BigButton("Neuer Wecker", m, R.drawable.ic_alarm, Green, size = 26, above = above) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId()))) } },
+        Config.now.alarmStation?.let { radio ->
+            { m -> BigButton("Neuer Radiowecker", m, R.drawable.ic_radio, Green, size = 26, above = above) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId(), station = radio))) } }
+        },
+    )) {
+        Column {
+            Title("Wecker")
+            if (alarms.isEmpty()) Info("Kein Wecker") else PagedGrid(alarms, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
         }
     }
 }
@@ -62,32 +60,19 @@ private fun AlarmCard(a: Alarm, modifier: Modifier) = Row(modifier.panel(28.dp).
 
 /** The whole alarm on one page: the time, and with the answer how often it is set. */
 @Composable
-fun AlarmNewScreen(a: Alarm) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val beside = maxWidth > maxHeight
-    val time = @Composable { m: Modifier ->
-        Row(m, Arrangement.spacedBy(20.dp)) {
+fun AlarmNewScreen(a: Alarm) = Sided(listOf(Repeat.Once to "Einmal", Repeat.Daily to "Jeden Tag").map { (repeat, word) ->
+    { m -> BigButton(word, m, color = Green, size = 32) {
+        Alarms.save(armed(a.copy(repeat = repeat), LocalDateTime.now()))
+        Nav.back()
+    } }
+}) {
+    Column {
+        Title(if (a.station == null) "Neuer Wecker" else "Neuer Radiowecker")
+        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
             fun change(new: Alarm) = Nav.replace(Screen.AlarmNew(new))
             Wheel("Stunde", "%d".format(a.hour), Modifier.weight(1f)) { change(a.copy(hour = Math.floorMod(a.hour + it, 24))) }
             // Quarters of an hour, so that two taps are always enough.
             Wheel("Minuten", "%02d".format(a.minute), Modifier.weight(1f)) { change(a.copy(minute = Math.floorMod(a.minute + it * 15, 60))) }
-        }
-    }
-    val answers = @Composable { m: Modifier ->
-        listOf(Repeat.Once to "Einmal", Repeat.Daily to "Jeden Tag").forEach { (repeat, word) ->
-            BigButton(word, m, color = Green, size = 32) {
-                Alarms.save(armed(a.copy(repeat = repeat), LocalDateTime.now()))
-                Nav.back()
-            }
-        }
-    }
-    Column {
-        Title(if (a.station == null) "Neuer Wecker" else "Neuer Radiowecker")
-        if (beside) Row(Modifier.weight(1f).padding(top = 8.dp)) {
-            time(Modifier.weight(1.6f).fillMaxHeight())
-            Column(Modifier.weight(1f).fillMaxHeight().padding(start = APART * 2), Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) { answers(Modifier.fillMaxWidth().height(130.dp)) }
-        } else {
-            time(Modifier.weight(1f).fillMaxWidth())
-            Row(Modifier.padding(top = APART * 2), Arrangement.spacedBy(14.dp)) { answers(Modifier.weight(1f).height(120.dp)) }
         }
     }
 }
@@ -106,7 +91,7 @@ private fun Wheel(name: String, value: String, modifier: Modifier, change: (Int)
 fun RadioScreen() {
     val context = LocalContext.current
     val radio = AlarmService.playing as? Playing.Radio
-    Column(Modifier.fillMaxSize()) {
+    Sided(listOf { m -> BigButton("Radio aus", m, R.drawable.ic_radio, Red, enabled = radio != null, size = 28) { AlarmService.off() } }) { Column {
         Title(
             when {
                 radio == null -> "Radio"
@@ -115,20 +100,15 @@ fun RadioScreen() {
                 else -> "${radio.station.name} läuft"
             },
         )
-        Box(Modifier.weight(1f)) {
-            PagedGrid(Config.now.stations, 3, 2) { s, m ->
-                val active = radio?.station == s && !radio.failed
-                val loading = active && radio.loading
-                Box(m) {
-                    BigButton(s.name, Modifier.fillMaxSize(), color = if (active) Green else Blue, note = if (loading) "wird geladen" else if (active) "✓ läuft" else null, size = 28) {
-                        AlarmService.radio(context, s)
-                    }
-                    if (loading) Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Circle(24.dp, Color.White) }
+        PagedGrid(Config.now.stations, 3, 2) { s, m ->
+            val active = radio?.station == s && !radio.failed
+            val loading = active && radio.loading
+            Box(m) {
+                BigButton(s.name, Modifier.fillMaxSize(), color = if (active) Green else Blue, note = if (loading) "wird geladen" else if (active) "✓ läuft" else null, size = 28) {
+                    AlarmService.radio(context, s)
                 }
+                if (loading) Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Circle(24.dp, Color.White) }
             }
         }
-        BigButton("Radio aus", Modifier.padding(top = APART).fillMaxWidth().heightIn(min = 88.dp), R.drawable.ic_radio, Red, enabled = radio != null, size = 28) {
-            AlarmService.off()
-        }
-    }
+    } }
 }

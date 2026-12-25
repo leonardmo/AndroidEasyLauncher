@@ -68,6 +68,7 @@ fun ProgrammeScreen(s: Screen.Programme) {
     val phone = narrow()
     val one = s.channel.coerceIn(channels.indices)
 
+    val beside = beside()
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (phone) 8.dp else 12.dp)) {
         val live = @Composable { i: Int, m: Modifier -> BigButton(channels[i].name, m, R.drawable.ic_tv, Green, note = "jetzt live", size = 28) { Nav.go(Screen.Live(i)) } }
         if (phone) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -75,17 +76,19 @@ fun ProgrammeScreen(s: Screen.Programme) {
             if (channels.size > 1) BigButton("◀", Modifier.weight(0.4f), size = 28) { s.channel = (one + channels.size - 1) % channels.size }
             live(one, Modifier.weight(1f))
             if (channels.size > 1) BigButton("▶", Modifier.weight(0.4f), size = 28) { s.channel = (one + 1) % channels.size }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { channels.indices.forEach { live(it, Modifier.weight(1f)) } }
+        }
+        val names = @Composable { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { channels.indices.forEach { live(it, Modifier.weight(1f)) } } }
+        if (!phone && !beside) names()
 
         BoxWithConstraints(Modifier.weight(1f)) {
-            // What the buttons below leave free. Larger letters need higher lines.
+            // What the buttons below, or the names above, leave free. Larger letters need higher lines.
             val room = maxHeight - (if (phone) 172.dp else 88.dp)
             val lines = (room / (76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 8)
             val shown = all?.let { if (phone) listOf(it[one]) else it }
             val windows = remember(shown, lines) { Guide.windows(shown.orEmpty().map { it.list.orEmpty() }, lines) }
             val page = windows.indexOfLast { it.from <= s.at }.coerceAtLeast(0)
-            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            val list = @Composable { m: Modifier ->
+                Box(m.fillMaxWidth(), Alignment.Center) {
                     when {
                         shown == null -> Waiting("Wird geladen")
                         windows.isEmpty() && shown.any { it.list == null } -> ProgrammeFailed { attempt++ }
@@ -98,8 +101,10 @@ fun ProgrammeScreen(s: Screen.Programme) {
                         }
                     }
                 }
-                Turning(s, day, windows, page, now)
             }
+            val turning = @Composable { Turning(s, day, windows, page, now) }
+            if (beside) Beside(turning) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { names(); list(Modifier.weight(1f)) } }
+            else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { list(Modifier.weight(1f)); turning() }
         }
     }
 }
@@ -168,11 +173,28 @@ private fun Turning(s: Screen.Programme, day: LocalDate, windows: List<Window>, 
     val times: @Composable RowScope.() -> Unit = {
         val back = windows.getOrNull(page - 1)?.from ?: Guide.begin(day).minusMinutes(1)
         val on = windows.getOrNull(page + 1)?.from ?: Guide.begin(day.plusDays(1))
-        BigButton("◀ Früher", Modifier.weight(1f), enabled = page > 0 || day > first, size = 20) { s.at = back }
-        BigButton("Später ▶", Modifier.weight(1f), enabled = page < windows.lastIndex || day < last, size = 20) { s.at = on }
+        if (beside()) {
+            SideButton("◀", "Früher", Modifier.weight(1f), page > 0 || day > first) { s.at = back }
+            SideButton("▶", "Später", Modifier.weight(1f), page < windows.lastIndex || day < last) { s.at = on }
+        } else {
+            BigButton("◀ Früher", Modifier.weight(1f), enabled = page > 0 || day > first, size = 20) { s.at = back }
+            BigButton("Später ▶", Modifier.weight(1f), enabled = page < windows.lastIndex || day < last, size = 20) { s.at = on }
+        }
     }
     val shows = @Composable { m: Modifier -> BigButton("Sendungen", m, if (narrow()) null else R.drawable.ic_star, TvColor, size = 20) { Nav.go(Screen.Tv) } }
-    if (narrow()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (beside()) Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
+        shows(Modifier.fillMaxWidth())
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            FitText(name(day, today), 30, color = Ink)
+            FitText(day.format(dayAndMonth), 22, FontWeight.Normal, color = Ink, modifier = Modifier.padding(bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SideButton("◀", name(day.minusDays(1), today), Modifier.weight(1f), day > first) { s.at = s.at.minusDays(1) }
+                SideButton("▶", name(day.plusDays(1), today), Modifier.weight(1f), day < last) { s.at = s.at.plusDays(1) }
+            }
+        }
+        // Turning pages is at the bottom of the column on every page.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), content = times)
+    } else if (narrow()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = days)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             times()

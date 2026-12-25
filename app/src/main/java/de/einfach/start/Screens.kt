@@ -40,17 +40,16 @@ fun ChatsScreen() {
     val context = LocalContext.current
     val chats by produceState<List<Person>?>(null, Device.visits) { value = withContext(Dispatchers.IO) { Chats.load(context) } }
     var failed by remember { mutableStateOf(false) }
-    Column {
+    Sided(listOf(
+        { m -> SearchButton(Where.People, m) },
+        { m -> BigButton("Alle Chats", m, R.drawable.ic_chat, Green) { failed = !Apps.launch(context, Tiles.WHATSAPP) } },
+    )) { Column {
         Title("WhatsApp")
         val list = chats ?: return@Column Waiting()
         if (failed) Info("Das hat nicht geklappt. Bitte WhatsApp öffnen.")
         if (list.isEmpty()) Info("Noch keine Chats.")
-        Box(Modifier.weight(1f)) { if (list.isNotEmpty()) Names(list) { failed = !People.chat(context, it) } }
-        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-            SearchButton(Where.People, Modifier.weight(1f))
-            BigButton(if (narrow()) "Alle Chats" else "Alle Chats in WhatsApp", Modifier.weight(1f), R.drawable.ic_chat, Green) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
-        }
-    }
+        if (list.isNotEmpty()) Names(list) { failed = !People.chat(context, it) }
+    } }
 }
 
 /** Without a photo everybody still keeps a colour of their own. */

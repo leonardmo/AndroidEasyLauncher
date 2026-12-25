@@ -77,8 +77,13 @@ fun SearchScreen(where: Where, text: String) {
         }
     }
 
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-        if (phone) {
+    val beside = beside()
+    // Above the keyboard of the phone there is only room for the answers.
+    val online: (@Composable (Modifier) -> Unit)? = if ((where == Where.Everything || where == Where.Apps) && text.isNotBlank() && !(phone && typing()))
+        ({ m -> BigButton("Im Internet suchen", m, R.drawable.ic_globe) { keyboard?.hide(); Nav.go(Screen.Web(Internet.find(text))) } }) else null
+    val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        if (beside) field(Modifier.fillMaxWidth())
+        else if (phone) {
             field(Modifier.fillMaxWidth())
             if (!typing()) speak(Modifier.fillMaxWidth())
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -86,10 +91,9 @@ fun SearchScreen(where: Where, text: String) {
             if (!speakingBelow()) speak(Modifier.weight(1f))
         }
         Box(Modifier.weight(1f)) { Hits(context, where, Search.essence(text)) }
-        // Above the keyboard of the phone there is only room for the answers.
-        if ((where == Where.Everything || where == Where.Apps) && text.isNotBlank() && !(phone && typing()))
-            BigButton("Im Internet suchen", Modifier.fillMaxWidth(), R.drawable.ic_globe) { keyboard?.hide(); Nav.go(Screen.Web(Internet.find(text))) }
-    }
+        if (!beside) online?.invoke(Modifier.fillMaxWidth())
+    } }
+    if (beside) Sided(listOfNotNull(speak.takeIf { !speakingBelow() }, online), content = page) else page()
 }
 
 @Composable

@@ -69,7 +69,7 @@ fun VideoScreen(talk: VideoTalk) {
                     end(Modifier.fillMaxWidth().height(150.dp))
                 }
             }
-            if (talk.problem == null) BottomBar(Config.now.bar.filter { barGroup(it) != 0 })
+            if (talk.problem == null) BottomBar(Config.now.bar.filter { barGroup(it) != 0 }) { true }
         }
         VolumeLevel(Modifier.align(Alignment.TopCenter).padding(16.dp).widthIn(max = 560.dp).fillMaxWidth())
     }

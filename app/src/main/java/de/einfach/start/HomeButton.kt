@@ -36,7 +36,7 @@ object HomeButton {
             !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val wanted = awake && !paused && !launcherVisible && !Calls.fullScreen && Config.now.barInApps && service?.covering != true &&
             (service != null || Settings.canDrawOverlays(c))
-        val state = if (wanted) service to Config.now.startButtonLeft else null
+        val state = if (wanted) service to Config.now.controlsLeft else null
         if (state == shownState) return
         view?.let { old -> runCatching { owner?.removeView(old) } }
         view = null
@@ -44,7 +44,7 @@ object HomeButton {
         if (state == null) return
         val wm = c.getSystemService(WindowManager::class.java)
         val v = build(c)
-        val side = if (Config.now.startButtonLeft) Gravity.START else Gravity.END
+        val side = if (Config.now.controlsLeft) Gravity.START else Gravity.END
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             if (service != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -69,7 +69,7 @@ object HomeButton {
             alpha = 0.9f
             background = GradientDrawable().apply {
                 setColor(0xFF0B57D0.toInt())
-                cornerRadii = if (Config.now.startButtonLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                cornerRadii = if (Config.now.controlsLeft) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
                 else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
             }
             contentDescription = "Zurück zur Startseite"

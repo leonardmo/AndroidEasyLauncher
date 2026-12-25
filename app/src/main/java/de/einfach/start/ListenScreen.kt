@@ -40,7 +40,10 @@ fun ListenScreen() {
         level = 0f
     }
     val ring by animateFloatAsState(level, label = "level")
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+    Sided(listOf { m ->
+        if (state == Listen.State.Off) BigButton("An", m, R.drawable.ic_listen, Green, size = 34) { Listen.start() }
+        else BigButton("Aus", m, R.drawable.ic_listen, Red, size = 34) { Listen.stop() }
+    }) { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
         Title("Zuhören")
         // The ring grows with the voice, so that she sees the tablet hears it.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
@@ -58,8 +61,5 @@ fun ListenScreen() {
                 Listen.State.Off -> Listen.problem ?: "Aus"
             },
         )
-        val m = Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 96.dp)
-        if (state == Listen.State.Off) BigButton("An", m, R.drawable.ic_listen, Green, size = 34) { Listen.start() }
-        else BigButton("Aus", m, R.drawable.ic_listen, Red, size = 34) { Listen.stop() }
-    }
+    } }
 }

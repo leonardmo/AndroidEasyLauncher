@@ -142,7 +142,7 @@ fun SettingsScreen() {
             Small("Beide zugleich, Hörgerät und Lautsprecher: „Lautsprecher“ ${HOLD / 1000} Sekunden halten, während das Hörgerät verbunden ist.")
         }
         Line("Knopfleiste in anderen Apps anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
-        Line("Start-Knopf am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
+        Line("Knöpfe links statt rechts, für die linke Hand") { Switch(Config.now.controlsLeft, Config::saveControlsLeft) }
 
         Section("7. Wecker und Anruf üben")
         Small("So laut klingeln Wecker und Timer, immer gleich. „Sehr laut“ ist für Menschen, die das Hörgerät ablegen; dabei vibriert und blinkt das Gerät auch.")

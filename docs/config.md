@@ -41,7 +41,7 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `messages` | `"list"` (messages beside the tiles), `"strip"` (one button above them) or `"tiles"` (a red number on the tile of the app and on `@recent` for missed calls) |
 | `textScale` | `1.0` is normal, `0.7` to `1.6` |
 | `barInApps` | Show the button bar over other apps |
-| `startButtonLeft` | Floating Start button in full-screen video on the left edge |
+| `controlsLeft` | The buttons for the left hand: those of every page, "Start" and "Zurück" in the bar, and the floating Start button in full-screen video stand on the left instead of the right |
 | `callsOnSpeaker` | Calls she makes start on the loudspeaker |
 | `ringerAlwaysLoud` | Whenever it rings, then at full volume (phone default: on). Silent stays silent: the bell on the home screen shows and changes that |
 | `hearingAidOffMinutes` | Let go of the hearing aid when the screen has been off this long and nothing is playing (default 60, `0`: never) |

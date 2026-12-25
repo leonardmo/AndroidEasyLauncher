@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -99,13 +100,14 @@ fun PhotoScreen(screen: Screen.OnePhoto) {
         for (n in listOf(i, i + 1, i - 1)) if (n in photos.indices && n !in images) images[n] = withContext(Dispatchers.IO) { Photos.large(context, photos[n], side) }
     }
 
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+    val picture = @Composable { m: Modifier ->
+        Box(m, Alignment.Center) {
             val image = images[i]
             if (image != null) Image(image, "Foto ${i + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             else if (i in images) FitText("Dieses Foto lässt sich nicht zeigen.", 26, color = Color.White)
             else key(i) { Waiting(ink = Color.White) }
         }
+    }
         val where = @Composable { m: Modifier ->
             Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(screen.album.title, 20, color = Color.White)
@@ -115,6 +117,22 @@ fun PhotoScreen(screen: Screen.OnePhoto) {
         val previous = @Composable { m: Modifier -> PhotoButton("Voriges", R.drawable.ic_previous, m, enabled = i > 0) { show(i - 1) } }
         val next = @Composable { m: Modifier -> PhotoButton("Nächstes", R.drawable.ic_next, m, enabled = i < photos.lastIndex) { show(i + 1) } }
         val back = @Composable { m: Modifier -> BarGroup(listOf("back"), m) }
+    // Beside the photo, as on every page. Most photos are not as wide as the screen, so nothing of them is lost.
+    if (beside()) return Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+        val left = Config.now.controlsLeft
+        if (!left) picture(Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.width(184.dp).fillMaxHeight().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
+            where(Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                previous(Modifier.fillMaxWidth())
+                next(Modifier.fillMaxWidth())
+            }
+            back(Modifier.fillMaxWidth())
+        }
+        if (left) picture(Modifier.weight(1f).fillMaxHeight())
+    }
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
+        picture(Modifier.weight(1f).fillMaxWidth())
         // "Zurück" leads away from the photos, so it stands apart from the two that turn them.
         if (narrow()) {
             where(Modifier.fillMaxWidth())

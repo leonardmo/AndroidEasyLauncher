@@ -47,33 +47,29 @@ fun AssistantScreen(where: Where, said: String, talk: Conversation) {
     LaunchedEffect(talk, talk.heard, page is Conversation.Page.Working) { talk.work(context) }
 
     if (page is Conversation.Page.Told) return Told(talk, page.answer, speaking)
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        val m = Modifier.widthIn(max = 520.dp).fillMaxWidth()
+    val speak = @Composable { m: Modifier -> SpeakingButton(speaking, m) }
+    val search = @Composable { m: Modifier -> SearchButton(where, m) }
+    val hearing = speaking.busy || speaking.problem != null
+    Centred(when {
+        hearing -> listOfNotNull(speak, search.takeIf { speaking.problem != null })
+        page is Conversation.Page.Emergency -> if (!Phone.cellular(context)) emptyList() else listOf { m -> BigButton(page.number, m, R.drawable.ic_call, Green, size = 48) { Phone.call(context, page.number) } }
+        page is Conversation.Page.Failed -> listOf({ m -> BigButton("Noch einmal versuchen", m, size = 28) { talk.hear(talk.heard) } }, speak, search)
+        page is Conversation.Page.Working -> emptyList()
+        else -> listOf(speak, search)
+    }) {
         when {
-            speaking.busy || speaking.problem != null -> {
-                SpeakingSign(speaking)
-                SpeakingButton(speaking, m.heightIn(min = 120.dp))
-                if (speaking.problem != null) SearchButton(where, m)
-            }
+            hearing -> SpeakingSign(speaking)
             page is Conversation.Page.Emergency -> {
                 Title("Notruf")
-                if (Phone.cellular(context)) BigButton(page.number, m.heightIn(min = 120.dp), R.drawable.ic_call, Green, size = 48) { Phone.call(context, page.number) }
-                else Info("Bitte am Telefon ${page.number} wählen.")
+                if (!Phone.cellular(context)) Info("Bitte am Telefon ${page.number} wählen.")
             }
             page is Conversation.Page.Failed -> {
                 Info("„${talk.heard}“")
                 Info(page.why)
-                BigButton("Noch einmal versuchen", m.heightIn(min = 84.dp), size = 28) { talk.hear(talk.heard) }
-                SpeakingButton(speaking, m.heightIn(min = 100.dp))
-                SearchButton(where, m)
             }
             page is Conversation.Page.Working -> {
                 Info("„${talk.heard}“")
                 Waiting(page.sign ?: "Einen Moment bitte")
-            }
-            else -> {
-                SpeakingButton(speaking, m.heightIn(min = 120.dp))
-                SearchButton(where, m)
             }
         }
     }
@@ -81,8 +77,21 @@ fun AssistantScreen(where: Where, said: String, talk: Conversation) {
 
 /** The answer, what can be done with it, and always the same two buttons below. */
 @Composable
-private fun Told(talk: Conversation, answer: Answer, speaking: Speaking) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+private fun Told(talk: Conversation, answer: Answer, speaking: Speaking) {
     val context = LocalContext.current
+    val phone = narrow()
+    Sided(listOf(
+        { m -> when (Aloud.state) {
+            Aloud.State.Off -> BigButton("Vorlesen", m, R.drawable.ic_speaker, enabled = !speaking.busy, size = 30, above = phone) { Aloud.say(context, answer.text.ifEmpty { answer.aloud }) }
+            Aloud.State.Loading -> Box(m, Alignment.Center) { Circle(56.dp) }
+            Aloud.State.Speaking -> BigButton("Stopp", m, R.drawable.ic_pause, Red, size = 30, above = phone) { Aloud.stop() }
+        } },
+        { m -> SpeakingButton(speaking, m, above = phone) },
+    )) { Heard(talk, answer, speaking) }
+}
+
+@Composable
+private fun Heard(talk: Conversation, answer: Answer, speaking: Speaking) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
     val phone = narrow()
     val busy = speaking.busy || speaking.problem != null
     Text("„${talk.heard}“", Modifier.fillMaxWidth(), color = Soft, fontSize = 22.sp, lineHeight = 28.sp, maxLines = if (phone) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -103,19 +112,10 @@ private fun Told(talk: Conversation, answer: Answer, speaking: Speaking) = Colum
             if (busy) SpeakingSign(speaking, Modifier.fillMaxWidth())
         }
         some || busy -> Row(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
-            ScrollArea(Modifier.weight(1f)) { text() }
+            ScrollArea(Modifier.weight(1f), main = true) { text() }
             if (busy) SpeakingSign(speaking, Modifier.weight(1f)) else ScrollArea(Modifier.weight(1f)) { choices() }
         }
-        else -> ScrollArea(Modifier.weight(1f).fillMaxWidth()) { text() }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val half = Modifier.weight(1f).heightIn(min = 100.dp)
-        when (Aloud.state) {
-            Aloud.State.Off -> BigButton("Vorlesen", half, R.drawable.ic_speaker, enabled = !speaking.busy, size = 30, above = phone) { Aloud.say(context, answer.text.ifEmpty { answer.aloud }) }
-            Aloud.State.Loading -> Box(half, Alignment.Center) { Circle(56.dp) }
-            Aloud.State.Speaking -> BigButton("Stopp", half, R.drawable.ic_pause, Red, size = 30, above = phone) { Aloud.stop() }
-        }
-        SpeakingButton(speaking, half, above = phone)
+        else -> ScrollArea(Modifier.weight(1f).fillMaxWidth(), main = true) { text() }
     }
 }
 
@@ -182,40 +182,38 @@ fun WriteScreen(p: Person, text: String, again: Boolean) {
     val context = LocalContext.current
     var failed by remember(again) { mutableStateOf(if (again) "Das hat nicht geklappt." else null) }
     val speaking = rememberSpeaking { failed = null; Nav.replace(Screen.Write(p, it.replaceFirstChar(Char::uppercase))) }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+    Sided(
+        if (text.isEmpty() || speaking.busy) listOf { m -> SpeakingButton(speaking, m) }
+        else listOf(
+            { m -> SpeakingButton(speaking, m, "Neu", strong = false) },
+            { m -> BigButton("Senden", m, R.drawable.ic_chat, Green, size = 30) {
+                if (WhatsApp.send(context, p, text)) Nav.home() else failed = "Das hat nicht geklappt."
+            } },
+        ),
+    ) { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Portrait(p, Modifier.height(88.dp), 40)
             FitText("An ${p.name}", if (narrow()) 28 else 36, modifier = Modifier.weight(1f, fill = false))
         }
-        ScrollArea(Modifier.weight(1f).fillMaxWidth()) {
+        ScrollArea(Modifier.weight(1f).fillMaxWidth(), main = true) {
             if (speaking.busy || speaking.problem != null) SpeakingSign(speaking, Modifier.padding(top = 24.dp).fillMaxWidth())
             else if (text.isEmpty()) Info("Was möchten Sie schreiben?", Modifier.padding(top = 24.dp))
             else Text(text, Modifier.fillMaxWidth().panel(24.dp).padding(20.dp), color = Ink, fontSize = 32.sp, lineHeight = 44.sp)
         }
         failed?.let { Info(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val m = Modifier.weight(1f).heightIn(min = 100.dp)
-            if (text.isEmpty() || speaking.busy) SpeakingButton(speaking, m)
-            else {
-                SpeakingButton(speaking, m, "Neu", strong = false)
-                BigButton("Senden", m, R.drawable.ic_chat, Green, size = 30) {
-                    if (WhatsApp.send(context, p, text)) Nav.home() else failed = "Das hat nicht geklappt."
-                }
-            }
-        }
-    }
+    } }
 }
 
 /** What she said, before it counts. If it was misunderstood, "Zurück" and once more. */
 @Composable
-fun AlarmAskScreen(a: Alarm) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-    Title("Wecker stellen?")
-    nextRing(a, Device.now)?.let { FitText(ringDay(it, Device.now), 40, lines = 2) }
-    if (a.repeat != Repeat.Once) Info(a.repeat.label)
-    val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 100.dp)
+fun AlarmAskScreen(a: Alarm) = Centred(listOf { m ->
     BigButton("Ja", m, R.drawable.ic_alarm, Green, size = 34) {
         Alarms.save(a)
         Nav.replace(Screen.AlarmList)
         Nav.settle()
     }
+}) {
+    Title("Wecker stellen?")
+    nextRing(a, Device.now)?.let { FitText(ringDay(it, Device.now), 40, lines = 2) }
+    if (a.repeat != Repeat.Once) Info(a.repeat.label)
 }

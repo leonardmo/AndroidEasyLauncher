@@ -80,7 +80,7 @@ object Config {
     fun saveAlarmVolume(percent: Int) = change("alarmVolume", percent)
     fun saveHelper(name: String?) = change("helper", name ?: JSONObject.NULL)
     fun saveBarInApps(on: Boolean) = change("barInApps", on)
-    fun saveStartButtonLeft(left: Boolean) = change("startButtonLeft", left)
+    fun saveControlsLeft(left: Boolean) = change("controlsLeft", left)
 
     fun reset() {
         file.delete()
@@ -132,7 +132,7 @@ object Config {
             o.put("weatherPlace", JSONObject().put("name", name).put("lat", lat).put("lon", lon))
         }
         if (state.contains("homeButton")) o.put("barInApps", state.getBoolean("homeButton", true))
-        if (state.contains("homeButtonLeft")) o.put("startButtonLeft", state.getBoolean("homeButtonLeft", false))
+        if (state.contains("homeButtonLeft")) o.put("controlsLeft", state.getBoolean("homeButtonLeft", false))
         write(o)
         state.edit().clear().putStringSet("seen", seen).apply()
     }

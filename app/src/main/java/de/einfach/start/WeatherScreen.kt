@@ -79,7 +79,8 @@ fun WeatherScreen() {
             }
         }
     }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (phone) 6.dp else 10.dp)) {
+    val beside = beside()
+    val page = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (phone) 6.dp else 10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_place), "Ort", Modifier.size(if (phone) 26.dp else 32.dp), tint = Red)
             FitText(f.place.name, if (phone) 24 else 30)
@@ -96,10 +97,13 @@ fun WeatherScreen() {
             }
         }
         Graph(if (now) f.hours(Device.now, 12) else f.hours(d.date.atStartOfDay(), 24), if (now) 12 else 24, Modifier.weight(1f).fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 5.dp else 10.dp)) {
-            days.forEachIndexed { i, day -> DayButton(day, today, i == at, Modifier.weight(1f)) { chosen = i } }
+        if (!beside) Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 5.dp else 10.dp)) {
+            days.forEachIndexed { i, day -> DayButton(day, today, i == at, Modifier.weight(1f).height(if (phone) 118.dp else 168.dp)) { chosen = i } }
         }
-    }
+    } }
+    if (beside) Beside({
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) { days.forEachIndexed { i, day -> DayButton(day, today, i == at, Modifier.weight(1f).fillMaxWidth()) { chosen = i } } }
+    }, content = page) else page()
 }
 
 @Composable
@@ -162,14 +166,14 @@ private fun DayButton(d: DayForecast, today: LocalDate, active: Boolean, modifie
         else -> d.date.dayOfWeek.getDisplayName(if (phone) NameStyle.SHORT_STANDALONE else NameStyle.FULL, Locale.GERMANY).removeSuffix(".")
     }
     PanelButton(
-        onClick, modifier.height(if (phone) 118.dp else if (upright()) 168.dp else 112.dp).semantics { selected = active }, radius = 24.dp,
+        onClick, modifier.semantics { selected = active }, radius = 24.dp,
         fill = if (active) Green else Surface, ink = if (active) Color.White else Ink,
     ) {
         val warmest = @Composable { FitText("${d.max}°", if (phone) 22 else 28) }
         val coldest = @Composable { FitText("${d.min}°", if (phone) 18 else 24, FontWeight.Normal, color = LocalContentColor.current) }
         Column(Modifier.padding(horizontal = 3.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             FitText(name, if (phone) 18 else 22)
-            if (upright()) {
+            if (!beside()) {
                 Symbol(d.code, true, if (phone) 24 else 34)
                 warmest()
                 coldest()

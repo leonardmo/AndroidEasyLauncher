@@ -38,7 +38,8 @@ fun DialScreen() {
     var number by rememberSaveable { mutableStateOf("") }
     val names = Config.now.callPeople
     val people by produceState<Contacts?>(null, Device.visits, names) { value = withContext(Dispatchers.IO) { People.callable(context, names) } }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+    val call = @Composable { m: Modifier -> BigButton("Anrufen", m, R.drawable.ic_call, Green, number.length > 1, size = 34) { Phone.call(context, number) } }
+    val keypad = @Composable { Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
             if (number.isEmpty()) FitText("Nummer?", 34, FontWeight.Normal, color = Soft) else FitText(Phone.pretty(number), 42)
         }
@@ -60,8 +61,7 @@ fun DialScreen() {
                 }
             }
         }
-        BigButton(
-            "Anrufen", Modifier.widthIn(max = 700.dp).fillMaxWidth().weight(1f), R.drawable.ic_call, Green, number.length > 1, size = 34,
-        ) { Phone.call(context, number) }
-    }
+        if (!beside()) call(Modifier.widthIn(max = 700.dp).fillMaxWidth().weight(1f))
+    } }
+    if (beside()) Sided(listOf(call), content = keypad) else keypad()
 }

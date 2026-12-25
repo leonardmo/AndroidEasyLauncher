@@ -71,22 +71,19 @@ fun TimerScreen() {
                 row.forEach { n -> BigButton("$n", Modifier.weight(1f).fillMaxHeight(), size = 52) { Alarms.startTimer(n); Nav.settle() } }
             }
         }
-    } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+    } else Centred(listOf { m -> BigButton("Timer aus", m, R.drawable.ic_timer, Red, size = 30) { Alarms.stopTimer(); Nav.settle() } }) {
         Title("Timer läuft")
-        Spacer(Modifier.weight(0.3f))
         FitText(countdown(left), if (narrow()) 84 else 110)
         Alarms.timer?.let { FitText("Klingelt um %1\$tH:%1\$tM Uhr".format(LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault())), 28, color = Soft) }
-        Spacer(Modifier.weight(0.3f))
-        BigButton("Timer aus", Modifier.fillMaxWidth().heightIn(min = 120.dp), R.drawable.ic_timer, Red, size = 30) { Alarms.stopTimer(); Nav.settle() }
     }
 }
 
 /** What she said, before it counts. */
 @Composable
-fun TimerAskScreen(minutes: Int) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+fun TimerAskScreen(minutes: Int) = Centred(listOf { m ->
+    BigButton("Ja", m, R.drawable.ic_timer, Green, size = 34) { Alarms.startTimer(minutes); Nav.replace(Screen.Timer); Nav.settle() }
+}) {
     Title("Timer stellen?")
     FitText(span(minutes), 44, lines = 2)
     timerLeft()?.let { Info("Der Timer, der noch ${countdown(it)} läuft, endet dann.") }
-    val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 100.dp)
-    BigButton("Ja", m, R.drawable.ic_timer, Green, size = 34) { Alarms.startTimer(minutes); Nav.replace(Screen.Timer); Nav.settle() }
 }

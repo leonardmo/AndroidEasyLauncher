@@ -10,6 +10,7 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import java.util.UUID
 
 /**
  * Android connects a hearing aid again after losing it, but not after Bluetooth was switched off by a button, and it
@@ -26,15 +27,15 @@ object HearingAid {
         if (job?.isActive == true) return
         job = service.launch {
             if (connected(1500)) return@launch
-            // The first attempt often comes before the hearing aid is listening.
+            // The first attempt often comes before the hearing aid is listening. It is only for the one used last: anything else that
+            // is paired may be in use with another device, and would be taken away from there.
             repeat(2) { i ->
                 // Until somebody answers, the call page has to stay in front, or the microphone stays off (Landline.apply).
                 while (Landline.inCall && Landline.talk?.since == null) delay(250)
                 if (Sound.connected) return@launch
-                val tapped = (!Calls.fullScreen || talking) && tap(service)
+                val tapped = (!Calls.fullScreen || talking) && tap(service, paired(service).let { all -> if (i == 0) all.take(1) else all })
                 Diary.note("Hörgerät", "Versuch ${i + 1}: " + if (tapped) "angetippt" else "NICHT ANGETIPPT")
-                if (!tapped) return@launch
-                if (connected(14_000)) return@launch
+                if (tapped && connected(14_000)) return@launch
             }
         }
     }
@@ -50,8 +51,7 @@ object HearingAid {
         return Sound.connected
     }
 
-    private suspend fun tap(service: BarService): Boolean {
-        val names = paired(service)
+    private suspend fun tap(service: BarService, names: List<String>): Boolean {
         if (names.isEmpty()) return false
         val sign = service.showSign("Hörgerät wird verbunden", R.drawable.ic_hearing)
         val duringCall = Calls.inFront
@@ -94,7 +94,11 @@ object HearingAid {
     }.getOrDefault(emptyList())
 
     @SuppressLint("MissingPermission")
-    private fun BluetoothDevice.playsSound() = bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO
+    private fun BluetoothDevice.playsSound() = bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO ||
+        uuids.orEmpty().any { it.uuid == MUSIC } // some headphones do not say what they are
+
+    /** What a device offers that plays music (A2DP sink). */
+    private val MUSIC = UUID.fromString("0000110b-0000-1000-8000-00805f9b34fb")
 }
 
 /** The thing itself or whatever around it takes the tap. */

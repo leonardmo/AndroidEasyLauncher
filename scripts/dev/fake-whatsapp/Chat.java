@@ -31,7 +31,9 @@ public class Chat extends Activity {
             call.setContentDescription(kind);
             call.setImageResource(android.R.drawable.ic_menu_call);
             call.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(kind + " starten?")
-                .setNegativeButton("Abbrechen", null).setPositiveButton("Anrufen", (d, w) -> { done(kind + " " + number); running(); }).show());
+                .setNegativeButton("Abbrechen", null).setPositiveButton("Anrufen", (d, w) -> { done(kind + " " + number); running();
+                    // The page of the call: numbers ending in 6 get it after 5 seconds, in 7 only over the notification.
+                    if (!number.endsWith("7")) new Handler(Looper.getMainLooper()).postDelayed(() -> startActivity(new Intent(this, Call.class)), number.endsWith("6") ? 5000 : 300); }).show());
             page.addView(call);
         }
         TextView log = new TextView(this);
@@ -94,10 +96,22 @@ public class Chat extends Activity {
         NotificationManager m = getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("call", "Anruf", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent end = PendingIntent.getBroadcast(this, 1, new Intent(this, HangUp.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, Chat.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, Call.class), PendingIntent.FLAG_IMMUTABLE);
         m.notify(1, new Notification.Builder(this, "call").setSmallIcon(android.R.drawable.ic_menu_call).setContentTitle("Anruf")
             .setCategory(Notification.CATEGORY_CALL).setOngoing(true).setContentIntent(open)
             .addAction(new Notification.Action.Builder(null, "Auflegen", end).build()).build());
+    }
+
+    public static class Call extends Activity {
+        @Override protected void onCreate(Bundle b) {
+            super.onCreate(b);
+            Log.i("FakeWhatsApp", "Anrufseite");
+            TextView text = new TextView(this);
+            text.setText("Anruf läuft");
+            text.setTextSize(60);
+            text.setPadding(40, 200, 0, 0);
+            setContentView(text);
+        }
     }
 
     public static class HangUp extends BroadcastReceiver {

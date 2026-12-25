@@ -18,6 +18,7 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <activity android:name=".Chat$Call" android:exported="false" android:launchMode="singleTask" android:taskAffinity="com.whatsapp.call" />
         <receiver android:name=".Chat$HangUp" android:exported="false" />
     </application>
 </manifest>

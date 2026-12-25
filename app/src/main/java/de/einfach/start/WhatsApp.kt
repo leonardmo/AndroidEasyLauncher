@@ -29,7 +29,7 @@ object WhatsApp {
                     root.findAccessibilityNodeInfosByText(name).firstOrNull { it.isClickable && it.contentDescription?.toString() == name }
                 }
             }
-            button.click() && confirm(chat)
+            button.click() && large(c, chat)
         }
     }
 
@@ -132,9 +132,30 @@ object WhatsApp {
         return true
     }
 
-    /** The first calls are followed by a question whether to call. She has just said so. */
-    private suspend fun confirm(chat: () -> List<AccessibilityNodeInfo>): Boolean {
-        until(1500) { chat().firstNotNullOfOrNull { root -> root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull() }.click() }
+    /**
+     * The sign stays until the call fills the screen. WhatsApp may take 5 seconds for that and shows the chat meanwhile, as if the
+     * call were only a small thing at its edge; and if it stays that way, the notification of the call leads to its page.
+     * The first calls are followed by a question whether to call. She has just said so.
+     */
+    private suspend fun large(c: Context, chat: () -> List<AccessibilityNodeInfo>): Boolean {
+        var confirmed = false
+        var asked = 0
+        var large = 0
+        repeat(60) { i -> // 9 seconds
+            val pages = chat()
+            val question = pages.firstNotNullOfOrNull { root -> root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull() }
+            // Twice in a row: between two pages there is a moment that looks the same.
+            large = if (Phone.inCall && pages.isNotEmpty() && question == null && pages.none { it.byId("conversation_contact_name") != null }) large + 1 else 0
+            if (large == 2) {
+                if (asked > 0) Diary.note("WhatsApp", "Anruf war klein, groß geholt")
+                return true
+            }
+            if (!confirmed) confirmed = question.click()
+            // After 3 and after 6 seconds.
+            if (i == 20 * (asked + 1)) { asked++; Notices.send(c, Notices.talk?.show) }
+            delay(150)
+        }
+        Diary.note("WhatsApp", "ANRUF BLEIBT KLEIN")
         return true
     }
 

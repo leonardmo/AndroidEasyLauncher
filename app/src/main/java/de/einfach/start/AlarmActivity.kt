@@ -74,6 +74,7 @@ class AlarmActivity : ComponentActivity() {
         var now by remember { mutableStateOf(LocalTime.now()) }
         LaunchedEffect(Unit) { while (true) { delay(1000); now = LocalTime.now() } }
         val station = ringing.alarm.station
+        val timer = Alarms.isTimer(ringing.alarm)
         Column(
             Modifier.fillMaxSize().backdrop().safeDrawingPadding().padding(24.dp),
             Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally,
@@ -82,6 +83,7 @@ class AlarmActivity : ComponentActivity() {
             FitText("%d:%02d".format(now.hour, now.minute), 110)
             Text(
                 when {
+                    timer -> "Der Timer ist abgelaufen"
                     station == null || ringing.tone -> "Der Wecker klingelt"
                     else -> "Guten Morgen mit ${station.name}".takeIf { now.hour < 11 } ?: "Es läuft ${station.name}"
                 },
@@ -89,8 +91,8 @@ class AlarmActivity : ComponentActivity() {
             )
             Spacer(Modifier.weight(0.3f))
             val m = Modifier.widthIn(max = 700.dp).fillMaxWidth()
-            BigButton("Ausschalten", m.weight(1f), R.drawable.ic_alarm, Green, size = 40) { AlarmService.off() }
-            BigButton("Noch ${Config.now.snoozeMinutes} Minuten schlafen", m.weight(0.6f), color = Blue, size = 28) { AlarmService.snooze() }
+            BigButton("Ausschalten", m.weight(1f), if (timer) R.drawable.ic_timer else R.drawable.ic_alarm, Green, size = 40) { AlarmService.done() }
+            BigButton(if (timer) "Noch ${AlarmService.MORE} Minuten" else "Noch ${Config.now.snoozeMinutes} Minuten schlafen", m.weight(0.6f), color = Blue, size = 28) { AlarmService.snooze() }
             if (station != null) BigButton("Radio weiterhören", m.weight(0.6f), R.drawable.ic_radio, Blue, size = 28) {
                 AlarmService.radio(this@AlarmActivity, station)
                 val lock = getSystemService(KeyguardManager::class.java)

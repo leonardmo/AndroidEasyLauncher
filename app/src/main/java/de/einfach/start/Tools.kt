@@ -58,9 +58,10 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
             "wetter_vorhersage", "Die Vorhersage für 7 Tage.",
             listOf(Field("ort", "Nur wenn ein anderer Ort gemeint ist als ihr eigener", needed = false)), "Ich schaue nach dem Wetter",
         ) { o -> withContext(Dispatchers.IO) { forecast(o.text("ort")) } },
-        Look("wecker_lesen", "Welche Wecker gestellt sind.", emptyList(), "Ich schaue nach den Weckern") {
+        Look("wecker_lesen", "Welche Wecker gestellt sind, und wie lange der Timer noch läuft.", emptyList(), "Ich schaue nach den Weckern") {
             val now = LocalDateTime.now()
-            Alarms.all.filter { it.on }.joinToString("\n") { a -> "${a.time} Uhr, ${a.repeat.label}" + (nextRing(a, now)?.let { ", klingelt ${ringDay(it, now)}" } ?: "") }.ifEmpty { "Kein Wecker ist gestellt." }
+            Alarms.all.filter { it.on }.joinToString("\n") { a -> "${a.time} Uhr, ${a.repeat.label}" + (nextRing(a, now)?.let { ", klingelt ${ringDay(it, now)}" } ?: "") }.ifEmpty { "Kein Wecker ist gestellt." } +
+                (Alarms.timer?.let { "\nTimer: noch ${countdown(it - System.currentTimeMillis())} (Minuten:Sekunden)." } ?: "\nKein Timer läuft.")
         },
 
         // ---------- People ----------
@@ -128,7 +129,7 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
 
         // ---------- The device ----------
         Do(
-            "wecker_stellen", "Öffnet die Seite, auf der sie einen neuen Wecker mit „Ja“ bestätigt. Auch für „in 20 Minuten“ und Erinnerungen; er klingelt nur und zeigt nicht, woran er erinnert.",
+            "wecker_stellen", "Öffnet die Seite, auf der sie einen neuen Wecker mit „Ja“ bestätigt. Auch für Erinnerungen zu einer Uhrzeit; er klingelt nur und zeigt nicht, woran er erinnert.",
             listOf(
                 Field("uhrzeit", "HH:MM, 24 Stunden"), Field("datum", "JJJJ-MM-TT, nur wenn ein bestimmter Tag gemeint ist", needed = false),
                 Field("wiederholung", "Wie oft", choices = listOf("einmal", "täglich", "montags bis freitags"), needed = false),
@@ -139,6 +140,13 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
             val day = o.text("datum")?.let { runCatching { LocalDate.parse(it) }.getOrNull() ?: throw Refused("Das Datum ist keines: JJJJ-MM-TT.") }
             val a = ring(Wish.Ring(time, repeat, day.takeIf { repeat == Repeat.Once }))
             Deed("Wecker ${a.time} Uhr", nextRing(a, LocalDateTime.now())?.let { ringDay(it, LocalDateTime.now()) }, R.drawable.ic_alarm) { Nav.go(Screen.AlarmAsk(a)) }
+        },
+        Do(
+            "timer_stellen", "Öffnet die Seite, auf der sie einen Timer mit „Ja“ bestätigt: klingelt nach einer Dauer, zum Beispiel beim Kochen oder „erinnere mich in 20 Minuten“. Es gibt nur einen; ein laufender endet dann. Ausschalten und ändern: die Seite „Timer“ öffnen.",
+            listOf(Field("minuten", "Dauer in ganzen Minuten", "integer")),
+        ) { o ->
+            val minutes = o.optInt("minuten").takeIf { it in 1..LONGEST_TIMER } ?: throw Refused("Die Dauer muss zwischen 1 Minute und 24 Stunden liegen. Sonst wecker_stellen.")
+            Deed("Timer ${span(minutes)}", null, R.drawable.ic_timer) { Nav.go(Screen.TimerAsk(minutes)) }
         },
         Do("lautstaerke", "Macht den Ton lauter oder leiser.", listOf(Field("richtung", "Wohin", choices = listOf("lauter", "leiser")), Field("stufen", "1 ist wenig, 3 ist viel", "integer", needed = false))) { o ->
             val up = when (o.text("richtung")) { "lauter" -> true; "leiser" -> false; else -> throw Refused("lauter oder leiser?") }
@@ -193,7 +201,7 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
 
     private fun icon(id: String) = when (id) {
         Tiles.PEOPLE, Tiles.RECENT -> R.drawable.ic_call; Tiles.DIAL -> R.drawable.ic_dial; Tiles.HOTSPOT -> R.drawable.ic_hotspot
-        Tiles.ALARM -> R.drawable.ic_alarm; Tiles.RADIO -> R.drawable.ic_radio; Tiles.TV -> R.drawable.ic_tv; Tiles.INTERNET -> R.drawable.ic_globe
+        Tiles.ALARM -> R.drawable.ic_alarm; Tiles.TIMER -> R.drawable.ic_timer; Tiles.RADIO -> R.drawable.ic_radio; Tiles.TV -> R.drawable.ic_tv; Tiles.INTERNET -> R.drawable.ic_globe
         Tiles.PHOTOS -> R.drawable.ic_photo; Tiles.CAMERA -> R.drawable.ic_camera; Tiles.LISTEN -> R.drawable.ic_listen; Tiles.WHATSAPP -> R.drawable.ic_chat
         else -> R.drawable.ic_apps
     }

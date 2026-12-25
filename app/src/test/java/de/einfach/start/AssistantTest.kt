@@ -54,6 +54,16 @@ class AssistantTest {
         assertEquals(Wish.Open(Tiles.ALARM), said("Wecker"))
     }
 
+    @Test fun timers() {
+        mapOf(
+            "Timer 10 Minuten" to 10, "Stell bitte einen Timer auf zehn Minuten" to 10, "Stelle den Timer auf 25 Minuten." to 25,
+            "Timer eine halbe Stunde" to 30, "Timer Viertelstunde" to 15, "Timer auf dreiviertelstunde" to 45, "Timer anderthalb Stunden" to 90,
+            "Eieruhr fünf Minuten" to 5, "Timer für eine Minute" to 1, "Timer 1 Stunde 20 Minuten" to 80, "Timer 100 Minuten" to 100, "Timer zwei Stunden" to 120,
+        ).forEach { (s, m) -> assertEquals(s, Wish.Timer(m), said(s)) }
+        listOf("Timer", "Mach den Timer aus", "Timer 30 Sekunden", "Timer fünfzehn Minuten", "Timer 2,5 Stunden").forEach { assertEquals(it, Wish.Open(Tiles.TIMER), said(it)) }
+        assertEquals(Wish.Message("Anna", "Der Timer läuft"), said("Schreib Anna der Timer läuft"))
+    }
+
     @Test fun televisionRadioAndTheRest() {
         assertEquals(Wish.Live(1), said("Schalte ZDF ein"))
         assertEquals(Wish.Live(0), said("Mach die ARD an"))

@@ -13,6 +13,9 @@
     "@search",
     "@listen",
     "@photos",
-    "@all"
+    "@all",
+    "@alarm",
+    { "id": "@radio", "wide": true },
+    { "id": "@timer", "wide": true }
   ]
 }

@@ -94,10 +94,11 @@ object Diary {
         on("Ton") {
             when (val p = AlarmService.playing) {
                 null -> "kein Radio oder Wecker"
-                is Playing.Ringing -> "Wecker klingelt"
+                is Playing.Ringing -> if (Alarms.isTimer(p.alarm)) "Timer klingelt" else "Wecker klingelt"
                 is Playing.Radio -> "Radio ${p.station.name}" + if (p.failed) " GEHT NICHT" else if (p.loading) " wird geladen" else " läuft"
             }
         }
+        on("Timer") { if (Alarms.timer != null) "läuft" else "keiner" }
         on("Knopfleiste") { if (BarService.instance != null) "läuft" else "AUS" }
         on("Seite") { Nav.current.javaClass.simpleName }
         on("Einstellungen") { Config.error?.let { "FEHLER $it" } }

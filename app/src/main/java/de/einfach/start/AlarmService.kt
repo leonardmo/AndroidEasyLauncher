@@ -30,8 +30,8 @@ import androidx.core.content.ContextCompat
 
 /** What is sounding right now. */
 sealed interface Playing {
-    /** [tone] is true while the alarm tone sounds, also as the stand-in for a radio station that failed. */
-    data class Ringing(val alarm: Alarm, val tone: Boolean) : Playing
+    /** [tone] is true while the alarm tone sounds, also as the stand-in for a radio station that failed. [before]: the radio a timer interrupted. */
+    data class Ringing(val alarm: Alarm, val tone: Boolean, val before: Station? = null) : Playing
     data class Radio(val station: Station, val failed: Boolean = false, val loading: Boolean = false) : Playing
 }
 
@@ -41,6 +41,8 @@ class AlarmService : Service() {
         private const val CHANNEL = "alarm"
         private const val TEST = "test"
         private const val RADIO = "radio"
+        /** "Noch 5 Minuten" when a timer has ended. */
+        const val MORE = 5
         private const val GIVE_UP = 30 * 60_000L
 
         var playing by mutableStateOf<Playing?>(null); private set
@@ -51,17 +53,30 @@ class AlarmService : Service() {
         fun radio(c: Context, station: Station) = start(c, RADIO, station)
         fun off() { instance?.finish() }
 
+        /** She has heard it. If a timer interrupted the radio, that goes on. */
+        fun done() {
+            val s = instance ?: return
+            (playing as? Playing.Ringing)?.before?.let { radio(s, it) } ?: off()
+        }
+
         /** Silent while she speaks, but it goes on. */
         fun hush(on: Boolean) { if (playing is Playing.Radio) runCatching { instance?.player?.setVolume(if (on) 0f else 1f, if (on) 0f else 1f) } }
 
         fun snooze() {
+            later()
+            done()
+        }
+
+        private fun later() {
             val a = (playing as? Playing.Ringing)?.alarm ?: return
-            Alarms.postpone(a, Config.now.snoozeMinutes)
-            off()
+            Alarms.postpone(a, if (Alarms.isTimer(a)) MORE else Config.now.snoozeMinutes)
         }
 
         /** Somebody is calling: the call comes first, the alarm tries again later. */
-        fun pauseForCall() = if (playing is Playing.Ringing) snooze() else off()
+        fun pauseForCall() {
+            later()
+            off()
+        }
 
         private fun start(c: Context, action: String, what: Any) {
             next = what
@@ -93,7 +108,7 @@ class AlarmService : Service() {
             },
         )
         // Must follow every startForegroundService() at once, whatever happens next.
-        startForeground(1, notification(if (intent?.action == RADIO) "Radio" else "Wecker", intent?.action != RADIO))
+        startForeground(1, notification(if (intent?.action == RADIO) "Radio" else if (Alarms.isTimer(intent?.getIntExtra("id", -1) ?: -1)) "Timer" else "Wecker", intent?.action != RADIO))
         val what = next
         next = null
         when (intent?.action) {
@@ -102,7 +117,7 @@ class AlarmService : Service() {
                 when {
                     alarm == null -> if (playing == null) finish()
                     // Never blast into an ear that is on the phone.
-                    audio.mode != AudioManager.MODE_NORMAL -> {
+                    audio.mode != AudioManager.MODE_NORMAL || Landline.inCall -> {
                         Alarms.postpone(alarm, 2)
                         if (playing == null) finish()
                     }
@@ -133,9 +148,10 @@ class AlarmService : Service() {
     // ---------- Alarm ----------
 
     private fun ring(alarm: Alarm) {
+        val radio = (playing as? Playing.Radio)?.station.takeIf { Alarms.isTimer(alarm) }
         silence()
         awake.acquire(GIVE_UP + 60_000)
-        playing = Playing.Ringing(alarm, tone = alarm.station == null)
+        playing = Playing.Ringing(alarm, tone = alarm.station == null, before = radio)
         volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, if (alarm.loud) max else max * 6 / 10, 0) }

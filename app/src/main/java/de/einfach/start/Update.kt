@@ -101,8 +101,8 @@ object Update {
     private fun unfit(c: Context): String? {
         if (!allowed(c)) return "✗  Die App darf noch keine Apps installieren (oben „Erlauben“)."
         if (runCatching { Phone.inCall || Calls.ringing != null }.getOrDefault(false)) return "✗  Gerade läuft ein Anruf. Bitte danach."
-        val alarm = runCatching { Alarms.next(LocalDateTime.now())?.second }.getOrNull()
-        if (alarm != null && Duration.between(LocalDateTime.now(), alarm).toMinutes() < 10) return "✗  Gleich klingelt der Wecker. Bitte danach."
+        val alarm = runCatching { Alarms.nextNoise() }.getOrNull()
+        if (alarm != null && Duration.between(LocalDateTime.now(), alarm).toMinutes() < 10) return "✗  Gleich klingelt der Wecker oder der Timer. Bitte danach."
         return null
     }
 

@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -56,6 +57,12 @@ fun ringDay(at: LocalDateTime, now: LocalDateTime): String {
 /** Kept in storage that is readable before the first unlock, so a restart in the night cannot lose an alarm. */
 object Alarms {
     const val RING = "de.einfach.start.RING"
+
+    /** Rings like an alarm, but is in no list. */
+    private const val TIMER = -2
+    fun isTimer(a: Alarm) = isTimer(a.id)
+    fun isTimer(id: Int) = id == TIMER
+
     private lateinit var app: Context
     private lateinit var sp: SharedPreferences
 
@@ -63,6 +70,9 @@ object Alarms {
 
     /** Epoch milliseconds of a postponed ring, with the alarm it belongs to. */
     private var snoozed: Pair<Alarm, Long>? = null
+
+    /** When the timer ends, in epoch milliseconds; null if none is running. */
+    var timer by mutableStateOf<Long?>(null); private set
 
     fun init(context: Context) {
         app = context.applicationContext
@@ -74,8 +84,25 @@ object Alarms {
         sp.getString("snoozed", null)?.let { s ->
             runCatching { JSONObject(s).let { snoozed = read(it.getJSONObject("alarm")) to it.getLong("at") } }
         }
+        // Ended while the device was switched off: still rings if that was only a moment ago.
+        timer = sp.getLong("timer", 0).takeIf { it > System.currentTimeMillis() - 30 * 60_000 }
         schedule()
     }
+
+    fun startTimer(minutes: Int) = keepTimer(System.currentTimeMillis() + minutes.coerceIn(1, LONGEST_TIMER) * 60_000L)
+    fun moveTimer(minutes: Int) { timer?.let { keepTimer((it + minutes * 60_000L).coerceAtMost(System.currentTimeMillis() + LONGEST_TIMER * 60_000L)) } }
+    fun stopTimer() = keepTimer(null)
+
+    private fun keepTimer(end: Long?) {
+        storeTimer(end)
+        schedule()
+    }
+
+    /** The next moment anything here makes a noise. */
+    fun nextNoise(): LocalDateTime? = listOfNotNull(
+        next(LocalDateTime.now())?.second,
+        (timer?.let(::listOf).orEmpty() + listOfNotNull(snoozed?.second)).minOrNull()?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) },
+    ).minOrNull()
 
     fun next(now: LocalDateTime): Pair<Alarm, LocalDateTime>? =
         all.mapNotNull { a -> nextRing(a, now)?.let { a to it } }.minByOrNull { it.second }
@@ -97,12 +124,20 @@ object Alarms {
     }
 
     fun postpone(a: Alarm, minutes: Int) {
+        if (isTimer(a)) return startTimer(minutes)
         snooze(a, System.currentTimeMillis() + minutes * 60_000L)
         schedule()
     }
 
     /** Called when the system wakes us: which alarm is due? Ends one-time alarms and sets the next one. */
     fun take(id: Int): Alarm? {
+        if (id == TIMER) {
+            // She may have changed it in the very moment it ended.
+            val due = timer.let { it != null && it <= System.currentTimeMillis() + 1000 }
+            if (due) storeTimer(null)
+            schedule()
+            return if (due) Alarm(TIMER) else null
+        }
         val pending = snoozed
         val now = LocalDateTime.now()
         val due = if (pending != null && pending.first.id == id && pending.second <= System.currentTimeMillis() + 1000) {
@@ -121,7 +156,7 @@ object Alarms {
         val regular = next(now)?.let { (a, at) -> a.id to at.atZone(zone).toInstant().toEpochMilli() }
         val later = snoozed?.let { (a, at) -> a.id to at }
         val manager = app.getSystemService(AlarmManager::class.java)
-        val first = listOfNotNull(regular, later).minByOrNull { it.second }
+        val first = listOfNotNull(regular, later, timer?.let { TIMER to it }).minByOrNull { it.second }
         val ring = PendingIntent.getForegroundService(
             app, 1, Intent(app, AlarmService::class.java).setAction(RING).putExtra("id", first?.first ?: -1),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -141,6 +176,11 @@ object Alarms {
     private fun snooze(a: Alarm?, at: Long) {
         snoozed = a?.let { it to at }
         sp.edit().putString("snoozed", a?.let { JSONObject().put("alarm", write(it)).put("at", at).toString() }).commit()
+    }
+
+    private fun storeTimer(end: Long?) {
+        timer = end
+        sp.edit().apply { if (end == null) remove("timer") else putLong("timer", end) }.commit()
     }
 
     private fun write(a: Alarm) = JSONObject().put("id", a.id).put("hour", a.hour).put("minute", a.minute)

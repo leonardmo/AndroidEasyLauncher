@@ -42,4 +42,17 @@ class AlarmTest {
         assertEquals(260.0, rises.toDouble(), 1.0)
         assertEquals(0, s[halfSecond + 10].toInt())
     }
+
+    @Test fun timerShowsWhatIsLeft() {
+        assertEquals("10:00", countdown(600_000))
+        assertEquals("10:00", countdown(599_001))
+        assertEquals("9:59", countdown(599_000))
+        assertEquals("0:01", countdown(1))
+        assertEquals("0:00", countdown(-5))
+        assertEquals("1:00:00", countdown(3_600_000))
+        assertEquals("1 Minute", span(1))
+        assertEquals("45 Minuten", span(45))
+        assertEquals("1 Stunde", span(60))
+        assertEquals("2 Stunden 1 Minute", span(121))
+    }
 }

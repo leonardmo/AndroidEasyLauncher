@@ -35,8 +35,11 @@ fun AlarmListScreen() {
             if (Alarms.all.isEmpty()) Info("Kein Wecker")
             else PagedGrid(Alarms.all, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
         }
-        BigButton("Neuer Wecker", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 92.dp), R.drawable.ic_alarm, Green, size = 28) {
-            Nav.go(Screen.AlarmEdit(Alarm(Alarms.newId()), AlarmStep.Time))
+        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+            BigButton("Neuer Wecker", Modifier.weight(1.5f).heightIn(min = 92.dp), R.drawable.ic_alarm, Green, size = 28) {
+                Nav.go(Screen.AlarmEdit(Alarm(Alarms.newId()), AlarmStep.Time))
+            }
+            BigButton("Timer", Modifier.weight(1f).heightIn(min = 92.dp), R.drawable.ic_timer, note = timerLeft()?.let(::countdown), size = 28) { Nav.go(Screen.Timer) }
         }
     }
 }

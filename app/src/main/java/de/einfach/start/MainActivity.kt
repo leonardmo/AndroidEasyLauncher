@@ -49,6 +49,8 @@ sealed interface Screen {
     data object Radio : Screen
     data object Listen : Screen
     data object AlarmList : Screen
+    data object Timer : Screen
+    data class TimerAsk(val minutes: Int) : Screen
     data class AlarmEdit(val alarm: Alarm, val step: AlarmStep) : Screen
     data class OnePerson(val person: Person) : Screen
     data object Weather : Screen
@@ -100,6 +102,8 @@ object Nav {
     fun back() { if (inside?.invoke() != true && stack.size > 1) { Aloud.stop(); stack.removeAt(stack.lastIndex); changed = SystemClock.uptimeMillis() } }
     /** Same page with changed content, so "Zurück" does not undo every single tap. */
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
+    /** The page stayed but shows other buttons: a second tap of the same finger must not press these either. */
+    fun settle() { changed = SystemClock.uptimeMillis() }
     fun home() { Aloud.stop(); while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 }
 
@@ -221,6 +225,8 @@ private fun StartApp() {
                         Screen.Radio -> RadioScreen()
                         Screen.Listen -> ListenScreen()
                         Screen.AlarmList -> AlarmListScreen()
+                        Screen.Timer -> TimerScreen()
+                        is Screen.TimerAsk -> TimerAskScreen(screen.minutes)
                         is Screen.AlarmEdit -> AlarmEditScreen(screen.alarm, screen.step)
                         is Screen.OnePerson -> PersonScreen(screen.person)
                         Screen.Weather -> WeatherScreen()

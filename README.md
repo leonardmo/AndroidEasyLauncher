@@ -9,6 +9,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 
 - **Calls**: one page on phone and tablet: favourites, everybody by the first letter of the first or last name, the people of the last calls, search, dial pad that shows whose number it is; incoming calls full screen with two buttons
 - **Landline on the tablet**: calls and rings as one more telephone on a Telekom line, sound in the hearing aid
+- **Timer**: one tap starts it, the time left stands on the home screen
 - **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`

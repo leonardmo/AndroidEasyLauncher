@@ -20,6 +20,7 @@ object Tiles {
     const val HOTSPOT = "@hotspot"
     const val ALARM = "@alarm"
     const val RADIO = "@radio"
+    const val TIMER = "@timer"
     const val LISTEN = "@listen"
     const val ALL = "@all"
     const val SEARCH = "@search"
@@ -29,7 +30,7 @@ object Tiles {
     const val ZDF = "com.zdf.android.mediathek"
     const val ARD = "de.swr.avp.ard"
 
-    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN)
+    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, TIMER, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN)
 }
 
 data class AppInfo(val pkg: String, val label: String)
@@ -57,6 +58,7 @@ object Apps {
         Tiles.HOTSPOT -> "Internet fürs Tablet"
         Tiles.ALARM -> "Wecker"
         Tiles.RADIO -> "Radio"
+        Tiles.TIMER -> "Timer"
         Tiles.ALL -> "Alle Apps"
         Tiles.WEATHER -> "Wetter"
         Tiles.PHOTOS -> "Fotos"

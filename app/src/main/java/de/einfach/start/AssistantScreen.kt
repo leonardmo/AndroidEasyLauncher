@@ -140,6 +140,7 @@ fun fulfil(context: Context, where: Where, wish: Wish, people: List<Person>) {
         is Wish.Call -> Nav.replace(who(wish.name, find(wish.name), null))
         is Wish.Message -> Nav.replace(who(wish.name, find(wish.name), wish.text))
         is Wish.Ring -> Nav.replace(Screen.AlarmAsk(ring(wish)))
+        is Wish.Timer -> Nav.replace(Screen.TimerAsk(wish.minutes))
         is Wish.Live -> Nav.replace(Screen.Live(wish.channel))
         is Wish.Episodes -> Nav.replace(Screen.Films(wish.show))
         is Wish.Find -> Nav.replace(Screen.Search(where, Search.essence(wish.words)))

@@ -20,6 +20,7 @@ sealed interface Wish {
     /** [text] is empty if she has not said yet what to write. */
     data class Message(val name: String, val text: String) : Wish
     data class Ring(val time: LocalTime, val repeat: Repeat = Repeat.Once, val day: LocalDate? = null) : Wish
+    data class Timer(val minutes: Int) : Wish
     data class Live(val channel: Int) : Wish
     data class Episodes(val show: Show) : Wish
     data class Radio(val station: Station?) : Wish
@@ -38,7 +39,7 @@ class Rules(private val names: List<String>, private val layout: Layout, private
     fun understand(spoken: String): Wish? {
         val s = spoken.trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
             .replace(Regex("^((hallo|hey|bitte|kannst du|kannst du mir|können sie|könntest du|ich möchte|ich will|ich würde gerne?|mal|jetzt)[ ,]+)+", I), "")
-        return emergency(s) ?: web(s) ?: alarm(s) ?: message(s) ?: call(s) ?: device(s) ?: watch(s)
+        return emergency(s) ?: web(s) ?: timer(s) ?: alarm(s) ?: message(s) ?: call(s) ?: device(s) ?: watch(s)
     }
 
     private fun emergency(s: String): Wish? {
@@ -61,6 +62,22 @@ class Rules(private val names: List<String>, private val layout: Layout, private
         ).firstNotNullOfOrNull { Regex(it, I).find(s)?.groupValues?.get(1) }?.let { return Wish.Web(it) }
         val named = s.replace(Regex("^(öffne|zeig\\w*|geh\\w* auf)( mir)?( die (seite|internetseite|webseite))? ", I), "")
         return Wish.Web(named).takeIf { Internet.website(named) != null }
+    }
+
+    /** "Timer 10 Minuten", "Stell einen Timer auf eine halbe Stunde". Without a time, or to end it: the page. */
+    private fun timer(s: String): Wish? {
+        if (!Regex("\\b(timer|eieruhr|kurzzeitwecker|küchenwecker)\\b", I).containsMatchIn(s) || Regex("^(schreib|sag|schick|send|nachricht)", I).containsMatchIn(s)) return null
+        if (Regex("\\b(aus|ausschalten|stop\\w*|beende\\w*|lösch\\w*)\\b", I).containsMatchIn(s)) return Wish.Open(Tiles.TIMER)
+        fun amount(unit: String) = Regex("(?<![\\p{L}\\d,.])(\\d{1,3}|eine|$NUMBER)[ -]?$unit", I).find(s)?.let { number(it.groupValues[1]) }
+        val minutes = when {
+            Regex("\\bsekunde", I).containsMatchIn(s) -> null
+            Regex("\\bdreiviertelstunde", I).containsMatchIn(s) -> 45
+            Regex("\\bviertelstunde", I).containsMatchIn(s) -> 15
+            Regex("\\b(eineinhalb|anderthalb) stunden", I).containsMatchIn(s) -> 90
+            Regex("\\bhalbe stunde", I).containsMatchIn(s) -> 30
+            else -> listOfNotNull(amount("stunde")?.times(60), amount("minute")).takeIf { it.isNotEmpty() }?.sum()
+        }
+        return if (minutes != null && minutes in 1..LONGEST_TIMER) Wish.Timer(minutes) else Wish.Open(Tiles.TIMER)
     }
 
     private fun alarm(s: String): Wish? {

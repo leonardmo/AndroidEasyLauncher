@@ -156,9 +156,15 @@ private fun NowRunning() {
     }
     if (Listen.state != Listen.State.Off) BigButton("Zuhören aus", Modifier.fillMaxWidth(), R.drawable.ic_listen, Red) { Listen.stop() }
     when (val p = AlarmService.playing) {
-        is Playing.Ringing -> BigButton("Wecker aus", Modifier.fillMaxWidth(), R.drawable.ic_alarm, Red) { AlarmService.off() }
+        is Playing.Ringing -> Alarms.isTimer(p.alarm).let { timer ->
+            BigButton(if (timer) "Timer aus" else "Wecker aus", Modifier.fillMaxWidth(), if (timer) R.drawable.ic_timer else R.drawable.ic_alarm, Red) { AlarmService.done() }
+        }
         is Playing.Radio -> BigButton("Radio aus", Modifier.fillMaxWidth(), R.drawable.ic_radio, Red, note = p.station.name) { AlarmService.off() }
         null -> Unit
+    }
+    // Where the timer has no tile of its own.
+    if (Config.now.tiles.none { it.id == Tiles.TIMER }) timerLeft()?.let {
+        BigButton("Timer ${countdown(it)}", Modifier.fillMaxWidth(), R.drawable.ic_timer, Blue) { Nav.go(Screen.Timer) }
     }
 }
 
@@ -212,6 +218,7 @@ fun openTile(context: Context, id: String) {
         Tiles.HOTSPOT -> Hotspot.toggle()
         Tiles.ALARM -> Nav.go(Screen.AlarmList)
         Tiles.RADIO -> Nav.go(Screen.Radio)
+        Tiles.TIMER -> Nav.go(Screen.Timer)
         Tiles.ALL -> Nav.go(Screen.AllApps)
         Tiles.WEATHER -> Nav.go(Screen.Weather)
         Tiles.PHOTOS -> Nav.go(Screen.Photos)
@@ -256,6 +263,7 @@ private fun tileNote(id: String): String? = when (id) {
         // Within a day the time says it all.
         if (at.isBefore(Device.now.plusDays(1))) timeFormat.format(at) else noteDay.format(at)
     }
+    Tiles.TIMER -> timerLeft()?.let(::countdown)
     else -> null
 }
 
@@ -266,6 +274,7 @@ fun tileColor(id: String) = when (id) {
     Tiles.RECENT, Tiles.TV -> Color(0xFF6750A4)
     Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN -> Color(0xFF006A6A)
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
+    Tiles.TIMER -> Color(0xFF5D6300)
     Tiles.PHOTOS -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
     Tiles.SEARCH -> Color(0xFF7A5900)
@@ -276,7 +285,14 @@ fun tileColor(id: String) = when (id) {
 private fun Tile(spec: TileSpec, modifier: Modifier) {
     val context = LocalContext.current
     val badge = Notices.visible.count { if (spec.id == Tiles.RECENT) it.phone && !it.isCall else it.pkg == spec.id }
-    val solid = if (spec.id == Tiles.HOTSPOT && Hotspot.on || spec.id == Tiles.LISTEN && Listen.state != Listen.State.Off) Green else spec.color?.let { Color(it) }
+    val on = when (spec.id) {
+        Tiles.HOTSPOT -> Hotspot.on
+        Tiles.LISTEN -> Listen.state != Listen.State.Off
+        Tiles.TIMER -> Alarms.timer != null
+        Tiles.RADIO -> AlarmService.playing.let { it is Playing.Radio && !it.failed }
+        else -> false
+    }
+    val solid = if (on) Green else spec.color?.let { Color(it) }
     val color = solid ?: tileColor(spec.id)
     val label = spec.label ?: Apps.label(context, spec.id)
     val note = tileNote(spec.id)
@@ -290,7 +306,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             val flat = room < 130.dp
             // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
             if (flat) {
-                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold) }) else null
+                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = if (spec.wide) 32.sp else 20.sp, lineHeight = if (spec.wide) 38.sp else 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
@@ -302,6 +318,13 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
                     }
                     TileLabel(label, 24, 1, TextAlign.Center)
                 }
+            } else if (spec.wide && note != null && note != BUSY) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                // Room for the state beside the symbol, large enough to be read from afar.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Badged(badge) { TilePicture(spec.id, (room - 46.dp).coerceIn(24.dp, 84.dp), plain = solid != null, color) }
+                    Text(note, maxLines = 1, softWrap = false, fontSize = if (note.length > 5) 32.sp else 46.sp, fontWeight = FontWeight.Bold)
+                }
+                TileLabel(label, 22, 1, TextAlign.Center)
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 // The words come first: with a second line below, the symbol makes room.
                 val picture = (room - (if (note == null) 46.dp else 72.dp)).coerceIn(24.dp, 84.dp)
@@ -359,6 +382,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.HOTSPOT -> R.drawable.ic_hotspot
         Tiles.ALARM -> R.drawable.ic_alarm
         Tiles.RADIO -> R.drawable.ic_radio
+        Tiles.TIMER -> R.drawable.ic_timer
         Tiles.PHOTOS -> R.drawable.ic_photo
         Tiles.TV -> R.drawable.ic_tv
         Tiles.LISTEN -> R.drawable.ic_listen

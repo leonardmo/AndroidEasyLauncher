@@ -5,20 +5,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -26,20 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val PhotoColor = tileColor(Tiles.PHOTOS)
 
 /** Faces are rarely at the bottom: what is cut off an upright photo is cut off there. */
 private val Upper = BiasAlignment(0f, -0.5f)
-
-/** How long "Abspielen" shows each photo. */
-private const val SHOW_TIME = 7000L
 
 /** One folder: its folders first, then its photos, all as large pictures. The page is the same however deep it lies. */
 @Composable
@@ -89,10 +83,8 @@ private fun Small(photo: Photo, description: String?, modifier: Modifier) = key(
 @Composable
 fun PhotoScreen(screen: Screen.OnePhoto) {
     val context = LocalContext.current
-    val view = LocalView.current
     val photos = screen.album.photos
     val i = screen.index.coerceIn(photos.indices)
-    var playing by remember { mutableStateOf(false) }
     // Null: cannot be shown. Only this photo and its neighbours are kept, as they are large.
     val images = remember { mutableStateMapOf<Int, ImageBitmap?>() }
     val side = context.resources.displayMetrics.run { maxOf(widthPixels, heightPixels) }.coerceAtMost(2560)
@@ -105,16 +97,6 @@ fun PhotoScreen(screen: Screen.OnePhoto) {
     LaunchedEffect(i) {
         images.keys.filter { it !in i - 1..i + 1 }.forEach { images.remove(it) }
         for (n in listOf(i, i + 1, i - 1)) if (n in photos.indices && n !in images) images[n] = withContext(Dispatchers.IO) { Photos.large(context, photos[n], side) }
-    }
-    // Its time begins when it can be seen.
-    LaunchedEffect(playing, i, i in images) {
-        if (!playing || i !in images) return@LaunchedEffect
-        delay(SHOW_TIME)
-        if (i < photos.lastIndex) show(i + 1) else playing = false
-    }
-    DisposableEffect(playing) {
-        view.keepScreenOn = playing
-        onDispose { view.keepScreenOn = false }
     }
 
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
@@ -130,29 +112,24 @@ fun PhotoScreen(screen: Screen.OnePhoto) {
                 FitText("${i + 1} von ${photos.size}", 20, FontWeight.Normal, color = Color.White)
             }
         }
-        val previous = @Composable { m: Modifier -> PhotoButton("Voriges", R.drawable.ic_previous, m, enabled = i > 0) { playing = false; show(i - 1) } }
-        val next = @Composable { m: Modifier -> PhotoButton("Nächstes", R.drawable.ic_next, m, enabled = i < photos.lastIndex) { playing = false; show(i + 1) } }
-        val play = @Composable { m: Modifier ->
-            PhotoButton(if (playing) "Pause" else "Abspielen", if (playing) R.drawable.ic_pause else R.drawable.ic_play, m, Green, photos.size > 1) {
-                if (!playing && i == photos.lastIndex) show(0)
-                playing = !playing
-            }
-        }
+        val previous = @Composable { m: Modifier -> PhotoButton("Voriges", R.drawable.ic_previous, m, enabled = i > 0) { show(i - 1) } }
+        val next = @Composable { m: Modifier -> PhotoButton("Nächstes", R.drawable.ic_next, m, enabled = i < photos.lastIndex) { show(i + 1) } }
         val back = @Composable { m: Modifier -> BarGroup(listOf("back"), m) }
+        // "Zurück" leads away from the photos, so it stands apart from the two that turn them.
         if (narrow()) {
             where(Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { previous(Modifier.weight(1f)); next(Modifier.weight(1f)) }
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { play(Modifier.weight(1f)); back(Modifier.weight(1f)) }
+            back(Modifier.padding(top = APART).fillMaxWidth())
         } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            where(Modifier.weight(1f))
-            previous(Modifier.weight(1.2f))
-            next(Modifier.weight(1.2f))
-            play(Modifier.weight(1.1f))
-            back(Modifier.weight(1.1f))
+            where(Modifier.weight(0.9f))
+            previous(Modifier.weight(1.3f))
+            next(Modifier.weight(1.3f))
+            Spacer(Modifier.width(APART))
+            back(Modifier.weight(1.3f))
         }
     }
 }
 
 @Composable
-private fun PhotoButton(text: String, icon: Int, modifier: Modifier, color: Color = Blue, enabled: Boolean = true, onClick: () -> Unit) =
-    BigButton(text, modifier.heightIn(max = 76.dp), icon, color, enabled, onClick = onClick)
+private fun PhotoButton(text: String, icon: Int, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) =
+    BigButton(text, modifier.heightIn(max = 76.dp), icon, enabled = enabled, onClick = onClick)

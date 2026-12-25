@@ -2,8 +2,10 @@
 // It sees neither sound nor picture, and not the key they are encrypted with (public/keys.js).
 import { DurableObject } from 'cloudflare:workers'
 
-const RING_ALIVE = 150_000 // the tablet says "ping" every minute; silent for longer means it is not there
+const RING_ALIVE = 150_000 // the tablet, and everybody in the family's room, says "ping" every minute; silent for longer means it is not there
 const INVITED = 2 * 3600_000 // how long a link in a message can be used
+const CHECK = 60_000 // a phone that lost the internet does not say goodbye
+const MOST = 8 // of the family in their room at once
 
 export default {
   async fetch(request, env) {
@@ -15,7 +17,7 @@ export default {
   },
 }
 
-/** One home: one tablet, the people who may call it, and at most one call at a time. */
+/** One home: one tablet, the people who may call it, at most one call at a time, and the family's room, which is always open. */
 export class Home extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
@@ -44,7 +46,7 @@ export class Home extends DurableObject {
       for (const ws of this.ctx.getWebSockets()) if (who(ws).id === id) ws.close(4003, 'removed')
       return Response.json({ ok: true })
     }
-    if (request.method !== 'PUT' || !['person', 'tablet'].includes(kind) || !isHash(hash)) return new Response('Bad request', { status: 400 })
+    if (request.method !== 'PUT' || !['person', 'tablet', 'family'].includes(kind) || !isHash(hash)) return new Response('Bad request', { status: 400 })
     this.sql.exec('DELETE FROM keys WHERE id = ?', id)
     this.sql.exec('INSERT INTO keys VALUES (?, ?, ?, NULL)', hash, kind, id)
     return Response.json({ ok: true })
@@ -56,7 +58,8 @@ export class Home extends DurableObject {
     const me = who(ws)
     if (!me.kind) return this.enter(ws, m)
     if (me.kind === 'tablet') return this.fromTablet(ws, m)
-    if (m.type === 'end') this.end(ws)
+    if (m.type !== 'end') return
+    if (me.kind === 'family') this.leaves(ws); else this.end(ws)
   }
 
   async enter(ws, m) {
@@ -68,9 +71,17 @@ export class Home extends DurableObject {
       for (const old of this.ctx.getWebSockets()) if (old !== ws && who(old).kind === 'tablet') { old.serializeAttachment({ kind: 'replaced' }); old.close(4002, 'replaced') }
       ws.serializeAttachment({ kind: 'tablet', id: key.id, since: Date.now() })
       send(ws, { type: 'ready' })
+      send(ws, { type: 'there', count: this.family().length })
       const call = this.call()
       if (call?.state === 'ringing' && this.caller(call.id)) send(ws, { type: 'ring', call: call.id, person: call.person })
       return
+    }
+    if (key.kind === 'family') { // nobody has to answer: she comes by herself, or is there already
+      if (this.family().length >= MOST) { send(ws, { type: 'full' }); return ws.close(1000, 'full') }
+      ws.serializeAttachment({ kind: 'family', id: key.id, since: Date.now() })
+      send(ws, await this.room(key.hash, 'family-' + crypto.randomUUID()))
+      await this.ctx.storage.setAlarm(Date.now() + CHECK)
+      return this.tell()
     }
     const tablet = this.tablet()
     const call = this.call()
@@ -89,6 +100,10 @@ export class Home extends DurableObject {
   }
 
   async fromTablet(ws, m) {
+    if (m.type === 'room') {
+      const key = this.sql.exec("SELECT hash FROM keys WHERE kind = 'family'").toArray()[0]
+      return send(ws, key ? await this.room(key.hash, 'tablet') : { type: 'noroom' })
+    }
     const call = this.call()
     if (m.type === 'invite') { // she calls: the page behind a link in a message is the other side
       if (!isHash(m.hash)) return
@@ -105,8 +120,32 @@ export class Home extends DurableObject {
     if (m.type === 'end') return this.over(call, 'ended', ws)
   }
 
-  async webSocketClose(ws) { this.left(ws) }
-  async webSocketError(ws) { this.left(ws) }
+  async webSocketClose(ws) { this.leaves(ws); this.left(ws) }
+  async webSocketError(ws) { this.leaves(ws); this.left(ws) }
+
+  // ---------- The family's room ----------
+
+  /** Always the same room, so that a phone or the tablet can come back to it after a lost connection. */
+  async room(hash, identity) {
+    const id = 'family-' + (await sha256('room ' + hash)).slice(0, 32)
+    return { type: 'room', call: id, url: this.env.LIVEKIT_URL, token: await access(this.env, id, identity) }
+  }
+
+  family() { return this.ctx.getWebSockets().filter(ws => who(ws).kind === 'family' && this.alive(ws)) }
+
+  tell() { const tablet = this.tablet(); if (tablet) send(tablet, { type: 'there', count: this.family().length }) }
+
+  leaves(ws) {
+    if (who(ws).kind !== 'family') return
+    ws.serializeAttachment({ kind: 'gone' })
+    this.tell()
+  }
+
+  async alarm() {
+    const all = this.ctx.getWebSockets().filter(ws => who(ws).kind === 'family')
+    for (const ws of all) if (!this.alive(ws)) { this.leaves(ws); ws.close(1000, 'silent') }
+    if (this.family().length) await this.ctx.storage.setAlarm(Date.now() + CHECK)
+  }
 
   /** The caller gave up or lost the connection. A call that is going on goes on: its sound does not come through here. */
   left(ws) {
@@ -154,11 +193,11 @@ export class Home extends DurableObject {
   caller(call) { return this.ctx.getWebSockets().find(ws => who(ws).call === call && ws.readyState === 1) }
 
   tablet() {
-    return this.ctx.getWebSockets().find(ws => {
-      const me = who(ws)
-      if (me.kind !== 'tablet' || ws.readyState !== 1) return false
-      return Date.now() - Math.max(me.since, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0) < RING_ALIVE
-    })
+    return this.ctx.getWebSockets().find(ws => who(ws).kind === 'tablet' && this.alive(ws))
+  }
+
+  alive(ws) {
+    return ws.readyState === 1 && Date.now() - Math.max(who(ws).since, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0) < RING_ALIVE
   }
 }
 

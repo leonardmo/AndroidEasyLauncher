@@ -37,7 +37,7 @@ public class Chat extends Activity {
         TextView name = new TextView(this);
         name.setId(R.id.conversation_contact_name);
         // Numbers ending in 9 open the wrong chat, to see that nothing is pressed there.
-        name.setText(number.endsWith("9") ? "Jemand Anders" : "+" + number);
+        name.setText(number.startsWith(NUMBER) ? GROUP : number.endsWith("9") ? "Jemand Anders" : "+" + number);
         page.addView(name);
         for (String kind : new String[] {"Videoanruf", "Sprachanruf"}) {
             ImageButton call = new ImageButton(this);

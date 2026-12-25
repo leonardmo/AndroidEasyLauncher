@@ -65,7 +65,7 @@ object Report {
     }
 
     /** Who gets it. A group that was renamed meanwhile is still the same one, under its new name. */
-    private fun recipient(c: Context): Person? {
+    fun recipient(c: Context): Person? {
         val helper = Config.now.helper ?: return null
         val all = People.everybody(c)
         all.firstOrNull { it.name.equals(helper, ignoreCase = true) }?.let { return it }

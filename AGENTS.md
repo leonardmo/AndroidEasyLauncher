@@ -116,6 +116,9 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   sound; `VideoCall.sound` finds it by reflection, so after an update of LiveKit check in the diary that "spielt auf" is still a number (2 loudspeaker, 8 hearing aid).
   Test the echo with speech, not with the beep of a browser's made-up microphone: that one comes back although speech does not.
 - Only one device can use the tablet's key for the doorbell, a second one throws it out. On an emulator use a doorbell of your own: `server/README.md`, "Trying it".
+- The family's room (tile `@family`, `Video.join`) is always the same room and rings nobody. Alone in it she only waits: no camera, no LiveKit, and any call may take its place.
+  Her tap writes to the chat that also gets "Problem", at most every ten minutes and only if nobody is there. On a real device test it only with a browser already in the room
+  (the tile says "1 da"), or the real chat gets a message.
 - "Mit Bild" calls people who have a personal link (their name is entered in the helper's settings) by a link over WhatsApp, everybody else by WhatsApp itself.
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or

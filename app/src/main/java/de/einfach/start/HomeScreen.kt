@@ -221,6 +221,7 @@ fun openTile(context: Context, id: String) {
         Tiles.PHOTOS -> Nav.go(Screen.Photos)
         Tiles.TV -> Nav.go(Screen.Programme())
         Tiles.LISTEN -> Nav.go(Screen.Listen)
+        Tiles.FAMILY -> Video.join(context)
         Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
         Tiles.INTERNET -> Nav.go(Screen.Internet())
         Tiles.ASSISTANT -> Nav.go(Screen.Assistant(Where.Everything))
@@ -232,11 +233,13 @@ fun openTile(context: Context, id: String) {
 
 @Composable
 private fun HomeTiles(modifier: Modifier) {
+    // The family's room only where it was set up.
+    val tiles = Config.now.tiles.filter { it.id != Tiles.FAMILY || Video.hasRoom() }
     // A few tiles share the whole width instead of leaving a gap.
-    val columns = Config.now.columns.coerceAtMost(Config.now.tiles.sumOf { it.span(Config.now.columns) })
+    val columns = Config.now.columns.coerceAtMost(tiles.sumOf { it.span(Config.now.columns) })
     val gap = if (narrow()) 10.dp else 14.dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        tileRows(Config.now.tiles, columns).forEach { row ->
+        tileRows(tiles, columns).forEach { row ->
             BoxWithConstraints(Modifier.weight(1f)) {
                 val one = (maxWidth - gap * (columns - 1)) / columns
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -261,6 +264,7 @@ private fun tileNote(id: String): String? = when (id) {
         if (at.isBefore(Device.now.plusDays(1))) timeFormat.format(at) else noteDay.format(at)
     }
     Tiles.TIMER -> timerLeft()?.let(::countdown)
+    Tiles.FAMILY -> if (Video.there > 0) "${Video.there} da" else null
     else -> null
 }
 
@@ -272,7 +276,7 @@ fun tileColor(id: String) = when (id) {
     Tiles.HOTSPOT, Tiles.RADIO, Tiles.LISTEN -> Color(0xFF006A6A)
     Tiles.ALARM, Tiles.ZDF -> Color(0xFFA04400)
     Tiles.TIMER -> Color(0xFF5D6300)
-    Tiles.PHOTOS -> Color(0xFF9C2F6B)
+    Tiles.PHOTOS, Tiles.FAMILY -> Color(0xFF9C2F6B)
     Tiles.WEATHER -> Color(0xFF1B6C9E)
     Tiles.SEARCH -> Color(0xFF7A5900)
     else -> Slate
@@ -286,6 +290,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
         Tiles.HOTSPOT -> Hotspot.on
         Tiles.LISTEN -> Listen.state != Listen.State.Off
         Tiles.TIMER -> Alarms.timer != null
+        Tiles.FAMILY -> Video.there > 0
         Tiles.RADIO -> AlarmService.playing.let { it is Playing.Radio && !it.failed }
         else -> false
     }
@@ -383,6 +388,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.PHOTOS -> R.drawable.ic_photo
         Tiles.TV -> R.drawable.ic_tv
         Tiles.LISTEN -> R.drawable.ic_listen
+        Tiles.FAMILY -> R.drawable.ic_people
         Tiles.CAMERA -> R.drawable.ic_camera
         Tiles.ALL -> R.drawable.ic_apps
         Tiles.SEARCH -> R.drawable.ic_search

@@ -37,9 +37,9 @@ try {
   await until('server', () => fetch(at)); await until('browser', () => fetch('http://127.0.0.1:9333/json/version'))
   const list = (method, body) => fetch(at + '/api/keys', { method, headers: { Authorization: 'Bearer ' + admin }, body: body && JSON.stringify(body) })
   if (live && (await (await list('GET')).json()).tablet) throw Error('a tablet is connected, not testing here')
-  forget = () => Promise.all(['test-tablet', 'test-caller'].map(id => list('DELETE', { id })))
+  forget = () => Promise.all(['test-tablet', 'test-caller', 'test-family'].map(id => list('DELETE', { id })))
   const keys = {}
-  for (const [id, kind] of [['test-tablet', 'tablet'], ['test-caller', 'person']]) {
+  for (const [id, kind] of [['test-tablet', 'tablet'], ['test-caller', 'person'], ['test-family', 'family']]) {
     keys[id] = newSecret()
     const r = await list('PUT', { id, kind, hash: await hashOf(await authOf(keys[id])) })
     if (!r.ok) throw Error('keys ' + r.status)
@@ -61,7 +61,7 @@ try {
   await caller.cdp('Page.bringToFront')
   await caller.run('document.getElementById("begin").click()')
   const size = '(v => v && v.videoWidth && v.currentTime > 1 && v.videoWidth + "x" + v.videoHeight)'
-  console.log('the caller sees', await until('picture at the caller', () => caller.run(size + '(document.getElementById("other"))')))
+  console.log('the caller sees', await until('picture at the caller', () => caller.run(size + '(document.querySelector("#others video"))')))
   console.log('the tablet sees', await until('picture at the tablet', () => tablet.run(size + '([...document.querySelectorAll("body > video")].at(-1))')))
   const sound = () => tablet.run(`(async () => { const t = [...[...room.remoteParticipants.values()][0].audioTrackPublications.values()][0]; let s; (await t.track.getRTCStatsReport()).forEach(x => { if (x.type === 'inbound-rtp') s = x })
     return s.totalAudioEnergy > 0 && 'energy ' + s.totalAudioEnergy.toFixed(3) + ', encrypted: ' + t.isEncrypted })()`)
@@ -69,5 +69,20 @@ try {
   if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from((await caller.cdp('Page.captureScreenshot')).result.data, 'base64'))
   await caller.run('document.getElementById("end").click()')
   await until('the tablet hears of the end', () => tablet.run('seen.some(x => x === "ended" || x === "left")'), 5)
+
+  // The family's room: two of them, then one more, and the last one is told that nobody is left.
+  const people = []
+  for (let i = 0; i < 3; i++) {
+    const p = await tab(at + '/?' + i + '#f.' + keys['test-family']); people.push(p)
+    await until('button', () => p.run('!document.getElementById("begin").hidden')); await p.cdp('Page.bringToFront'); await p.run('document.getElementById("begin").click()')
+    await until('in the room', () => p.run('!document.getElementById("mute").hidden'))
+    if (!i) console.log('alone:', JSON.stringify(await until('words', () => p.run('document.getElementById("words").textContent'))))
+  }
+  for (const p of people) { await p.cdp('Page.bringToFront'); await until('two pictures', () => p.run('[...document.querySelectorAll("#others video")].filter(v => v.videoWidth && v.currentTime > 1).length === 2')) }
+  console.log('three in the room see each other')
+  if (process.argv[2]) fs.writeFileSync(process.argv[2].replace('.png', '-room.png'), Buffer.from((await people[2].cdp('Page.captureScreenshot')).result.data, 'base64'))
+  for (const p of people.slice(0, 2)) await p.run('document.getElementById("end").click()')
+  await until('nobody left', () => people[2].run('!document.querySelector("#others video") && document.getElementById("words").textContent.startsWith("Gerade ist niemand")'))
+  await people[2].run('document.getElementById("end").click()')
   await forget(); console.log('ok: page'); process.exit(0)
 } catch (e) { console.error(e.message); await forget?.(); console.error('caller:', await caller?.run('document.getElementById("words").textContent + " | " + document.querySelectorAll("audio,video").length'), '| tablet:', await tablet?.run('JSON.stringify([seen, window.room?.state, [...(room?.remoteParticipants.values() ?? [])].map(p => [...p.trackPublications.values()].map(t => [t.kind, t.isSubscribed]))])').catch(x => x.message)); process.exit(1) }

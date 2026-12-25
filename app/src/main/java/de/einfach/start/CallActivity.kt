@@ -89,6 +89,7 @@ object Calls {
         val before = ringing
         ringing = now
         if (before?.key == now.key) return
+        Video.makeWay()
         if (now.whatsApp) WhatsAppCalls.add(context, now.name, CallLog.Calls.MISSED_TYPE)
         AlarmService.pauseForCall()
         show(context)

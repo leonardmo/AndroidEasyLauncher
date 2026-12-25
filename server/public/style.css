@@ -1,7 +1,12 @@
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
 html, body { height: 100%; background: #101418; color: #fff; font: 20px/1.4 system-ui, sans-serif; overflow: hidden }
-#other { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain }
+#others { position: fixed; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 4px }
+#others video { width: 100%; height: 100%; min-height: 0; object-fit: contain }
+#others.several { inset: 0 0 184px } /* so that the buttons cover nobody */
+#others.several video { object-fit: cover; border-radius: 12px }
+@media (orientation: portrait) { #others.several.many { grid-template-columns: 1fr 1fr } }
+@media (orientation: landscape) { #others.several { bottom: 104px; grid-template-columns: 1fr 1fr } #others.several.many { grid-template-columns: 1fr 1fr 1fr } }
 #own { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; width: 28vw; max-width: 200px; border-radius: 16px }
 #own.front { transform: scaleX(-1) }
 #words { position: fixed; inset: 0 0 120px; display: grid; place-content: center; text-align: center; padding: 24px; font-size: 26px; white-space: pre-line; pointer-events: none }

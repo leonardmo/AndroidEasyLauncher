@@ -12,7 +12,7 @@ adb -s "$1" shell pm grant $APP android.permission.CAMERA
 adb -s "$1" shell pm grant $APP android.permission.RECORD_AUDIO
 KEYS=$(python3 -c 'import json, sys
 d = json.load(open(sys.argv[1])); keys = d["keys"]
-print(json.dumps({"url": d["url"], "key": keys["tablet"], "people": {k: v for k, v in keys.items() if k != "tablet"}}))' "$FILE") ||
+print(json.dumps({"url": d["url"], "key": keys["tablet"], "people": {k: v for k, v in keys.items() if k not in ("tablet", "family")}, "family": keys.get("family", "")}))' "$FILE") ||
   { echo "No keys in $FILE"; exit 1; }
 printf '%s\n' "$KEYS" | adb -s "$1" shell "run-as $APP sh -c 'umask 077; cat > no_backup/video.json'"
 echo "$1 has the keys."

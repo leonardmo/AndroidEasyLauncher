@@ -11,6 +11,7 @@ import android.os.FileObserver
 import android.os.SystemClock
 import android.provider.CallLog
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -26,12 +27,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** [people]: the secret of everybody who has a personal link, under an id that says nothing. Who it is stands in [Video.names]. */
-data class VideoLogin(val url: String, val key: String, val people: Map<String, String>)
+/** [people]: the secret of everybody who has a personal link, under an id that says nothing. Who it is stands in [Video.names].
+ * [family]: the one of the link all of them have, to the room that is always open. */
+data class VideoLogin(val url: String, val key: String, val people: Map<String, String>, val family: String? = null)
 
-/** The page of a video call, as [Talk] is for the landline. [invited]: she calls, and the other one gets a link over WhatsApp. */
+/** The page of a video call, as [Talk] is for the landline. [invited]: she calls, and the other one gets a link over WhatsApp. [room]: the family's room; [untold]: the message that she is there did not go out. */
 data class VideoTalk(
     val name: String, val photo: ImageBitmap?, val text: String = "", val since: Long? = null, val problem: String? = null, val invited: Person? = null,
+    val room: Boolean = false, val untold: Boolean = false,
 )
 
 /**
@@ -51,6 +54,8 @@ object Video {
     var online by mutableStateOf(false); private set
     var talk by mutableStateOf<VideoTalk?>(null); private set
     var call by mutableStateOf<VideoCall?>(null); private set
+    /** How many of the family are in their room right now, whether she is or not. */
+    var there by mutableIntStateOf(0); private set
 
     private class Ring(val id: String, val person: String)
     private var ring: Ring? = null
@@ -60,9 +65,12 @@ object Video {
     private var tune: Ringtone? = null
 
     val inCall get() = talk.let { it != null && it.problem == null }
+    /** She sits in the family's room and nobody has come yet: any call may take the place of that. */
+    private val waiting get() = talk?.room == true && call == null
     /** Also while it rings: then no other call may take its place. */
-    val busy get() = ring != null || inCall
+    val busy get() = ring != null || inCall && !waiting
     fun on() = login != null
+    fun hasRoom() = login?.family != null
 
     fun init(c: Context) {
         app = c.applicationContext
@@ -79,7 +87,7 @@ object Video {
         login = runCatching {
             JSONObject(file.readText()).run {
                 val people = getJSONObject("people")
-                VideoLogin(getString("url"), getString("key"), people.keys().asSequence().associateWith(people::getString))
+                VideoLogin(getString("url"), getString("key"), people.keys().asSequence().associateWith(people::getString), optString("family").ifEmpty { null })
             }
         }.getOrNull()
         names = login?.people?.keys.orEmpty().associateWith { store.getString("name:$it", "").orEmpty() }
@@ -102,19 +110,23 @@ object Video {
     /** By [LandlineService], which keeps the device reachable. */
     fun start() {
         if (bell != null) return
-        bell = Doorbell(login ?: return, scope, ::heard) { online = it }.also { it.open() }
+        bell = Doorbell(login ?: return, scope, ::heard) { online = it; if (it && talk?.room == true && inCall && call == null) enter() else if (!it) there = 0 }.also { it.open() }
     }
 
     fun stop() {
         bell?.close()
         bell = null
         online = false
+        there = 0
     }
 
     private fun heard(m: JSONObject) {
         val which = m.optString("call")
         when (m.optString("type")) {
             "ring" -> ring(which, m.optString("person"))
+            "there" -> { there = m.optInt("count"); if (talk?.room == true && inCall) somebody() }
+            "room" -> if (talk?.room == true && inCall && call == null && there > 0 && !sending) { id = which; connect(m.getString("url"), m.getString("token")) }
+            "noroom" -> if (talk?.room == true) finish("Den Raum gibt es gerade nicht.")
             "talk" -> if (which == id) connect(m.getString("url"), m.getString("token"))
             "invited" -> if (talk?.invited != null && id == null) { id = which; sendLink() }
             "gone" -> if (which == ring?.id) { missed(ring!!.person); quiet(); Calls.phone(app, null) } else if (which == id) finish()
@@ -128,7 +140,7 @@ object Video {
 
     private fun ring(which: String, person: String) {
         if (which == ring?.id || which == id) return // told again after the line was lost
-        if (Phone.inCall || Calls.ringing != null) {
+        if (Phone.inCall && !waiting || Calls.ringing != null) {
             Diary.note("Videoanruf", "klingelt, aber besetzt")
             bell?.say("busy") { put("call", which) }
             missed(person)
@@ -211,6 +223,87 @@ object Video {
         WhatsApp.call(c, p)
     }
 
+    // ---------- The family's room ----------
+
+    private var sending = false
+    private var told = 0L // when the family last got a message that she is there
+
+    /** One tap and she is there. If nobody else is, the family's chat gets the link; camera and microphone only begin when somebody comes. */
+    fun join(c: Context) {
+        if (inCall) return Calls.show(c)
+        if (Phone.inCall) return
+        secret = login?.family ?: return
+        id = null
+        Diary.note("Familie", "kommt dazu, schon da: $there")
+        begin(VideoTalk("Familie", null, "Wird verbunden", room = true))
+        Calls.show(c)
+        if (!online) return finish("Gerade keine Verbindung.")
+        if (there > 0) somebody() else { empty(); tell() }
+    }
+
+    private fun enter() { bell?.say("room") { } }
+
+    /** Somebody came, or the last one left. */
+    private fun somebody() {
+        if (there > 0 && call == null && !sending) { talk = talk?.copy(text = "Wird verbunden"); wait(30_000, "Die Verbindung hat nicht geklappt."); enter() }
+        else if (there == 0 && call == null) empty()
+        else if (there == 0) scope.launch { delay(3000); if (there == 0 && call?.alone == true) emptied() }
+    }
+
+    private fun empty(words: String = "Gerade ist niemand da. Bitte warten") {
+        talk = talk?.copy(text = words, since = null, untold = false)
+        wait(ROOM_PATIENCE, "Gerade kommt niemand.")
+    }
+
+    /** Everybody left, or the line was lost: she stays, without camera, until somebody comes back or she hangs up. */
+    private fun emptied() {
+        val c = call ?: return
+        Diary.note("Familie", if (there == 0) "alle gegangen" else "VERBINDUNG VERLOREN")
+        call = null
+        id = null
+        c.stop()
+        Sound.callPlays(null)
+        empty()
+        if (there > 0) scope.launch { delay(3000); if (talk?.room == true && inCall) somebody() }
+    }
+
+    /** To the chat that also gets "Problem". Not again if she only went out for a moment. */
+    private fun tell() {
+        if (SystemClock.elapsedRealtime() - told < 10 * 60_000 && told != 0L) return
+        val mine = talk
+        sending = true
+        scope.launch {
+            delay(600) // our page first, so that she sees what she pressed
+            val chat = withContext(Dispatchers.IO) { runCatching { Report.recipient(app) }.getOrNull() }
+            val text = "Ich bin jetzt im Familienraum. Zum Dazukommen hier tippen:\n${login?.url}/#f.${login?.family}"
+            val went = chat != null && talk?.room == true && inCall && WhatsApp.link(app, chat, text) { sent -> toldThem(sent) }
+            if (!went) { if (chat == null) Diary.note("Familie", "NIEMAND FÜR DIE NACHRICHT EINGETRAGEN"); toldThem(false) }
+            // If WhatsApp was busy with something else it never answers.
+            delay(25_000)
+            if (sending && talk === mine) toldThem(false)
+        }
+    }
+
+    private fun toldThem(sent: Boolean) {
+        if (!sending) return
+        sending = false
+        if (sent) told = SystemClock.elapsedRealtime()
+        if (talk?.room != true || !inCall) return goHomeFromChat()
+        Calls.show(app)
+        if (there > 0) somebody() else {
+            empty(if (sent) "Nachricht geschickt. Bitte warten" else "Die Nachricht ging nicht hinaus.")
+            talk = talk?.copy(untold = !sent)
+        }
+    }
+
+    fun tellAgain() { if (!sending) { talk = talk?.copy(untold = false); empty(); tell() } }
+
+    /** She hung up while the message was on its way. */
+    private fun goHomeFromChat() { if (ring == null && Calls.ringing == null) goHome(app) }
+
+    /** A call comes while nobody is in the room yet: she can take it. */
+    fun makeWay() { if (waiting && inCall) finish(home = false) }
+
     // ---------- The call ----------
 
     private fun begin(now: VideoTalk) {
@@ -225,7 +318,7 @@ object Video {
         if (call != null) return
         val now = VideoCall(app, CallKeys.call(secret, id.orEmpty()), {
             if (talk?.since == null) talk = talk?.copy(since = SystemClock.elapsedRealtime(), text = "")
-        }) { why -> if (id != null) finish(why) }
+        }) { why -> if (talk?.room == true) emptied() else if (id != null) finish(why) }
         call = now
         talk = talk?.copy(text = "Wird verbunden")
         CallSound.audible(audio)
@@ -250,9 +343,9 @@ object Video {
     /** With [problem] the page stays and says it, until she has read it. */
     private fun finish(problem: String? = null, home: Boolean = true) {
         patience?.cancel()
-        id?.let { which -> bell?.say("end") { put("call", which) } }
+        if (talk?.room != true) id?.let { which -> bell?.say("end") { put("call", which) } }
         id = null
-        Diary.note("Videoanruf", if (problem == null) "aufgelegt" else "ENDET: $problem")
+        Diary.note(if (talk?.room == true) "Familie" else "Videoanruf", if (problem == null) "aufgelegt" else "ENDET: $problem")
         val c = call
         call = null // the page lets go of the pictures first
         c?.stop()
@@ -266,7 +359,7 @@ object Video {
 
     /** After a call with a link WhatsApp lies behind our page. */
     private fun close(home: Boolean) {
-        if (home && talk?.invited != null && Calls.inFront) goHome(app)
+        if (home && (talk?.invited != null || talk?.room == true) && Calls.inFront) goHome(app)
         talk = null
     }
 
@@ -321,5 +414,6 @@ object Video {
     private fun seen(name: String) { if (missed.any { it.title == name }) save(every().filter { it.first != name }) }
     fun missedSeen() { if (missed.isNotEmpty()) save(emptyList()) }
 
+    private const val ROOM_PATIENCE = 15 * 60_000L
     private const val NO_ANSWER_FROM_BELL = "Gerade keine Verbindung."
 }

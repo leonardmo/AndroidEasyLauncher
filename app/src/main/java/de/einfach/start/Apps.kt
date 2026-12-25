@@ -26,11 +26,12 @@ object Tiles {
     const val SEARCH = "@search"
     const val ASSISTANT = "@assistant"
     const val INTERNET = "@internet"
+    const val FAMILY = "@family"
     const val WHATSAPP = "com.whatsapp"
     const val ZDF = "com.zdf.android.mediathek"
     const val ARD = "de.swr.avp.ard"
 
-    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, TIMER, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN)
+    val builtIn = listOf(ASSISTANT, SEARCH, PEOPLE, DIAL, RECENT, HOTSPOT, ALARM, TIMER, RADIO, WEATHER, TV, INTERNET, PHOTOS, CAMERA, LISTEN, FAMILY)
 }
 
 data class AppInfo(val pkg: String, val label: String)
@@ -54,6 +55,7 @@ object Apps {
             Tiles.DIAL, Tiles.RECENT -> Phone.possible(context)
             Tiles.HOTSPOT -> Phone.cellular(context)
             Tiles.LISTEN -> "hearing" in Config.now.bar
+            Tiles.FAMILY -> Video.hasRoom()
             else -> true
         }
     }
@@ -75,6 +77,7 @@ object Apps {
         Tiles.TV -> "Fernsehen"
         Tiles.CAMERA -> "Kamera"
         Tiles.LISTEN -> "Zuhören"
+        Tiles.FAMILY -> "Familie"
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"

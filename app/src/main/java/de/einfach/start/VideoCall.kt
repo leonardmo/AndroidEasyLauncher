@@ -59,11 +59,13 @@ class VideoCall(private val c: Context, private val key: String, private val arr
     private var device: JavaAudioDeviceModule? = null
     private var over = false
 
-    var other by mutableStateOf<VideoTrack?>(null); private set
+    /** Everybody else who is there, those who came first in front; without a picture as long as none has arrived. */
+    var others by mutableStateOf(emptyList<Other>()); private set
     var own by mutableStateOf<VideoTrack?>(null); private set
     /** The line is lost for a moment, on this side or the other. */
     var interrupted by mutableStateOf(false); private set
     val alone get() = room?.remoteParticipants?.isEmpty() ?: true
+    class Other(val id: String, val picture: VideoTrack?)
 
     suspend fun start(url: String, token: String) {
         LiveKit.init(c)
@@ -114,17 +116,24 @@ class VideoCall(private val c: Context, private val key: String, private val arr
 
     private fun on(e: RoomEvent) {
         if (over) return
+        look()
         when (e) {
-            is RoomEvent.TrackSubscribed -> { (e.track as? VideoTrack)?.let { other = it }; interrupted = false; arrived() }
-            is RoomEvent.TrackUnsubscribed -> if (e.track === other) other = null
+            is RoomEvent.TrackSubscribed -> { interrupted = false; arrived() }
             is RoomEvent.TrackSubscriptionFailed -> Diary.note("Videoanruf", "KOMMT NICHT AN: ${e.exception.javaClass.simpleName}")
             is RoomEvent.ParticipantConnected, is RoomEvent.Reconnected -> interrupted = false
             is RoomEvent.Reconnecting -> { interrupted = true; Diary.note("Videoanruf", "VERBINDUNG UNTERBROCHEN") }
             // Hanging up comes over the doorbell. Without that the other one only lost the connection for a moment.
-            is RoomEvent.ParticipantDisconnected -> { interrupted = true; scope.launch { delay(15_000); if (alone) lost(GONE) } }
+            is RoomEvent.ParticipantDisconnected -> if (alone) { interrupted = true; scope.launch { delay(15_000); if (alone) lost(GONE) } }
             is RoomEvent.Disconnected -> lost(GONE)
             else -> {}
         }
+    }
+
+    private fun look() {
+        val now = room?.remoteParticipants?.values.orEmpty().sortedBy { it.joinedAt ?: Long.MAX_VALUE }
+            .map { Other(it.identity?.value.orEmpty(), it.getTrackPublication(Track.Source.CAMERA)?.track as? VideoTrack) }
+        // Only what changed is drawn again.
+        if (now.map { it.id to it.picture } != others.map { it.id to it.picture }) others = now
     }
 
     /** The front one, or whatever there is. */
@@ -138,7 +147,7 @@ class VideoCall(private val c: Context, private val key: String, private val arr
     fun stop() {
         if (over) return
         over = true
-        other = null
+        others = emptyList()
         own = null
         val r = room
         room = null

@@ -36,7 +36,7 @@ try {
   await new Side('wrong-secret-wrong-secret').hear('unknown')
   await new Side(p).hear('away')
 
-  const tablet = new Side(t); await tablet.hear('ready')
+  const tablet = new Side(t); await tablet.hear('ready'); assert.equal((await tablet.hear('there')).count, 0)
   tablet.ws.send('ping'); await tablet.hear('pong')
 
   let caller = new Side(p); await caller.hear('ringing')
@@ -57,7 +57,7 @@ try {
 
   // The tablet loses the connection while it rings: it rings on.
   caller = new Side(p); await caller.hear('ringing'); await tablet.hear('ring')
-  const again = new Side(t); await again.hear('ready'); await again.hear('ring')
+  const again = new Side(t); await again.hear('ready'); await again.hear('there'); await again.hear('ring')
   caller.say({ type: 'end' }); await again.hear('gone')
 
   // She calls: a link for this one call, which works once.
@@ -71,6 +71,18 @@ try {
   // She gives up waiting: the link is dead.
   again.say({ type: 'invite', hash: await hashOf(await authOf(link)) }); const second = await again.hear('invited')
   again.say({ type: 'end', call: second.call }); await new Promise(r => setTimeout(r, 200)); await new Side(link).hear('unknown')
+
+  // The family's room: several at once, she comes and goes, and it is nobody's call.
+  again.say({ type: 'room' }); await again.hear('noroom')
+  const f = await add('family', 'family')
+  const one = new Side(f), r1 = await one.hear('room'); assert.equal((await again.hear('there')).count, 1)
+  const two = new Side(f), r2 = await two.hear('room'); assert.equal((await again.hear('there')).count, 2)
+  again.say({ type: 'room' }); const r3 = await again.hear('room')
+  assert.deepEqual([r1, r2, r3].map(x => access(x).video.room), Array(3).fill(r1.call)); assert.equal(new Set([r1, r2, r3].map(x => access(x).sub)).size, 3)
+  assert.equal(r1.call, r3.call); assert.equal(access(r3).sub, 'tablet')
+  one.say({ type: 'end' }); assert.equal((await again.hear('there')).count, 1)
+  two.ws.close(); assert.equal((await again.hear('there')).count, 0)
+  one.ws.close(); await new Promise(r => setTimeout(r, 200)); assert.equal(again.got.length, 0)
 
   // Somebody is taken off the list.
   assert.equal((await admin('DELETE', { id: 'caller-1' })).status, 200); await new Side(p).hear('unknown')

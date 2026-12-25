@@ -194,7 +194,7 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
     private fun same(a: String, b: String?) = b != null && a.filter(Char::isLetterOrDigit).equals(b.filter(Char::isLetterOrDigit), ignoreCase = true)
 
     /** The pages of the home screen by the name she knows them by; only those that exist on this device. */
-    private fun places(): Map<String, String> = (Tiles.builtIn - Tiles.ASSISTANT - Tiles.SEARCH - Tiles.HOTSPOT + Tiles.WHATSAPP + Tiles.ALL)
+    private fun places(): Map<String, String> = (Tiles.builtIn - Tiles.ASSISTANT - Tiles.SEARCH - Tiles.HOTSPOT - Tiles.FAMILY + Tiles.WHATSAPP + Tiles.ALL)
         .filter { (it != Tiles.DIAL && it != Tiles.RECENT) || Phone.possible(context) }
         .associateBy { if (it == Tiles.WHATSAPP) "WhatsApp-Nachrichten" else Apps.label(context, it) } +
         (if (phone) mapOf("Internet fürs Tablet an oder aus" to Tiles.HOTSPOT) else emptyMap())

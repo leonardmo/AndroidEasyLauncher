@@ -65,6 +65,6 @@ Changing the files in `config/` changes the defaults and does need a build.
 ## Tile ids
 
 `@people` call somebody · `@dial` dial pad · `@recent` recent calls · `@hotspot` hotspot on/off · `@alarm` alarm
-clock · `@timer` timer · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@internet` Google and websites · `@search` search · `@assistant` speak to the assistant: everything on this device, questions, research, recommendations · `@listen` microphone of the tablet, without noise, in the hearing aid · `@photos` · `@camera` · `@all` all apps (always present); our own pages without a tile are listed there first.
+clock · `@timer` timer · `@radio` radio · `@weather` · `@tv` live TV and media libraries · `@internet` Google and websites · `@search` search · `@assistant` speak to the assistant: everything on this device, questions, research, recommendations · `@listen` microphone of the tablet, without noise, in the hearing aid · `@family` the family's video room, one tap to join (only shows once `scripts/video.sh` gave the device its key) · `@photos` · `@camera` · `@all` all apps (always present); our own pages without a tile are listed there first.
 Any other app by its package name, for example `com.whatsapp`; list them with
 `adb -s <serial> shell pm list packages -3`.

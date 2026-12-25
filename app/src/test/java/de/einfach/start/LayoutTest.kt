@@ -43,7 +43,7 @@ class LayoutTest {
         assertEquals(setOf(Tiles.WHATSAPP), phone.messageApps)
         assertEquals(phone.messageApps, tablet.messageApps)
         assertEquals(listOf(1, 2, 2, 2), tileRows(phone.tiles, phone.columns).map { it.size })
-        assertEquals(listOf(4, 5, 3), tileRows(tablet.tiles, tablet.columns).map { it.size })
+        assertEquals(listOf(4, 5), tileRows(tablet.tiles, tablet.columns).map { it.size })
     }
 
     @Test fun ownFileWinsAndNullMeansDefault() {

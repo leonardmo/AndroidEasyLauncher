@@ -10,12 +10,9 @@
     "@weather",
     "@tv",
     "@internet",
-    "@search",
-    "@listen",
-    "@photos",
-    "@all",
     "@alarm",
-    { "id": "@radio", "wide": true },
-    { "id": "@timer", "wide": true }
+    "@assistant",
+    "@timer",
+    "@all"
   ]
 }

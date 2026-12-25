@@ -306,7 +306,7 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             val flat = room < 130.dp
             // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
             if (flat) {
-                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = 1, softWrap = false, fontSize = if (spec.wide) 32.sp else 20.sp, lineHeight = if (spec.wide) 38.sp else 23.sp, fontWeight = FontWeight.Bold) }) else null
+                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = if ('\n' in note) 2 else 1, softWrap = false, fontSize = if (spec.wide) 32.sp else 20.sp, lineHeight = if (spec.wide) 38.sp else 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }
@@ -327,11 +327,11 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
                 TileLabel(label, 22, 1, TextAlign.Center)
             } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 // The words come first: with a second line below, the symbol makes room.
-                val picture = (room - (if (note == null) 46.dp else 72.dp)).coerceIn(24.dp, 84.dp)
+                val picture = (room - (if (note == null) 46.dp else if (room < 140.dp) 72.dp else 84.dp)).coerceIn(24.dp, 84.dp)
                 Badged(badge) { TilePicture(spec.id, picture, plain = solid != null, color) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TileLabel(label, 22, if (note == null) 2 else 1, TextAlign.Center)
-                    if (note == BUSY) Circle(23.dp, LocalContentColor.current) else if (note != null) FitText(note, 19, FontWeight.Normal)
+                    if (note == BUSY) Circle(23.dp, LocalContentColor.current) else if (note != null) FitText(note.replace('\n', ' '), if (room < 140.dp) 19 else 28, if (room < 140.dp) FontWeight.Normal else FontWeight.Bold)
                 }
             }
         }
@@ -505,7 +505,13 @@ private fun arrived(time: Long): String {
 @Composable
 fun AllAppsScreen() {
     val context = LocalContext.current
-    val apps = remember(Device.visits) { Apps.all(context) }
+    val tiles = Config.now.tiles
+    // Our own pages without a tile on the home screen come first. The camera is among the apps anyway, and the hotspot is no page.
+    val apps = remember(Device.visits, tiles) {
+        val there = tiles.map { it.id }
+        val calls = if (Tiles.PEOPLE in there) listOf(Tiles.DIAL, Tiles.RECENT) else emptyList() // both are on that page
+        (Apps.pages(context) - there - calls - Tiles.CAMERA - Tiles.HOTSPOT).map { AppInfo(it, Apps.label(context, it)) } + Apps.all(context)
+    }
     Column {
         val phone = narrow()
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -523,10 +529,12 @@ fun AllAppsScreen() {
         }
         SearchButton(Where.Apps, Modifier.padding(bottom = 12.dp).fillMaxWidth())
         PagedGrid(apps, 6, 3, 2, 4) { app, m ->
-            Card(m, onClick = { if (!Apps.launch(context, app.pkg)) Nav.go(Screen.Missing(app.pkg)) }) {
+            val own = app.pkg.startsWith("@")
+            PanelButton({ if (own) openTile(context, app.pkg) else if (!Apps.launch(context, app.pkg)) Nav.go(Screen.Missing(app.pkg)) }, m, fill = if (own) pale(tileColor(app.pkg)) else Surface) {
                 Column(Modifier.fillMaxSize().padding(6.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     // The name gets its room first, the picture takes what is left.
-                    Apps.icon(context, app.pkg)?.let { Image(it, null, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 72.dp, maxHeight = 72.dp).aspectRatio(1f)) }
+                    if (own) BoxWithConstraints(Modifier.weight(1f, fill = false)) { TilePicture(app.pkg, minOf(maxHeight, 72.dp), plain = false, tileColor(app.pkg)) }
+                    else Apps.icon(context, app.pkg)?.let { Image(it, null, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 72.dp, maxHeight = 72.dp).aspectRatio(1f)) }
                     FitText(app.label, 20)
                 }
             }

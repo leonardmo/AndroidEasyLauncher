@@ -48,6 +48,16 @@ object Apps {
             .sortedBy { it.label.lowercase() }
     }
 
+    /** Our own pages that make sense on this device. */
+    fun pages(context: Context): List<String> = (Tiles.builtIn - Tiles.SEARCH - Tiles.ASSISTANT).filter {
+        when (it) {
+            Tiles.DIAL, Tiles.RECENT -> Phone.possible(context)
+            Tiles.HOTSPOT -> Phone.cellular(context)
+            Tiles.LISTEN -> "hearing" in Config.now.bar
+            else -> true
+        }
+    }
+
     fun label(context: Context, id: String): String = when (id) {
         Tiles.SEARCH -> "Suchen"
         Tiles.ASSISTANT -> "Sprechen"

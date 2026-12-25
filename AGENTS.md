@@ -35,6 +35,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
 | `scripts/` | `setup.sh` (install), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
+| `server/` | Video calls of our own (not in the app yet): the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
 | `docs/` | `config.md`, pictures |
 
 ## Rules for the interface

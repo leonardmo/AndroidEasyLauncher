@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101418">
+<title>Videoanruf</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/livekit-client.umd.js" defer></script>
+<script src="call.js" type="module"></script>
+</head>
+<body>
+<video id="other" autoplay playsinline></video>
+<video id="own" autoplay playsinline muted></video>
+<main id="words" role="status"></main>
+<nav>
+<button id="mute" hidden>Mikrofon aus</button>
+<button id="turn" hidden>Kamera drehen</button>
+<button id="begin" class="go" hidden>Anrufen</button>
+<button id="end" class="stop" hidden>Auflegen</button>
+</nav>
+</body>
+</html>

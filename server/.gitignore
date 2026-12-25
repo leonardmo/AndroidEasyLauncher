@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+# copied from node_modules by scripts/vendor.mjs
+public/vendor/

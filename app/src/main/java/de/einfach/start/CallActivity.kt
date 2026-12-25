@@ -69,6 +69,9 @@ object Calls {
 
     /** One of our own full-screen pages is showing, so neither bar nor Start button may cover it. */
     val fullScreen get() = inFront || alarmInFront
+    /** A call whose sound and page are our own: it can move between hearing aid and loudspeaker without Bluetooth going off. */
+    val ours get() = Landline.inCall || Video.inCall
+    val answered get() = Landline.talk?.since != null || Video.talk?.since != null
     val phoneRinging get() = ringing?.key == "phone"
 
     /** An ordinary call: rings, or (null) is answered or over. It wins over anything a notification says. */
@@ -127,8 +130,10 @@ class CallActivity : ComponentActivity() {
                 BackHandler { } // Only the two buttons end this screen, never a stray touch.
                 val call = Calls.ringing
                 val talk = Landline.talk
+                val video = Video.talk
                 if (call != null) CallScreen(call, ::answer, ::decline)
                 else if (talk != null) TalkScreen(talk)
+                else if (video != null) VideoScreen(video)
                 else LaunchedEffect(Unit) { finish() }
             }
         }

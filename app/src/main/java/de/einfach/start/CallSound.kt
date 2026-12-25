@@ -34,7 +34,7 @@ object CallSound {
     }
 
     /** Music may be switched off completely, a caller must not be. */
-    private fun audible(audio: AudioManager) {
+    fun audible(audio: AudioManager) {
         val least = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 2
         if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) < least) runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, least, 0) }
     }

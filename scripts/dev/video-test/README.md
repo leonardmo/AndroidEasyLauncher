@@ -1,7 +1,8 @@
 # Video-Test
 
 A small separate app for one question: how good is a video call of our own, over [LiveKit](https://livekit.io), with the sound where
-we want it? It is the tablet's side; the other side is the page behind a personal link. It does not touch the launcher.
+we want it? It is the tablet's side; the other side is the page behind a personal link. The launcher has these
+calls itself now (`Video.kt`); this app remains for comparing ways of sound. Both use the tablet's key and throw each other out: remove it after testing.
 
 1. Set up the doorbell: `server/README.md`.
 2. `scripts/dev/video-test/install.sh <serial>`

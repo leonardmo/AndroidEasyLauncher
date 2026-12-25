@@ -13,6 +13,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `CallMenu.kt` | "Anrufen", the one calling page (favourites, all by first letter, people of the last calls, search), and the page of one person |
+| `Video.kt`, `VideoCall.kt`, `VideoScreen.kt`, `Doorbell.kt` | Video calls of our own with the family's browser: ringing and calling; sound and picture (LiveKit); the page; connection to `server/` and the keys |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
 | `CallSound.kt`, `cpp/callsound.c`, `cpp/callclean.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
@@ -37,8 +38,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Timer.kt` | The timer: its page and the one that asks. It rings as an alarm (`Alarms.timer`, `Alarms.isTimer`) |
 | `Both.kt`, `Standby.kt` | Hearing aid and loudspeaker at the same time; letting go of the hearing aid when the screen has been off for long |
 | `Hotspot.kt`, `Sound.kt`, `HearingAid.kt`, `Keyboard.kt`, `Notices.kt`, `BarService.kt`, `CloseApps.kt`, `RemoteHelp.kt` | Hotspot, Bluetooth/volume, connecting the hearing aid again, whether a keyboard is attached, messages, bar over other apps, closing all apps, TeamViewer (kept running, sign beside the battery) |
-| `scripts/` | `setup.sh` (install), `release.sh` (publish a version for devices far away), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
-| `server/` | Video calls of our own (not in the app yet): the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
+| `scripts/` | `setup.sh` (install), `release.sh` (publish a version for devices far away), `config.sh` (change the layout live), `log.sh` (read the diary of a device), `video.sh` (give a device the keys of the video calls), `dev/` (emulators, UI driver), `check-privacy.sh` and `install-hooks.sh` (nothing private gets published) |
+| `server/` | Video calls of our own: the page the family opens, and the doorbell that rings the tablet; its own `README.md` |
 | `docs/` | `config.md`, pictures |
 
 ## Rules for the interface
@@ -95,7 +96,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Tools never return names or numbers from Contacts, or messages: what they return goes to the model. (Names of installed apps do, if one is not found.)
   A telephone number needs a source: she said it, or the app itself found it on the website (`Tools.checked`); expensive and foreign ones are refused.
 - The key has a weekly limit. A step of the model costs about 0.1 cent, a research 1 to 2, an answer read aloud half a cent: test sparingly.
-- The phone only calls over its SIM card. The tablet calls by "Festnetz" or "Mit Bild" (WhatsApp, always video).
+- The phone only calls over its SIM card. The tablet calls by "Festnetz" or "Mit Bild" (always video).
 - The landline is shared with ordinary telephones: never send a refusal (`decline`, `terminate` while ringing), it could
   silence them too. "Ablehnen" is only silent here. Test with `scripts/dev/festnetz-test/fake-exchange.py`, which reports it.
 - In a landline call the hearing aid may only be used over its music channel (A2DP). Over the telephone channel (SCO) Samsung
@@ -111,6 +112,11 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   circle turns and the sound is opened anew. A headphone shows its telephone channel first and its music channel half a second later (`Sound.telephoneOnly`).
 - During a landline call the two sound buttons move only the call (`Sound.callAloud`, `Landline.route`): the hearing aid stays connected.
   Bluetooth goes off after the call, if she had chosen "Lautsprecher". Outside of it they switch Bluetooth, as other apps' sound cannot be moved.
+- Video calls of our own sound like landline calls on purpose: played as music, recorded as for speech recognition, echo removed by WebRTC. LiveKit hides its
+  sound; `VideoCall.sound` finds it by reflection, so after an update of LiveKit check in the diary that "spielt auf" is still a number (2 loudspeaker, 8 hearing aid).
+  Test the echo with speech, not with the beep of a browser's made-up microphone: that one comes back although speech does not.
+- Only one device can use the tablet's key for the doorbell, a second one throws it out. On an emulator use a doorbell of your own: `server/README.md`, "Trying it".
+- "Mit Bild" calls people who have a personal link (their name is entered in the helper's settings) by a link over WhatsApp, everybody else by WhatsApp itself.
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or
   TeamViewer shows the screen, and must never carry calls or "Zuhören". `adb logcat -s Both` shows what it does.

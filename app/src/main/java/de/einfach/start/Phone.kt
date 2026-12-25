@@ -39,7 +39,7 @@ object Phone {
     )
 
     private var busy by mutableStateOf(false)
-    val inCall get() = busy || Landline.inCall || Notices.talk != null
+    val inCall get() = busy || Landline.inCall || Video.inCall || Notices.talk != null
 
     private fun telecom(c: Context) = c.getSystemService(TelecomManager::class.java)
 
@@ -100,9 +100,9 @@ object Phone {
     fun rings(c: Context) = runCatching { c.getSystemService(TelephonyManager::class.java).callState == TelephonyManager.CALL_STATE_RINGING }.getOrDefault(false)
 
     @Suppress("DEPRECATION")
-    fun hangUp(c: Context) = if (Landline.inCall) Landline.hangUp() else if (!busy && Notices.talk != null) Notices.send(c, Notices.talk?.hangUp) else runCatching { telecom(c).endCall() }.getOrDefault(false)
+    fun hangUp(c: Context) = if (Landline.inCall) Landline.hangUp() else if (Video.inCall) Video.hangUp() else if (!busy && Notices.talk != null) Notices.send(c, Notices.talk?.hangUp) else runCatching { telecom(c).endCall() }.getOrDefault(false)
 
-    fun showCall(c: Context) { if (Landline.inCall) Landline.showCall() else if (!busy && Notices.talk != null) Notices.send(c, Notices.talk?.show) else runCatching { telecom(c).showInCallScreen(false) } }
+    fun showCall(c: Context) { if (Calls.ours) Calls.show(c) else if (!busy && Notices.talk != null) Notices.send(c, Notices.talk?.show) else runCatching { telecom(c).showInCallScreen(false) } }
 
     fun call(c: Context, number: String): Boolean {
         val uri = Uri.fromParts("tel", number, null)

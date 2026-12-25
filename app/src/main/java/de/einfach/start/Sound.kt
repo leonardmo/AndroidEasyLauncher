@@ -46,7 +46,7 @@ object Sound {
     var connected by mutableStateOf(false); private set
     /** "Lautsprecher" during a landline call: only the call moves there, the hearing aid stays connected for the way back. */
     var callAloud by mutableStateOf(false); private set
-    /** Where the voice of a landline call really comes out, asked of the opened sound again and again; null = no such call. */
+    /** Where the voice of a call of ours really comes out, asked of the opened sound again and again; null = no such call. */
     private var callInAid by mutableStateOf<Boolean?>(null)
     /** What was asked for and what is heard still differ: the button turns its circle until they agree, or the app gives up. */
     private var moving by mutableStateOf(false)
@@ -104,7 +104,7 @@ object Sound {
         audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = changed()
             override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = changed()
-            private fun changed() { refresh(); Landline.route() }
+            private fun changed() { refresh(); Landline.route(); Video.route() }
         }, main)
         app.contentResolver.registerContentObserver(
             Settings.System.CONTENT_URI, true,
@@ -176,10 +176,11 @@ object Sound {
             HearingAid.stop()
             Listen.stop()
         }
-        // The sound of a landline call is our own, so it can move without Bluetooth going off and on.
-        if (Landline.inCall && connected) {
+        // The sound of a landline or video call is our own, so it can move without Bluetooth going off and on.
+        if (Calls.ours && connected) {
             callAloud = !on
             Landline.route()
+            Video.route()
             return
         }
         callAloud = false

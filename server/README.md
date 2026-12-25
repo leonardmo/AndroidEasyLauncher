@@ -22,6 +22,16 @@ Cloudflare runs the page as well, so the encryption protects against everybody w
 4. `../EinfachStart-private/calls.json` beside the repository: `{ "url": "https://…workers.dev", "admin": "<ADMIN_KEY>" }`
 5. `node scripts/people.mjs tablet`, `node scripts/people.mjs add caller-1`
 
+6. `scripts/video.sh <serial>` gives the tablet its keys. Then enter on the tablet who has which link: helper settings, "Videoanrufe".
+
+## Trying it on an emulator
+
+Never with the keys of the real tablet: it would lose its doorbell.
+
+1. `npx wrangler dev --port 8787 --env-file <file>` with the values of step 3 and `LOCAL=1`
+2. A `calls.json` of its own with `{ "url": "http://localhost:8787", "admin": "<ADMIN_KEY>" }`; name it in `EINFACH_CALLS` for all that follows
+3. Step 5 as above, `adb -s emulator-5580 reverse tcp:8787 tcp:8787`, `scripts/video.sh emulator-5580`
+
 ## What the tablet and the doorbell say to each other
 
 WebSocket `/api/bell`, JSON. First `{type: hello, auth}`; then `ping` every minute, answered with `pong`.

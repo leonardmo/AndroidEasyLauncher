@@ -88,6 +88,7 @@ object Diary {
         on("Klingel") { if (Sound.rings) "laut" else "LAUTLOS" }
         on("Festnetz") { if (Landline.online) "angemeldet" else "nicht angemeldet" }
         on("Anruf") { if (Phone.inCall) "läuft" else "keiner" }
+        on("Videoanruf") { if (!Video.on()) "nicht eingerichtet" else if (Video.online) "erreichbar" else "nicht erreichbar" }
         on("Anruf") { Landline.talk?.problem?.let { "PROBLEM $it" } }
         on("Zuhören") { Listen.state.name + (Listen.problem?.let { ", PROBLEM $it" } ?: "") }
         on("Fernhilfe") { if (RemoteHelp.ready) "bereit" else "nicht bereit" }

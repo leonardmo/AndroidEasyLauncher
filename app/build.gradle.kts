@@ -44,6 +44,8 @@ dependencies {
     implementation(libs.media3.exoplayer) // films and live television: Android's own player cannot open what Arte sends
     implementation(libs.media3.hls)
     implementation(libs.linphone) // telephone over the landline; GPLv3 or commercial
+    implementation(libs.livekit) // video calls of our own; Apache 2.0
+    implementation(libs.okhttp) // their doorbell; the version LiveKit brings
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is only a stub in unit tests
 }

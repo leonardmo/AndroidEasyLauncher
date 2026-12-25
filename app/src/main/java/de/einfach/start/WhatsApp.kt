@@ -38,24 +38,31 @@ object WhatsApp {
      * still stands there ready to go, and if not even that, she gets back to it: she never has to write it again.
      */
     fun send(c: Context, p: Person, text: String): Boolean {
-        fun List<AccessibilityNodeInfo>.field() = firstNotNullOfOrNull { it.byId("entry") }
-        fun List<AccessibilityNodeInfo>.written() = field()?.takeIf { !it.isShowingHintText }?.text?.toString()?.trim() == text.trim()
-        return inChat(c, p, "Nachricht wird gesendet", R.drawable.ic_send, { People.draft(c, p, text) }, { it.written() }, { chat ->
-            if (chat().written()) "Bitte auf den grünen Pfeil tippen"
+        return inChat(c, p, "Nachricht wird gesendet", R.drawable.ic_send, { People.draft(c, p, text) }, { it.written(text) }, { chat ->
+            if (chat().written(text)) "Bitte auf den grünen Pfeil tippen"
             else {
                 goHome(c)
                 delay(800) // arriving there clears all pages
                 Nav.go(Screen.Write(p, text, failed = true))
                 null
             }
-        }) { chat ->
-            if (!chat().written()) chat().field()?.performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
-            )
-            // The arrow only appears once there is something to send. An empty field afterwards means it is on its way.
-            until { chat().written() } && until { chat().firstNotNullOfOrNull { it.arrow() }.click() } && until { chat().field() != null && !chat().written() }
-        }
+        }) { chat -> write(chat, text) }
+    }
+
+    /** The link to a video call. If it does not go out, the page of the call says so: she never sees the link itself. */
+    fun link(c: Context, p: Person, text: String, then: (Boolean) -> Unit) =
+        inChat(c, p, "Nachricht wird geschickt", R.drawable.ic_send, { People.draft(c, p, text) }, { it.written(text) }, { null }, then) { chat -> write(chat, text) }
+
+    private fun List<AccessibilityNodeInfo>.field() = firstNotNullOfOrNull { it.byId("entry") }
+    private fun List<AccessibilityNodeInfo>.written(text: String) = field()?.takeIf { !it.isShowingHintText }?.text?.toString()?.trim() == text.trim()
+
+    private suspend fun write(chat: () -> List<AccessibilityNodeInfo>, text: String): Boolean {
+        if (!chat().written(text)) chat().field()?.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
+        )
+        // The arrow only appears once there is something to send. An empty field afterwards means it is on its way.
+        return until { chat().written(text) } && until { chat().firstNotNullOfOrNull { it.arrow() }.click() } && until { chat().field() != null && !chat().written(text) }
     }
 
     /**
@@ -105,7 +112,7 @@ object WhatsApp {
     /** [mine]: another sign, besides the name at the top, that this is the right chat. [otherwise]: what to tell her if it did not work. */
     private fun inChat(
         c: Context, p: Person, busy: String, icon: Int, open: () -> Boolean, mine: (List<AccessibilityNodeInfo>) -> Boolean,
-        otherwise: suspend (() -> List<AccessibilityNodeInfo>) -> String?, act: suspend (() -> List<AccessibilityNodeInfo>) -> Boolean,
+        otherwise: suspend (() -> List<AccessibilityNodeInfo>) -> String?, then: (Boolean) -> Unit = {}, act: suspend (() -> List<AccessibilityNodeInfo>) -> Boolean,
     ): Boolean {
         val service = BarService.instance ?: return open()
         if (running) return true
@@ -113,11 +120,12 @@ object WhatsApp {
         running = true
         service.launch {
             val sign = service.showSign(busy, icon)
+            var worked = false
             try {
                 val chat = { service.windows.mapNotNull { it.root }.filter { it.packageName == Tiles.WHATSAPP } }
                 // Another chat may still be open there: nothing is pressed until it is surely the right one.
                 val right = until(8000) { mine(chat()) || chat().any { root -> root.byId("conversation_contact_name")?.text?.let { isFor(p, it.toString()) } == true } }
-                val worked = right && act(chat)
+                worked = right && act(chat)
                 Diary.note("WhatsApp", busy + if (worked) ": ging" else if (right) ": KNOPF NICHT GEFUNDEN" else ": CHAT NICHT GEFUNDEN")
                 if (!worked) {
                     // Not told to go on herself if it may be somebody else's chat.
@@ -130,6 +138,7 @@ object WhatsApp {
             } finally {
                 service.hideSignSoon(sign)
                 running = false
+                then(worked)
             }
         }
         return true

@@ -2,7 +2,8 @@ import { authOf, callKey } from './keys.js'
 
 const $ = id => document.getElementById(id)
 const say = words => { $('words').textContent = words }
-const secret = location.hash.slice(1)
+const invited = location.hash.startsWith('#i.') // she calls, and is waiting: the link is good for this one call
+const secret = location.hash.slice(invited ? 3 : 1)
 let bell, room, key, tracks = [], front = true
 
 const MESSAGES = {
@@ -111,4 +112,5 @@ $('turn').onclick = async () => {
 }
 
 $('own').hidden = true
+if (invited) $('begin').textContent = 'Annehmen'
 if (secret.length < 20) { say(MESSAGES.unknown); $('end').hidden = true } else { say('Videoanruf'); show('ready') }

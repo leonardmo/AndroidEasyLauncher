@@ -31,7 +31,7 @@ object HearingAid {
             // is paired may be in use with another device, and would be taken away from there.
             repeat(2) { i ->
                 // Until somebody answers, the call page has to stay in front, or the microphone stays off (Landline.apply).
-                while (Landline.inCall && Landline.talk?.since == null) delay(250)
+                while (Calls.ours && !Calls.answered) delay(250)
                 if (Sound.connected) return@launch
                 val tapped = (!Calls.fullScreen || talking) && tap(service, paired(service).let { all -> if (i == 0) all.take(1) else all })
                 Diary.note("Hörgerät", "Versuch ${i + 1}: " + if (tapped) "angetippt" else "NICHT ANGETIPPT")
@@ -41,7 +41,7 @@ object HearingAid {
     }
 
     /** The page of an answered call may be covered for a moment; one that rings or an alarm may not. */
-    private val talking get() = Landline.talk?.since != null && Calls.ringing == null && !Calls.alarmInFront
+    private val talking get() = Calls.answered && Calls.ringing == null && !Calls.alarmInFront
 
     private suspend fun connected(millis: Int): Boolean {
         repeat(millis / 250) {
@@ -77,7 +77,7 @@ object HearingAid {
             return false
         } finally {
             if (opened) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            if (opened && duringCall && Landline.inCall) Landline.showCall()
+            if (opened && duringCall && Calls.ours) Calls.show(service)
             service.hideSignSoon(sign)
         }
     }

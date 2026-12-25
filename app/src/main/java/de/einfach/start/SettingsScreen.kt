@@ -169,7 +169,10 @@ fun SettingsScreen() {
             LandlineLogin { ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
         }
 
-        Section("${10 + shift}. Android")
+        Section("${10 + shift}. Videoanrufe")
+        VideoAccess { ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) }
+
+        Section("${11 + shift}. Android")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_SETTINGS)) }) { Small("Android-Einstellungen") }
             TextButton({ Apps.start(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Small("Hörgerät koppeln (Bluetooth)") }
@@ -177,10 +180,10 @@ fun SettingsScreen() {
             TextButton({ Apps.start(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Small("Startbildschirm wechseln") }
         }
 
-        Section("${11 + shift}. Wenn etwas nicht geht")
+        Section("${12 + shift}. Wenn etwas nicht geht")
         Helper()
 
-        Section("${12 + shift}. Konfigurationsdatei")
+        Section("${13 + shift}. Konfigurationsdatei")
         Small(Config.error?.let { "✗  Die Datei hat einen Fehler, es gilt noch der letzte Stand: $it" } ?: "✓  Die Datei ist in Ordnung.")
         Small("Alles hier lässt sich auch vom Computer aus ändern: scripts/config.sh, erklärt in docs/config.md.")
         var sure by remember { mutableStateOf(false) }
@@ -188,7 +191,7 @@ fun SettingsScreen() {
             Small(if (sure) "Wirklich alles auf den Grundzustand setzen?" else "Auf den Grundzustand zurücksetzen …")
         }
 
-        Section("${13 + shift}. Neue Version")
+        Section("${14 + shift}. Neue Version")
         NewVersion()
     }
 }
@@ -353,6 +356,25 @@ private fun LandlineLogin(askMicrophone: () -> Unit) {
             Landline.save(LandlineLogin(number.trim(), user.trim(), password))
         }, enabled = number.count { it.isDigit() } > 5) { Small("Speichern") }
     }
+}
+
+/** The keys come from the computer (scripts/video.sh); only who is who is entered here. */
+@Composable
+private fun VideoAccess(askCamera: () -> Unit) {
+    val context = LocalContext.current
+    val login = Video.login
+    if (login == null) return Small("Die Familie ruft im Browser an, hier klingelt es. Einrichten am Computer: scripts/video.sh.")
+    Small(if (Video.online) "✓  Erreichbar" else "✗  Keine Verbindung, wird von selbst wieder versucht.")
+    val allowed = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all { has(context, it) }
+    if (!allowed) Line("✗  Kamera und Mikrofon") { TextButton(askCamera) { Small("Erlauben") } }
+    Small("Wer gehört zu welchem Link? Der Name genau wie in den Kontakten. „Mit Bild“ ruft diese Personen dann über einen Link an.")
+    val contacts by produceState<Set<String>?>(null) { value = withContext(Dispatchers.IO) { runCatching { People.load(context).all.map { it.name }.toSet() }.getOrNull() } }
+    login.people.keys.sorted().forEach { id ->
+        var name by remember(id) { mutableStateOf(Video.names[id].orEmpty()) }
+        OutlinedTextField(name, { name = it; Video.name(id, it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(id) })
+        if (name.isNotBlank() && contacts?.contains(name.trim()) == false) Small("✗  Kein Kontakt heißt so.")
+    }
+    TextButton({ Video.forget() }, enabled = !Video.inCall) { Small("Zugang entfernen") }
 }
 
 private const val SEARCHING = "Suche läuft …"

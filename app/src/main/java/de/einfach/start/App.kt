@@ -50,6 +50,7 @@ class App : Application() {
         // Keeps the address of the chat for "Problem", see Report.remember.
         part("Problem") { if (Config.now.helper != null) thread { Chats.load(this) } }
         part("Telefon") { Phone.init(this) }
+        part("Videoanruf") { Video.init(this) } // before the landline, which starts the service of both
         part("Festnetz") { Landline.init(this) }
         part("Zuhören") { Listen.init(this) }
         part("Beide zugleich") { Both.init(this) }

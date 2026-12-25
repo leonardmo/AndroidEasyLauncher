@@ -38,7 +38,8 @@ object Notices {
 
     /** What she sees: calls, missed calls and the few apps named in the config. Everything else stays silent. */
     val visible get() = all.filter { it.isCall || it.phone || it.pkg in Config.now.messageApps }.let { shown ->
-        if (Landline.on() && Landline.missed.isNotEmpty()) (shown + Landline.missed).sortedWith(newestFirst) else shown
+        val missed = (if (Landline.on()) Landline.missed else emptyList()) + Video.missed
+        if (missed.isEmpty()) shown else (shown + missed).sortedWith(newestFirst)
     }
 
     /** Running calls before everything else. */
@@ -52,6 +53,7 @@ object Notices {
     fun dismissMissedCalls() {
         all.filter { it.phone && !it.isCall }.forEach(::dismiss)
         Landline.missedSeen()
+        Video.missedSeen()
     }
 
     fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)

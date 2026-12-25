@@ -117,7 +117,7 @@ class AlarmService : Service() {
                 when {
                     alarm == null -> if (playing == null) finish()
                     // Never blast into an ear that is on the phone.
-                    audio.mode != AudioManager.MODE_NORMAL || Landline.inCall -> {
+                    audio.mode != AudioManager.MODE_NORMAL || Calls.ours -> {
                         Alarms.postpone(alarm, 2)
                         if (playing == null) finish()
                     }

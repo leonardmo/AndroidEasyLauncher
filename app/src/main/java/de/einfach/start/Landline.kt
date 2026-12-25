@@ -101,15 +101,17 @@ object Landline {
     fun apply() {
         if (!::app.isInitialized) return
         val service = Intent(app, LandlineService::class.java)
-        if (on() && !Phone.cellular(app)) runCatching { ContextCompat.startForegroundService(app, service) }.onFailure { Diary.note("Festnetz", "service", it) }
-        else if (stop()) app.stopService(service)
+        val wanted = on() && !Phone.cellular(app)
+        // The same service keeps the device reachable for video calls.
+        if (wanted || stop() && Video.on()) runCatching { ContextCompat.startForegroundService(app, service) }.onFailure { Diary.note("Festnetz", "service", it) }
+        else if (core == null) { Video.stop(); app.stopService(service) }
     }
 
     // ---------- The line ----------
 
     fun start() {
         val login = login ?: return
-        if (core != null) return
+        if (core != null || !on() || Phone.cellular(app)) return
         // A broken library must not take the home screen with it.
         runCatching { connect(login) }.onFailure {
             Diary.note("Festnetz", "start", it)
@@ -189,7 +191,8 @@ object Landline {
         override fun onCallStateChanged(core: Core, which: Call, state: Call.State, message: String) {
             Diary.note("Festnetz", "call $state $message")
             val over = state == Call.State.End || state == Call.State.Error || state == Call.State.Released
-            if (call == null && (state == Call.State.IncomingReceived || state == Call.State.OutgoingInit)) call = which
+            // Nor one that comes during a video call.
+            if (call == null && !Video.busy && (state == Call.State.IncomingReceived || state == Call.State.OutgoingInit)) call = which
             // A second caller during a call, or one she declined: keeps ringing on the other telephones.
             if (which != call) return
             when {
@@ -440,7 +443,7 @@ fun internationalNumber(typed: String): String {
     }
 }
 
-/** Keeps the device reachable while its screen is off. */
+/** Keeps the device reachable while its screen is off, for landline and video calls. */
 class LandlineService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
@@ -449,13 +452,13 @@ class LandlineService : Service() {
 
     override fun onCreate() {
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("landline", "Festnetz", NotificationManager.IMPORTANCE_MIN))
+            .createNotificationChannel(NotificationChannel("landline", "Erreichbar", NotificationManager.IMPORTANCE_MIN))
     }
 
     @Suppress("DEPRECATION", "WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(
-            7, Notification.Builder(this, "landline").setSmallIcon(R.drawable.ic_call).setContentTitle("Mit dem Festnetz verbunden")
+            7, Notification.Builder(this, "landline").setSmallIcon(R.drawable.ic_call).setContentTitle("Für Anrufe erreichbar")
                 .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, CallActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build(),
         )
         if (wake == null) wake = getSystemService(PowerManager::class.java)
@@ -463,6 +466,7 @@ class LandlineService : Service() {
         if (wifi == null) wifi = getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "einfach:festnetz").apply { acquire() }
         Landline.start()
+        Video.start()
         return START_STICKY
     }
 

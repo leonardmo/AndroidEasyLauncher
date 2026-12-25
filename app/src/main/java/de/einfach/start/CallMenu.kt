@@ -222,7 +222,9 @@ fun PersonScreen(p: Person) {
         val chat = People.hasWhatsApp(p)
         if (number != null) WayButton(if (mobile) "Anrufen" else "Festnetz", R.drawable.ic_call, false, m) { failed = !Phone.call(context, number) }
         // The phone calls as a phone does. WhatsApp calls belong to the tablet, and always with picture: without one "Festnetz" is better.
-        if (!mobile && chat) WayButton("Mit Bild", R.drawable.ic_video, true, m) { failed = !WhatsApp.call(context, p) }
+        // Whoever has a page of ours to call from is called that way, see Video.
+        val own = Video.knows(p)
+        if (own || !mobile && chat) WayButton("Mit Bild", R.drawable.ic_video, !own, m) { failed = !(own && Video.call(context, p) || WhatsApp.call(context, p)) }
         if (!mobile && !chat && number == null) BigButton("WhatsApp öffnen", m, R.drawable.ic_chat) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
         if (chat && (!mobile || p.chat != null || p.chatId != null)) BigButton("Nachricht", m, R.drawable.ic_chat, size = 28) { failed = !People.chat(context, p) }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)

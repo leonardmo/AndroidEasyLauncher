@@ -1,17 +1,20 @@
 // A whole call in a browser with a made-up camera: the real page, a stand-in for the tablet, and the real LiveKit project.
 //   node server/test/page.mjs [picture.png]      uses about a minute of the free plan
+//   LIVE=1 node server/test/page.mjs             the same with the published doorbell (only before a real tablet uses it)
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { authOf, hashOf, newSecret } from '../public/keys.js'
 
-const root = new URL('..', import.meta.url).pathname, port = 8798, at = `http://127.0.0.1:${port}`
+const root = new URL('..', import.meta.url).pathname, port = 8798
+const live = process.env.LIVE && JSON.parse(fs.readFileSync(path.resolve(root, '../../EinfachStart-private/calls.json'), 'utf8'))
+const at = live?.url ?? `http://127.0.0.1:${port}`, admin = live?.admin ?? 'test-admin'
 const file = process.env.EINFACH_LIVEKIT || path.resolve(root, '../../EinfachStart-private/livekit.env')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'page-test-'))
 fs.writeFileSync(tmp + '/vars', fs.readFileSync(file, 'utf8') + '\nLOCAL=1\nADMIN_KEY=test-admin\n', { mode: 0o600 })
 const children = [
-  spawn(root + 'node_modules/.bin/wrangler', ['dev', '--port', port, '--persist-to', tmp + '/state', '--env-file', tmp + '/vars'], { cwd: root, stdio: 'ignore', detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }),
+  ...live ? [] : [spawn(root + 'node_modules/.bin/wrangler', ['dev', '--port', port, '--persist-to', tmp + '/state', '--env-file', tmp + '/vars'], { cwd: root, stdio: 'ignore', detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })],
   spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${tmp}/chrome`, '--no-first-run', '--mute-audio',
     '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--window-size=412,860', 'about:blank'], { stdio: 'ignore', detached: true }),
 ]
@@ -29,24 +32,27 @@ async function tab(url) {
   return { cdp, run: async expression => { const r = (await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description); return r.result.value } }
 }
 
-let tablet, caller
+let tablet, caller, forget
 try {
   await until('server', () => fetch(at)); await until('browser', () => fetch('http://127.0.0.1:9333/json/version'))
+  const list = (method, body) => fetch(at + '/api/keys', { method, headers: { Authorization: 'Bearer ' + admin }, body: body && JSON.stringify(body) })
+  if (live && (await (await list('GET')).json()).tablet) throw Error('a tablet is connected, not testing here')
+  forget = () => Promise.all(['test-tablet', 'test-caller'].map(id => list('DELETE', { id })))
   const keys = {}
-  for (const [id, kind] of [['tablet', 'tablet'], ['caller-1', 'person']]) {
+  for (const [id, kind] of [['test-tablet', 'tablet'], ['test-caller', 'person']]) {
     keys[id] = newSecret()
-    const r = await fetch(at + '/api/keys', { method: 'PUT', headers: { Authorization: 'Bearer test-admin' }, body: JSON.stringify({ id, kind, hash: await hashOf(await authOf(keys[id])) }) })
+    const r = await list('PUT', { id, kind, hash: await hashOf(await authOf(keys[id])) })
     if (!r.ok) throw Error('keys ' + r.status)
   }
-  tablet = await tab(at + '/'); caller = await tab(at + '/#' + keys['caller-1'])
+  tablet = await tab(at + '/'); caller = await tab(at + '/#' + keys['test-caller'])
   await until('tablet page', () => tablet.run('!!window.LivekitClient'))
   await tablet.run(`(async () => {
     const k = await import('/keys.js'), L = LivekitClient
     const ws = window.ws = new WebSocket('${at.replace('http', 'ws')}/api/bell'); window.seen = []
-    ws.onopen = async () => ws.send(JSON.stringify({ type: 'hello', auth: await k.authOf('${keys.tablet}') }))
+    ws.onopen = async () => ws.send(JSON.stringify({ type: 'hello', auth: await k.authOf('${keys['test-tablet']}') }))
     ws.onmessage = async e => { const m = JSON.parse(e.data); seen.push(m.type)
       if (m.type === 'ring') ws.send(JSON.stringify({ type: 'answer', call: m.call }))
-      if (m.type === 'talk') { const p = new L.ExternalE2EEKeyProvider(); await p.setKey(await k.callKey('${keys['caller-1']}', m.call))
+      if (m.type === 'talk') { const p = new L.ExternalE2EEKeyProvider(); await p.setKey(await k.callKey('${keys['test-caller']}', m.call))
         const r = window.room = new L.Room({ e2ee: { keyProvider: p, worker: new Worker('/vendor/livekit-client.e2ee.worker.js') } })
         r.on('trackSubscribed', t => document.body.append(t.attach())); await r.setE2EEEnabled(true); await r.connect(m.url, m.token); await r.localParticipant.enableCameraAndMicrophone() } }
   })()`)
@@ -63,5 +69,5 @@ try {
   if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from((await caller.cdp('Page.captureScreenshot')).result.data, 'base64'))
   await caller.run('document.getElementById("end").click()')
   await until('the tablet hears of the end', () => tablet.run('seen.some(x => x === "ended" || x === "left")'), 5)
-  console.log('ok: page'); process.exit(0)
-} catch (e) { console.error(e.message); console.error('caller:', await caller?.run('document.getElementById("words").textContent + " | " + document.querySelectorAll("audio,video").length'), '| tablet:', await tablet?.run('JSON.stringify([seen, window.room?.state, [...(room?.remoteParticipants.values() ?? [])].map(p => [...p.trackPublications.values()].map(t => [t.kind, t.isSubscribed]))])').catch(x => x.message)); process.exit(1) }
+  await forget(); console.log('ok: page'); process.exit(0)
+} catch (e) { console.error(e.message); await forget?.(); console.error('caller:', await caller?.run('document.getElementById("words").textContent + " | " + document.querySelectorAll("audio,video").length'), '| tablet:', await tablet?.run('JSON.stringify([seen, window.room?.state, [...(room?.remoteParticipants.values() ?? [])].map(p => [...p.trackPublications.values()].map(t => [t.kind, t.isSubscribed]))])').catch(x => x.message)); process.exit(1) }

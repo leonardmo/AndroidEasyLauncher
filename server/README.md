@@ -17,7 +17,7 @@ Cloudflare runs the page as well, so the encryption protects against everybody w
 ## Setting it up
 
 1. `npm install`, then `npx wrangler login` (it needs `account:read user:read workers:write workers_scripts:write`).
-2. `npx wrangler deploy`
+2. `npx wrangler deploy` (then `LIVE=1 node test/page.mjs` tries it, after step 4)
 3. `npx wrangler secret bulk <file>` with `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` and a long random `ADMIN_KEY`.
 4. `../EinfachStart-private/calls.json` beside the repository: `{ "url": "https://…workers.dev", "admin": "<ADMIN_KEY>" }`
 5. `node scripts/people.mjs tablet`, `node scripts/people.mjs add caller-1`

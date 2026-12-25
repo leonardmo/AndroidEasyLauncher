@@ -264,7 +264,7 @@ private fun tileNote(id: String): String? = when (id) {
         if (at.isBefore(Device.now.plusDays(1))) timeFormat.format(at) else noteDay.format(at)
     }
     Tiles.TIMER -> timerLeft()?.let(::countdown)
-    Tiles.FAMILY -> if (Video.there > 0) "${Video.there} da" else null
+    Tiles.FAMILY -> when (Video.there) { 0 -> null; 1 -> "Jemand ist da"; else -> "${Video.there} sind da" }
     else -> null
 }
 
@@ -306,9 +306,17 @@ private fun Tile(spec: TileSpec, modifier: Modifier) {
             val room = maxHeight
             val beside = if (note == null) maxWidth else maxWidth - 64.dp // a time needs this much
             val flat = room < 130.dp
+            val words = note != null && note.length > 5 && '\n' !in note
             // Wide tiles: symbol beside the word. Others: symbol above it. A state stands beside the symbol on low tiles.
-            if (flat) {
-                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null) ({ Text(note, maxLines = if ('\n' in note) 2 else 1, softWrap = false, fontSize = if (spec.wide) 32.sp else 20.sp, lineHeight = if (spec.wide) 38.sp else 23.sp, fontWeight = FontWeight.Bold) }) else null
+            if (flat && spec.wide && words) Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                // No room for words beside the name.
+                Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
+                Column(Modifier.weight(1f, fill = false)) {
+                    TileLabel(label, 30, 1, TextAlign.Start)
+                    FitText(note.orEmpty(), 26, align = TextAlign.Start)
+                }
+            } else if (flat) {
+                val state: (@Composable () -> Unit)? = if (note == BUSY) ({ Circle(23.dp, LocalContentColor.current) }) else if (note != null && !words) ({ Text(note, maxLines = if ('\n' in note) 2 else 1, softWrap = false, fontSize = if (spec.wide) 32.sp else 20.sp, lineHeight = if (spec.wide) 38.sp else 23.sp, fontWeight = FontWeight.Bold) }) else null
                 if (spec.wide) Row(Modifier.fillMaxSize().padding(end = if (solid != null) 9.dp else 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Badged(badge) { TilePicture(spec.id, room.coerceAtMost(76.dp), plain = solid != null, color) }
                     Box(Modifier.weight(1f, fill = false)) { TileLabel(label, 38, 1, TextAlign.Start) }

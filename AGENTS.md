@@ -74,6 +74,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   What cannot be undone ("Alles zu") asks first, away from the bar. Never ask for a double tap.
 - Speaking always works the same: "Sprechen" begins, "Fertig" in the same place ends. Never Android's listening window, never an end
   by itself after a pause, and only one "Sprechen" on the screen at a time (`speakingBelow`).
+- On a page with a search field an attached keyboard types into it at once, without a tap (`Typing`, part of `SearchField`).
 - Messages open in the app they came from; there is no second page for reading or answering them.
 - Nothing half-finished is handed to her: if sending fails, her text is still there, with the one tap that is left.
 - Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.

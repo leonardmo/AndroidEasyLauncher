@@ -1,6 +1,8 @@
 package de.einfach.start
 
 import android.content.Context
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,13 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -96,20 +105,68 @@ fun SearchScreen(where: Where, text: String) {
     if (beside) Sided(listOfNotNull(speak.takeIf { !speakingBelow() }, online), content = page) else page()
 }
 
-@Composable
-fun SearchField(text: String, hint: String, set: (String) -> Unit, modifier: Modifier, done: () -> Unit) = OutlinedTextField(
-    text, set, modifier.height(76.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
-    textStyle = TextStyle(fontSize = 28.sp, color = Ink, fontFamily = Legible),
-    placeholder = { Text(hint, fontSize = if (narrow()) 22.sp else 26.sp, color = Soft, maxLines = 1) },
-    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(start = 8.dp).size(34.dp), tint = Soft) },
-    trailingIcon = if (text.isEmpty()) null else ({
-        PanelButton({ set("") }, Modifier.padding(end = 8.dp).size(56.dp), fill = Surface) {
-            Icon(painterResource(R.drawable.ic_erase), "Löschen", Modifier.size(34.dp))
+/**
+ * What is typed on an attached keyboard goes into the search field of the page, without a tap into it first. Not chosen from the
+ * start, so that nothing on the page has to make room for the row of words before she types.
+ */
+object Typing {
+    class Field(val focus: FocusRequester) {
+        var text = ""
+        var set: (String) -> Unit = {}
+        /** What the field itself knows already; the next letters may come before it has heard of the last ones. */
+        var seen = ""
+        var chosen = false
+        /** When a letter was last put in from here: until she pauses it goes on this way, as the field takes a moment to wake up. */
+        var last = 0L
+    }
+
+    var field: Field? = null
+
+    /** True: the key is done with. */
+    fun typed(e: KeyEvent): Boolean {
+        val f = field ?: return false
+        if (e.action != KeyEvent.ACTION_DOWN || e.isCtrlPressed || e.isMetaPressed || f.chosen && f.seen == f.text && e.eventTime - f.last > 700) return false
+        val c = e.unicodeChar
+        f.text = when {
+            e.keyCode == KeyEvent.KEYCODE_DEL && f.text.isNotEmpty() -> f.text.dropLast(1)
+            // An accent waits for its letter, and that is for the field to put together.
+            c and KeyCharacterMap.COMBINING_ACCENT != 0 -> return false.also { f.last = 0; f.focus.requestFocus() }
+            c > 32 || c == 32 && f.text.isNotEmpty() -> f.text + c.toChar()
+            else -> return false
         }
-    }),
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    keyboardActions = KeyboardActions(onSearch = { done() }),
-)
+        f.last = e.eventTime
+        f.set(f.text)
+        f.focus.requestFocus()
+        return true
+    }
+}
+
+@Composable
+fun SearchField(text: String, hint: String, set: (String) -> Unit, modifier: Modifier, done: () -> Unit) {
+    val field = remember { Typing.Field(FocusRequester()) }
+    // Text that comes from elsewhere is gone on with at its end.
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
+    SideEffect { field.text = text; field.seen = text; field.set = set }
+    DisposableEffect(field) {
+        Typing.field = field
+        onDispose { if (Typing.field === field) Typing.field = null }
+    }
+    OutlinedTextField(
+        value, { val new = it.text != value.text; value = it; if (new) set(it.text) },
+        modifier.height(76.dp).focusRequester(field.focus).onFocusChanged { field.chosen = it.isFocused }, singleLine = true, shape = RoundedCornerShape(28.dp),
+        textStyle = TextStyle(fontSize = 28.sp, color = Ink, fontFamily = Legible),
+        placeholder = { Text(hint, fontSize = if (narrow()) 22.sp else 26.sp, color = Soft, maxLines = 1) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(start = 8.dp).size(34.dp), tint = Soft) },
+        trailingIcon = if (text.isEmpty()) null else ({
+            PanelButton({ set("") }, Modifier.padding(end = 8.dp).size(56.dp), fill = Surface) {
+                Icon(painterResource(R.drawable.ic_erase), "Löschen", Modifier.size(34.dp))
+            }
+        }),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { done() }),
+    )
+}
 
 /** A keyboard takes half of the page. The row of words above a real one does not. */
 @Composable

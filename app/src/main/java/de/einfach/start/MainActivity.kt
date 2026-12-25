@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.WindowInsets as SystemInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
@@ -146,6 +147,8 @@ class MainActivity : ComponentActivity() {
             Look { StartApp() }
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent) = Typing.typed(event) || super.dispatchKeyEvent(event)
 
     override fun onResume() {
         super.onResume()

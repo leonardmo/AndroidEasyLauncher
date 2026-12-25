@@ -77,7 +77,7 @@ object Apps {
         Tiles.TV -> "Fernsehen"
         Tiles.CAMERA -> "Kamera"
         Tiles.LISTEN -> "Zuhören"
-        Tiles.FAMILY -> "Familie"
+        Tiles.FAMILY -> "Videoanruf"
         Tiles.WHATSAPP -> "WhatsApp"
         Tiles.ZDF -> "ZDF"
         Tiles.ARD -> "ARD"

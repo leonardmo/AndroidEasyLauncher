@@ -82,7 +82,7 @@ private fun Waiting(talk: VideoTalk, modifier: Modifier) {
     Column(modifier.padding(if (narrow()) 16.dp else 24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f), Arrangement.Center, Alignment.CenterHorizontally) { CallerFace(talk.name, talk.photo) }
         FitText(talk.name, if (narrow()) 48 else 76, lines = 2)
-        if (!talk.room) FitText("Videoanruf", 24, FontWeight.Normal, color = Soft)
+        FitText("Videoanruf", 24, FontWeight.Normal, color = Soft)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (talk.problem == null) Circle(34.dp)
             Text(talk.problem ?: talk.text, color = if (talk.problem != null) Ink else Soft, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center)

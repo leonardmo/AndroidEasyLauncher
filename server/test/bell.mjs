@@ -1,6 +1,7 @@
 // Tries the doorbell without LiveKit, Cloudflare or a device:  npm test
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { table } from '../public/info.js'
 import { authOf, callKey, hashOf, newSecret } from '../public/keys.js'
 
 const port = 8799, at = `127.0.0.1:${port}`, root = new URL('..', import.meta.url).pathname
@@ -40,6 +41,7 @@ try {
   tablet.ws.send('ping'); await tablet.hear('pong')
 
   let caller = new Side(p); await caller.hear('ringing')
+  caller.say({ type: 'info' }) // before she answered: nobody is asked, nothing is told
   let ring = await tablet.hear('ring'); assert.equal(ring.person, 'caller-1'); assert.equal(ring.token, undefined)
   await new Side(q).hear('busy')
   tablet.say({ type: 'answer', call: ring.call })
@@ -47,6 +49,7 @@ try {
   const access = x => JSON.parse(Buffer.from(x.token.split('.')[1], 'base64url'))
   assert.equal(access(a).video.room, access(b).video.room); assert.notEqual(access(a).sub, access(b).sub)
   assert.equal(await callKey(p, a.call), await callKey(p, b.call)); assert.notEqual(await callKey(p, a.call), await callKey(q, a.call))
+  caller.say({ type: 'info' }); await tablet.hear('info')
   tablet.say({ type: 'end', call: a.call }); await caller.hear('ended')
 
   caller = new Side(p); await caller.hear('ringing'); ring = await tablet.hear('ring')
@@ -80,12 +83,21 @@ try {
   again.say({ type: 'room' }); const r3 = await again.hear('room')
   assert.deepEqual([r1, r2, r3].map(x => access(x).video.room), Array(3).fill(r1.call)); assert.equal(new Set([r1, r2, r3].map(x => access(x).sub)).size, 3)
   assert.equal(r1.call, r3.call); assert.equal(access(r3).sub, 'tablet')
+  // "Info": only for whoever asked, and the tablet is asked no more often than that.
+  one.say({ type: 'info' }); await again.hear('info'); again.say({ type: 'info', state: { battery: 50 } })
+  assert.equal((await one.hear('info')).state.battery, 50); await new Promise(r => setTimeout(r, 200)); assert.equal(two.got.length, 0)
   one.say({ type: 'end' }); assert.equal((await again.hear('there')).count, 1)
   two.ws.close(); assert.equal((await again.hear('there')).count, 0)
   one.ws.close(); await new Promise(r => setTimeout(r, 200)); assert.equal(again.got.length, 0)
 
   // Somebody is taken off the list.
   assert.equal((await admin('DELETE', { id: 'caller-1' })).status, 200); await new Side(p).hear('unknown')
+  const words = (state, me) => table(state, me).map(r => r[1] === undefined ? '# ' + r[0] : `${r[0]}: ${r[1]}${r[2] ? ' !' : ''}`)
+  assert.ok(words(null).includes('Verbindung: nicht erreichbar !'))
+  const state = { version: 1, aid: { bluetooth: true, connected: true, battery: 15 }, volume: 2, volumes: 12, battery: 80, screen: true, seen: true, rings: false, landline: true, remote: true,
+    wifi: { dbm: -75, mbit: 100 }, call: { inAid: false, wantsAid: true, losses: 1, size: '1280x720', fps: 8, limit: 'cpu', videoUp: 1500, audioUp: 100, gaps: 0.2, level: 0.1 } }
+  for (const row of ['Akku: 15 % !', 'Ton kommt aus: Lautsprecher !', 'Im Anruf abgerissen: 1-mal !', 'Lautstärke: 2 von 12 !', 'WLAN: schwach (-75 dBm, 100 Mbit/s) !', 'Klingel: lautlos !',
+    'Bild von dort: 1280x720, 8/s, 1,5 Mbit/s !', 'Bild gebremst: Tablet überlastet !', 'Mikrofon: -20 dB']) assert.ok(words(state).includes(row), row + ' missing in ' + words(state).join(' | '))
   console.log('ok: doorbell')
   process.exit(0)
 } catch (e) { console.error(e); console.error(log.slice(-1500)); process.exit(1) }

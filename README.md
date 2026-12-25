@@ -11,7 +11,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
 - **Landline on the tablet**: calls and rings as one more telephone on a Telekom line, sound in the hearing aid
 - **Video calls**: the family calls from a page in the browser, without app or account; sound and picture are encrypted and the sound is
   as good as the line allows. The other way they get a link over WhatsApp.
-  "Familie" is a room everybody has the same link to: one tap and she is in it, and the family's chat hears of it. Needs a small service of your own: [server/README.md](server/README.md)
+  "Videoanruf" leads to a room everybody has the same link to: one tap and she is in it, and the family's chat hears of it. Needs a small service of your own: [server/README.md](server/README.md)
 - **Timer**: set like the alarm clock, the time left stands on the home screen
 - **Alarm clock**: one page, the time and "once" or "every day"; with a tone or the radio; one button ends it
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add

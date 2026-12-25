@@ -8,6 +8,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import livekit.org.webrtc.HardwareVideoEncoderFactory
+import livekit.org.webrtc.RTCStats
 import livekit.org.webrtc.audio.JavaAudioDeviceModule
+import org.json.JSONObject
 
 /**
  * One video call. Sound as in cpp/callsound.c, for the same reasons: it plays as music and records as for speech recognition,
@@ -168,6 +171,8 @@ class VideoCall(private val c: Context, private val key: String, private val arr
         out.javaClass.getDeclaredField("audioTrack").apply { isAccessible = true }.get(out) as AudioTrack?
     }.getOrNull()
 
+    private var had = false
+    private var losses = 0 // of the hearing aid since the call began
     private var wrong = 0
     private var checking = false
 
@@ -184,6 +189,8 @@ class VideoCall(private val c: Context, private val key: String, private val arr
         val now = sound?.takeIf { it.playState == AudioTrack.PLAYSTATE_PLAYING } ?: return
         route()
         val inAid = now.routedDevice?.type in Sound.bluetoothOutputs
+        if (had && !Sound.connected) losses++
+        had = Sound.connected
         val wanted = Sound.connected && !Sound.callAloud
         wrong = if (inAid == wanted) 0 else wrong + 1
         Sound.callPlays(inAid, wrong in 1..80)
@@ -204,6 +211,50 @@ class VideoCall(private val c: Context, private val key: String, private val arr
         return "Bild hin ${film.size()}, her ${see.size()}, Ton hin ${speak.n("bytesSent") / 1000} kB, her ${hear.n("bytesReceived") / 1000} kB, verloren ${hear.n("packetsLost")}, " +
             "spielt auf ${sound?.routedDevice?.type}, Mikrofon ${audio.activeRecordingConfigurations.map { it.audioDevice?.address }}"
     }
+
+    private var before = emptyMap<String, Long>()
+    private var beforeAt = 0L
+
+    /** For the button "Info" of the others: see [VideoInfo]. Speeds are those since it was asked the last time. */
+    suspend fun info(): JSONObject {
+        val r = room ?: return JSONObject()
+        val film = r.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track.all()
+        val speak = r.localParticipant.getTrackPublication(Track.Source.MICROPHONE)?.track.all()
+        val hear = r.remoteParticipants.values.mapNotNull { it.getTrackPublication(Track.Source.MICROPHONE)?.track.all().of("inbound-rtp").ifEmpty { null } }
+        val see = r.remoteParticipants.values.mapNotNull { it.getTrackPublication(Track.Source.CAMERA)?.track.all().of("inbound-rtp").ifEmpty { null } }
+        val out = film.of("outbound-rtp")
+        val sums = mapOf(
+            "videoUp" to out.n("bytesSent"), "audioUp" to speak.of("outbound-rtp").n("bytesSent"),
+            "videoDown" to see.sumOf { it.n("bytesReceived") }, "audioDown" to hear.sumOf { it.n("bytesReceived") },
+            "samples" to hear.sumOf { it.n("totalSamplesReceived") }, "gaps" to hear.sumOf { it.n("concealedSamples") },
+        )
+        val now = SystemClock.elapsedRealtime()
+        // Somebody came or went, or it was not asked for a while: then there is nothing to compare with.
+        val seconds = (now - beforeAt) / 1000.0
+        val since = sums.mapValues { (k, v) -> v - (before[k] ?: v) }.takeIf { seconds in 0.5..20.0 && it.values.all { d -> d >= 0 } }
+        before = sums
+        beforeAt = now
+        return JSONObject().apply {
+            put("others", r.remoteParticipants.size)
+            put("inAid", sound?.routedDevice?.type?.let { it in Sound.bluetoothOutputs })
+            put("wantsAid", !Sound.callAloud)
+            put("losses", losses)
+            put("stutter", sound?.underrunCount)
+            put("size", "${out.n("frameWidth")}x${out.n("frameHeight")}")
+            put("fps", out.n("framesPerSecond"))
+            put("limit", out["qualityLimitationReason"]?.toString())
+            (film.of("candidate-pair", "nominated")["currentRoundTripTime"] as? Number)?.let { put("rtt", (it.toDouble() * 1000).toInt()) }
+            (speak.of("remote-inbound-rtp")["fractionLost"] as? Number)?.let { put("lossUp", (it.toDouble() * 1000).toInt() / 10.0) }
+            (speak.of("media-source")["audioLevel"] as? Number)?.let { put("level", (it.toDouble() * 1000).toInt() / 1000.0) }
+            if (since != null) {
+                listOf("videoUp", "audioUp", "videoDown", "audioDown").forEach { put(it, (since.getValue(it) * 8 / 1000 / seconds).toInt()) }
+                if (since.getValue("samples") > 0) put("gaps", since.getValue("gaps") * 1000 / since.getValue("samples") / 10.0)
+            }
+        }
+    }
+
+    private suspend fun Track?.all() = runCatching { this?.getRTCStats()?.statsMap?.values?.toList() }.getOrNull().orEmpty()
+    private fun List<RTCStats>.of(kind: String, yes: String? = null): Map<String, Any?> = firstOrNull { it.type == kind && (yes == null || it.members[yes] == true) }?.members ?: emptyMap()
 
     private fun Map<String, Any?>.n(k: String) = (this[k] as? Number)?.toLong() ?: 0
     private suspend fun Track?.numbers(kind: String): Map<String, Any?> =

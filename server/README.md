@@ -7,12 +7,13 @@ What the family opens to make a video call to the tablet, and the small service 
 | --- | --- |
 | `public/` | The page behind a personal link: "Anrufen", then the call. Behind the family's link: "Beitreten", then their room. No app, no account, nothing loaded from other websites |
 | `public/keys.js` | What is made of the secret in a link: one part says who is calling, the other encrypts and never leaves the two devices |
+| `public/info.js` | What the small "i" shows during a call, for whoever helps: hearing aid, sound, battery, Wi-Fi, speeds. Asked of the tablet only while it is open |
 | `src/index.js` | The doorbell: who may call, ringing, answering, and access to one room for one call. Kept in the EU |
 | `scripts/people.mjs` | The guest list, for the helper |
 | `test/bell.mjs`, `test/page.mjs` | `npm test` tries the doorbell; `page.mjs` holds a whole call in a browser with a made-up camera |
 
 A link is a key: whoever has it can ring the tablet, but sees and hears nothing before "Annehmen". Links made for one call work once.
-The link to the family's room (`#f.`) is one for all: whoever has it can enter at any time and sees whoever is there; the tablet is only there after a tap on "Familie".
+The link to the family's room (`#f.`) is one for all: whoever has it can enter at any time and sees whoever is there; the tablet is only there after a tap on "Videoanruf".
 If it got into the wrong hands: step 5 again for `family`, then step 6, and everybody gets the new one. Its key for sound and picture stays the same until then.
 Cloudflare runs the page as well, so the encryption protects against everybody who only passes the call on, not against a changed page.
 
@@ -43,4 +44,5 @@ WebSocket `/api/bell`, JSON. First `{type: hello, auth}`; then `ping` every minu
 | `ring {call, person}` | `answer {call}`, `decline {call}` or `busy {call}` |
 | `talk {call, url, token}` | `end {call}` |
 | `there {count}`: so many are in the family's room | `room`: access to it, answered with `room {call, url, token}` or `noroom` |
+| `info`: somebody has "Info" open | `info {state}`: goes to everybody who asked in the last 15 seconds |
 | `gone`, `left`, `ended` | `invite {hash}` (answered with `invited {call}`): a link for one call |

@@ -126,6 +126,7 @@ object Video {
             "ring" -> ring(which, m.optString("person"))
             "there" -> { there = m.optInt("count"); if (talk?.room == true && inCall) somebody() }
             "room" -> if (talk?.room == true && inCall && call == null && there > 0 && !sending) { id = which; connect(m.getString("url"), m.getString("token")) }
+            "info" -> scope.launch { val state = VideoInfo.state(app, call); bell?.say("info") { put("state", state) } }
             "noroom" -> if (talk?.room == true) finish("Den Raum gibt es gerade nicht.")
             "talk" -> if (which == id) connect(m.getString("url"), m.getString("token"))
             "invited" -> if (talk?.invited != null && id == null) { id = which; sendLink() }

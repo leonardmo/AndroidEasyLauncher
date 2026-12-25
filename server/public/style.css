@@ -14,3 +14,11 @@ nav { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 16p
 button { font: inherit; font-weight: 600; color: #fff; background: #3a444e; border: 0; border-radius: 32px; min-height: 64px; padding: 0 28px }
 .go { background: #1b6e34; flex: 1; max-width: 420px }
 .stop { background: #b3261e }
+#more { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; min-height: 44px; width: 44px; padding: 0; border-radius: 22px; background: #3a444ecc; font: italic 700 22px/1 Georgia, serif }
+#info { position: fixed; top: calc(max(16px, env(safe-area-inset-top)) + 54px); left: 16px; width: min(420px, calc(100vw - 32px)); max-height: calc(100% - 290px); overflow: auto; background: #101418e6; border-radius: 16px; padding: 12px 16px; font-size: 15px; z-index: 1 }
+#info h2 { font-size: 15px; margin: 10px 0 2px; color: #9fc3ff }
+#info h2:first-child { margin-top: 0 }
+#info p { display: flex; justify-content: space-between; gap: 16px }
+#info p span:first-child { color: #b6bfc8; white-space: nowrap }
+#info p span:last-child { text-align: right }
+#info .bad { color: #ffb95c; font-weight: 600 }

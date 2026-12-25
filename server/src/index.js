@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 const RING_ALIVE = 150_000 // the tablet, and everybody in the family's room, says "ping" every minute; silent for longer means it is not there
 const INVITED = 2 * 3600_000 // how long a link in a message can be used
 const CHECK = 60_000 // a phone that lost the internet does not say goodbye
+const ASKED = 15_000 // so long after a question for "Info" the answers go there
 const MOST = 8 // of the family in their room at once
 
 export default {
@@ -58,6 +59,7 @@ export class Home extends DurableObject {
     const me = who(ws)
     if (!me.kind) return this.enter(ws, m)
     if (me.kind === 'tablet') return this.fromTablet(ws, m)
+    if (m.type === 'info') return this.ask(ws, me)
     if (m.type !== 'end') return
     if (me.kind === 'family') this.leaves(ws); else this.end(ws)
   }
@@ -113,6 +115,10 @@ export class Home extends DurableObject {
       this.sql.exec("INSERT INTO keys VALUES (?, 'invited', ?, ?)", m.hash, id, Date.now() + INVITED)
       return send(ws, { type: 'invited', call: id })
     }
+    if (m.type === 'info') {
+      for (const one of this.ctx.getWebSockets()) if (Date.now() - who(one).asked < ASKED) send(one, { type: 'info', state: m.state })
+      return
+    }
     if (!call || m.call !== call.id) return
     if (m.type === 'answer' && call.state === 'ringing') return this.join(call)
     if (m.type === 'decline' && call.state === 'ringing') return this.over(call, 'declined', ws)
@@ -122,6 +128,15 @@ export class Home extends DurableObject {
 
   async webSocketClose(ws) { this.leaves(ws); this.left(ws) }
   async webSocketError(ws) { this.leaves(ws); this.left(ws) }
+
+  /** "Info" is open on somebody's page: the tablet says how it is, and only as long as it is asked. Before she answered, a caller learns nothing. */
+  ask(ws, me) {
+    const call = this.stored()
+    if (me.kind !== 'family' && !(call?.state === 'talking' && call.id === me.call)) return
+    ws.serializeAttachment({ ...me, asked: Date.now() })
+    const tablet = this.tablet()
+    send(tablet ?? ws, tablet ? { type: 'info' } : { type: 'info', state: null })
+  }
 
   // ---------- The family's room ----------
 

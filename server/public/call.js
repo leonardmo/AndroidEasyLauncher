@@ -1,4 +1,5 @@
 import { authOf, callKey } from './keys.js'
+import { mine, table } from './info.js'
 
 const $ = id => document.getElementById(id)
 const say = words => { $('words').textContent = words }
@@ -23,7 +24,8 @@ const MESSAGES = {
 function show(state) {
   $('begin').hidden = state !== 'ready'
   $('end').hidden = state === 'ready'
-  $('mute').hidden = $('turn').hidden = state !== 'talking'
+  $('mute').hidden = $('turn').hidden = $('more').hidden = state !== 'talking'
+  if (state !== 'talking') $('info').hidden = true
 }
 
 async function begin() {
@@ -60,6 +62,7 @@ function ring(auth) {
 }
 
 async function heard(m) {
+  if (m.type === 'info') return inform(m.state)
   if (m.type === 'ringing') say('Es klingelt …')
   else if (m.type === 'talk' || m.type === 'room') {
     if (room.state === 'connected') return // only the doorbell was lost
@@ -146,6 +149,26 @@ $('turn').onclick = async () => {
   front = !front
   await camera().restartTrack({ facingMode: front ? 'user' : 'environment' })
   showOwn()
+}
+
+// For whoever helps: how the tablet, the hearing aid and the line are. Asked for only while it is open.
+const ask = () => { if (!$('info').hidden && bell?.readyState === 1) bell.send('{"type":"info"}') }
+setInterval(ask, 3000)
+$('more').onclick = () => {
+  $('info').hidden = !$('info').hidden
+  if ($('info').hidden) return
+  $('info').textContent = 'Wird geholt …'
+  ask()
+}
+async function inform(state) {
+  if ($('info').hidden || !room) return
+  const rows = table(state, await mine(room))
+  $('info').replaceChildren(...rows.map(([name, value, bad]) => {
+    if (value === undefined) return Object.assign(document.createElement('h2'), { textContent: name })
+    const p = document.createElement('p')
+    p.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: value, className: bad ? 'bad' : '' }))
+    return p
+  }))
 }
 
 setInterval(() => { if (family && bell?.readyState === 1) bell.send('ping') }, 30_000)

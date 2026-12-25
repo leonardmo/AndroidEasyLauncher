@@ -13,7 +13,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
 | `CallMenu.kt` | "Anrufen", the one calling page (favourites, all by first letter, people of the last calls, search), and the page of one person |
-| `Video.kt`, `VideoCall.kt`, `VideoScreen.kt`, `Doorbell.kt` | Video calls of our own with the family's browser: ringing and calling; sound and picture (LiveKit); the page; connection to `server/` and the keys |
+| `Video.kt`, `VideoCall.kt`, `VideoScreen.kt`, `VideoInfo.kt`, `Doorbell.kt` | Video calls of our own with the family's browser: ringing and calling; sound and picture (LiveKit); the page; what "Info" on the family's page shows; connection to `server/` and the keys |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
 | `CallSound.kt`, `cpp/callsound.c`, `cpp/callclean.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
@@ -127,9 +127,11 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   sound; `VideoCall.sound` finds it by reflection, so after an update of LiveKit check in the diary that "spielt auf" is still a number (2 loudspeaker, 8 hearing aid).
   Test the echo with speech, not with the beep of a browser's made-up microphone: that one comes back although speech does not.
 - Only one device can use the tablet's key for the doorbell, a second one throws it out. On an emulator use a doorbell of your own: `server/README.md`, "Trying it".
-- The family's room (tile `@family`, `Video.join`) is always the same room and rings nobody. Alone in it she only waits: no camera, no LiveKit, and any call may take its place.
+- The family's room (tile "Videoanruf", `@family`, `Video.join`) is always the same room and rings nobody. Alone in it she only waits: no camera, no LiveKit, and any call may take its place.
   Her tap writes to the chat that also gets "Problem", every time (not twice within a minute).
   So never test it on a real device: the real chat gets a message.
+- "Info" on the family's page shows how tablet, hearing aid and line are (`VideoInfo`, words in `server/public/info.js`). It goes through the doorbell, outside the encryption
+  of the call: bare values only, never anything about people, messages or other apps. A new value needs an entry on both sides; an old app without it must still work.
 - "Mit Bild" calls people who have a personal link (their name is entered in the helper's settings) by a link over WhatsApp, everybody else by WhatsApp itself.
 - Android plays media on one device only. `Both.kt` records the playing sound inside the device and plays it a second time on the
   loudspeaker. It needs `appops PROJECT_MEDIA allow` (`setup.sh`), or Android asks every time; it ends when the device is locked or

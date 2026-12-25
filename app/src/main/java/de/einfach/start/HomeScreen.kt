@@ -388,7 +388,7 @@ fun TilePicture(id: String, size: Dp, plain: Boolean, color: Color) {
         Tiles.PHOTOS -> R.drawable.ic_photo
         Tiles.TV -> R.drawable.ic_tv
         Tiles.LISTEN -> R.drawable.ic_listen
-        Tiles.FAMILY -> R.drawable.ic_people
+        Tiles.FAMILY -> R.drawable.ic_video
         Tiles.CAMERA -> R.drawable.ic_camera
         Tiles.ALL -> R.drawable.ic_apps
         Tiles.SEARCH -> R.drawable.ic_search

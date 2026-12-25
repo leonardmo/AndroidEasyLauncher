@@ -228,15 +228,17 @@ private fun Helper() {
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
     var lines by remember { mutableStateOf<List<String>?>(null) }
-    Small("Knopf „Problem“ in der Leiste: schickt nach einer Frage ein Bild vom Bildschirm und die letzten Zeilen des Protokolls über WhatsApp.")
+    Small("Knopf „Problem“ in der Leiste: schickt nach einer Frage ein Bild vom Bildschirm und die letzten Zeilen des Protokolls über WhatsApp, an eine Person oder eine Gruppe.")
     Line("Geht an: ${Config.now.helper ?: "niemanden, der Knopf ist aus"}") {
         TextButton({ choosing = !choosing }) { Small(if (choosing) "Liste schließen" else "Auswählen …") }
         TextButton({ Config.saveHelper(null) }, enabled = Config.now.helper != null) { Small("Aus") }
     }
     if (choosing) {
-        val people by produceState<List<Person>?>(null) { value = withContext(Dispatchers.IO) { People.load(context).all.filter(People::hasWhatsApp) } }
+        // Groups and others without a contact first: there are only a few of them.
+        val people by produceState<List<Person>?>(null) { value = withContext(Dispatchers.IO) { People.everybody(context).filter(People::hasWhatsApp).sortedBy { it.id >= 0 && it.chatId?.endsWith("@g.us") != true } } }
+        Small("Eine Gruppe fehlt? Dieses Gerät in WhatsApp in die Gruppe aufnehmen und etwas hineinschreiben. WhatsApp nennt nur die letzten Chats.")
         if (people == null) Circle(28.dp)
-        people?.forEach { p -> Line(p.name) { TextButton({ Config.saveHelper(p.name); choosing = false }) { Small("Auswählen") } } }
+        people?.forEach { p -> Line(p.name) { TextButton({ Config.saveHelper(p.name); Report.remember(context, listOf(p).filter { it.chatId != null }, p.name); choosing = false }) { Small("Auswählen") } } }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton({ if (lines != null) lines = null else scope.launch { lines = withContext(Dispatchers.IO) { Diary.last(60) } } }) { Small(if (lines == null) "Protokoll ansehen" else "Protokoll schließen") }

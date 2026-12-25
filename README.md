@@ -85,7 +85,7 @@ computer that installed the app, as Android only accepts an update signed with t
   for the key there. Sent are what she says to the assistant, the time, her town and the names of channels, stations and
   favourite programmes; never names or numbers from Contacts, and never what others have written to her. Without a key
   or internet Android's own speech recognition listens.
-- "Problem" appears only when a helper is named in the layout. After a question it sends a picture of the screen and the
+- "Problem" appears only when a helper (a person or a WhatsApp group) is named in the layout. After a question it sends a picture of the screen and the
   last lines of the app's diary to that person over WhatsApp. The diary holds no names, numbers or texts.
 
 ## Development

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.UserManager
+import kotlin.concurrent.thread
 
 class App : Application() {
     companion object {
@@ -46,6 +47,8 @@ class App : Application() {
         part("Wetter") { Weather.init(this) }
         part("Tastatur") { Keyboard.init(this) }
         part("Hotspot") { Hotspot.init(this) }
+        // Keeps the address of the chat for "Problem", see Report.remember.
+        part("Problem") { if (Config.now.helper != null) thread { Chats.load(this) } }
         part("Telefon") { Phone.init(this) }
         part("Festnetz") { Landline.init(this) }
         part("Zuhören") { Listen.init(this) }

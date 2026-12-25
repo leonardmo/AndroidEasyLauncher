@@ -26,6 +26,7 @@ object Chats {
                 Person(s.id.hashCode().toLong(), name, null, null, null, null, chatId = s.id, picture = picture)
             }
             .filter { it.name.isNotBlank() }
+            .also { Report.remember(c, it) }
     }.getOrDefault(emptyList())
 
     fun open(c: Context, id: String): Boolean =

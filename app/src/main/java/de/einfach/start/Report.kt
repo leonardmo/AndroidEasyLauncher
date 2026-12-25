@@ -17,8 +17,8 @@ import java.time.format.DateTimeFormatter
 import kotlin.coroutines.resume
 
 /**
- * "Problem": a picture of the screen as it is, with the last lines of the diary, to the helper named in the config, over
- * WhatsApp. Both also stay on the device (the last ten times), so nothing is lost if sending fails.
+ * "Problem": a picture of the screen as it is, with the last lines of the diary, to the helper named in the config (a person
+ * or a group), over WhatsApp. Both also stay on the device (the last ten times), so nothing is lost if sending fails.
  */
 object Report {
     private const val KEEP = 10
@@ -35,15 +35,16 @@ object Report {
                 Diary.note("Problem", "GEMELDET")
                 val shot = picture(service)
                 val file = withContext(Dispatchers.IO) { runCatching { keep(service, shot) }.onFailure { Diary.note("Problem", "BILD NICHT GESPEICHERT", it) }.getOrNull() }
-                if (!service.ask("Bild an ${helper.substringBefore(' ')} schicken?", R.drawable.ic_report, Green)) {
+                val person = withContext(Dispatchers.IO) { recipient(service) }
+                // A person by the first name, a group by its whole one.
+                val called = if (person == null || person.id >= 0 && person.chatId?.endsWith(GROUP) != true) helper.substringBefore(' ') else "„${person.name}“"
+                if (!service.ask("Bild an $called schicken?", R.drawable.ic_report, Green)) {
                     Diary.note("Problem", "nicht geschickt")
                     return@launch
                 }
-                val (person, words) = withContext(Dispatchers.IO) {
-                    People.chosen(listOf(helper), People.everybody(service)).firstOrNull() to caption(Diary.state(), Diary.last(40))
-                }
+                val words = withContext(Dispatchers.IO) { caption(Diary.state(), Diary.last(40)) }
                 if (person == null || file == null || !WhatsApp.picture(service, person, uri(service, file), words) { back(service, from) }) {
-                    Diary.note("Problem", "GING NICHT: " + if (person == null) "Helfer nicht in den Kontakten" else if (file == null) "kein Bild" else "WhatsApp geht nicht auf")
+                    Diary.note("Problem", "GING NICHT: " + if (person == null) "Helfer oder Gruppe nicht gefunden" else if (file == null) "kein Bild" else "WhatsApp geht nicht auf")
                     val sign = service.showSign("Das ging leider nicht", R.drawable.ic_report, waiting = false)
                     delay(SIGN_TIME)
                     service.hideSign(sign)
@@ -52,6 +53,25 @@ object Report {
                 running = false
             }
         }
+    }
+
+    private const val GROUP = "@g.us"
+    private fun store(c: Context) = c.getSharedPreferences("report", Context.MODE_PRIVATE)
+
+    /** WhatsApp names only its latest chats. So the address of the helper's one is kept whenever it is among them. */
+    fun remember(c: Context, chats: List<Person>, helper: String? = Config.now.helper) {
+        val chat = chats.firstOrNull { it.name.equals(helper, ignoreCase = true) } ?: return
+        store(c).edit().putString("name", helper).putString("chat", chat.chatId).apply()
+    }
+
+    /** Who gets it. A group that was renamed meanwhile is still the same one, under its new name. */
+    private fun recipient(c: Context): Person? {
+        val helper = Config.now.helper ?: return null
+        val all = People.everybody(c)
+        all.firstOrNull { it.name.equals(helper, ignoreCase = true) }?.let { return it }
+        val chat = store(c).getString("chat", null)?.takeIf { store(c).getString("name", null) == helper }
+            ?: return People.chosen(listOf(helper), all).firstOrNull()
+        return Chats.load(c).firstOrNull { it.chatId == chat } ?: Person(-1, helper, null, null, null, null, chatId = chat)
     }
 
     /** To where she was when it went wrong. */

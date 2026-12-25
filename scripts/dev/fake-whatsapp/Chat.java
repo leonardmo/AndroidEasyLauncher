@@ -13,7 +13,20 @@ public class Chat extends Activity {
     @Override protected void onCreate(Bundle b) { super.onCreate(b); show(getIntent()); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); show(i); }
 
+    /** Chats as WhatsApp hands them to the home screen. adb shell am start -n com.whatsapp/.Chat --ez nochats true   takes them away. */
+    private void chats(boolean there) {
+        android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
+        m.removeAllDynamicShortcuts();
+        if (there) m.addDynamicShortcuts(java.util.List.of(new android.content.pm.ShortcutInfo.Builder(this, NUMBER + "@g.us")
+            .setShortLabel(GROUP).setCategories(java.util.Set.of("com.whatsapp.sharing.category.SHARE_TARGET_DEFAULT")).setLongLived(true)
+            .setIntent(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + NUMBER), this, Chat.class)).build()));
+    }
+
+    /** A made-up group. */
+    private static final String GROUP = "Hilfe am Tablet", NUMBER = "120363000000000001";
+
     private void show(Intent i) {
+        chats(!i.getBooleanExtra("nochats", false));
         // adb shell am start -n com.whatsapp/.Chat --es message "Hallo"   lets a message arrive.
         if (i.hasExtra("message")) { message(i.getStringExtra("message")); finish(); return; }
         if (Intent.ACTION_SEND.equals(i.getAction())) { picture(i); return; }
@@ -68,7 +81,7 @@ public class Chat extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(20, 80, 20, 200);
         TextView name = new TextView(this);
-        name.setText(number.endsWith("9") ? "Jemand Anders" : "+" + number);
+        name.setText(String.valueOf(i.getStringExtra("jid")).endsWith("@g.us") ? GROUP : number.endsWith("9") ? "Jemand Anders" : "+" + number);
         page.addView(name);
         Button send = new Button(this);
         if (!number.endsWith("8")) send.setId(R.id.send);

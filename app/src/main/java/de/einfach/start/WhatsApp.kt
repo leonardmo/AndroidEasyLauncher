@@ -65,10 +65,13 @@ object WhatsApp {
     fun picture(c: BarService, p: Person, picture: Uri, words: String, then: () -> Unit): Boolean {
         if (running) return true
         val number = (p.mobile ?: p.number)?.let(::internationalNumber)?.takeIf { it.startsWith("+") }
-        val chat = p.chatId?.takeIf { '@' in it } ?: "${number?.drop(1) ?: return false}@s.whatsapp.net"
+        val chat = p.chatId?.takeIf { '@' in it } ?: number?.let { "${it.drop(1)}@s.whatsapp.net" }
+        if (chat == null && p.chatId == null) return false
         val send = Intent(Intent.ACTION_SEND).setPackage(Tiles.WHATSAPP).setType("image/jpeg")
             .putExtra(Intent.EXTRA_STREAM, picture).putExtra(Intent.EXTRA_TEXT, words).putExtra("jid", chat)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The way Android's own "Share" names a chat; it works for groups too.
+        if (p.chatId != null) send.putExtra(Intent.EXTRA_SHORTCUT_ID, p.chatId)
         send.clipData = ClipData.newRawUri(null, picture)
         if (!Apps.start(c, send)) return false
         running = true

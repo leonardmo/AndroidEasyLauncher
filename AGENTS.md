@@ -128,7 +128,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   Test the echo with speech, not with the beep of a browser's made-up microphone: that one comes back although speech does not.
 - Only one device can use the tablet's key for the doorbell, a second one throws it out. On an emulator use a doorbell of your own: `server/README.md`, "Trying it".
 - The family's room (tile "Videoanruf", `@family`, `Video.join`) is always the same room and rings nobody. Alone in it she only waits: no camera, no LiveKit, and any call may take its place.
-  Her tap writes to the chat that also gets "Problem", every time (not twice within a minute).
+  Her tap writes to the chat that also gets "Problem", if nobody is there yet (not twice within a minute).
   So never test it on a real device: the real chat gets a message.
 - "Info" on the family's page shows how tablet, hearing aid and line are (`VideoInfo`, words in `server/public/info.js`). It goes through the doorbell, outside the encryption
   of the call: bare values only, never anything about people, messages or other apps. A new value needs an entry on both sides; an old app without it must still work.

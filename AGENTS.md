@@ -18,8 +18,8 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `CallSound.kt`, `cpp/callsound.c`, `cpp/callclean.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
 | `Listen.kt`, `ListenScreen.kt`, `cpp/listen.c`, `cpp/rnnoise/` | "Zuhören": microphone of the tablet, cleaned by a small model (RNNoise), in the hearing aid; its page |
 | `Search.kt`, `SearchScreen.kt` | The one search page (people, apps, films), typed or spoken; `SearchButton(Where.…)` leads there |
-| `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; live TV and player |
-| `Guide.kt`, `GuideScreen.kt` | "Programm": what is on, day by day, as in a printed magazine; from a past programme to its recording |
+| `Mediathek.kt`, `TvScreen.kt` | Films and programmes of ARD, ZDF and regional channels; "Sendungen" (favourite programmes), live TV and player |
+| `Guide.kt`, `GuideScreen.kt` | The page "Fernsehen" opens with, the programme: what is on, day by day, as in a printed magazine; from a past programme to its recording |
 | `Internet.kt`, `InternetScreen.kt` | Google and websites inside the app: browser with its limits, articles as our own page (`assets/reader/`, Mozilla Readability, unchanged), reading aloud |
 | `Ads.kt`, `assets/ads/` | The ad blocker of the browser: what is not loaded and what is hidden (lists made by `scripts/dev/ads/build.py`; run it again now and then) |
 | `Chats.kt`, `WhatsApp.kt` | WhatsApp chats, read as home screen app; pressing its call and send buttons |

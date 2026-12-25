@@ -171,12 +171,17 @@ private fun Turning(s: Screen.Programme, day: LocalDate, windows: List<Window>, 
         BigButton("◀ Früher", Modifier.weight(1f), enabled = page > 0 || day > first, size = 20) { s.at = back }
         BigButton("Später ▶", Modifier.weight(1f), enabled = page < windows.lastIndex || day < last, size = 20) { s.at = on }
     }
+    val shows = @Composable { m: Modifier -> BigButton("Sendungen", m, if (narrow()) null else R.drawable.ic_star, TvColor, size = 20) { Nav.go(Screen.Tv) } }
     if (narrow()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = days)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = times)
-    } else Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            times()
+            shows(Modifier.weight(1f))
+        }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Row(Modifier.weight(1.4f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically, days)
         Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = times)
+        shows(Modifier.weight(0.6f))
     }
 }
 

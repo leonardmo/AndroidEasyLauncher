@@ -288,7 +288,7 @@ private fun Favourites() {
     if (address.isNotBlank() && url == null) Small("Das ist keine Internetadresse.")
 }
 
-/** The channels on the page "Fernsehen" and in its programme. */
+/** The channels of the programme on the page "Fernsehen". */
 @Composable
 private fun Channels() {
     val chosen = Config.now.channels

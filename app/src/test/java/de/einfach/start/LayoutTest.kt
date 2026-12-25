@@ -39,7 +39,7 @@ class LayoutTest {
         assertEquals(5, tablet.websites.size)
         assertTrue(phone.adBlocker && tablet.adBlocker)
         assertFalse(layout("tablet", """{"adBlocker": false}""").adBlocker)
-        assertEquals("Tatort", tablet.shows.first { it.name == "Tatort" }.search)
+        assertEquals("Traumschiff", tablet.shows.first { it.name == "Traumschiff" }.search)
         assertEquals(setOf(Tiles.WHATSAPP), phone.messageApps)
         assertEquals(phone.messageApps, tablet.messageApps)
         assertEquals(listOf(1, 2, 2, 2), tileRows(phone.tiles, phone.columns).map { it.size })

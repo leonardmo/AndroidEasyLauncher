@@ -39,7 +39,7 @@ class InternetTest {
         mapOf(
             "Google Rosen schneiden" to Wish.Web("Rosen schneiden"), "Suche im Internet nach einem Wecker" to Wish.Web("einem Wecker"),
             "Kannst du im Internet nach Rosen suchen?" to Wish.Web("Rosen"), "Öffne chefkoch.de" to Wish.Web("chefkoch.de"),
-            "Öffne das Internet" to Wish.Open(Tiles.INTERNET), "Ruf Anna an" to Wish.Call("Anna"), "Suche Tatort" to Wish.Episodes(Show("Tatort", "tatort", false)),
-        ).forEach { (said, wish) -> if (wish is Wish.Episodes) assertEquals(said, "Tatort", (rules.understand(said) as Wish.Episodes).show.name) else assertEquals(said, wish, rules.understand(said)) }
+            "Öffne das Internet" to Wish.Open(Tiles.INTERNET), "Ruf Anna an" to Wish.Call("Anna"), "Suche Traumschiff" to Wish.Episodes(Show("Traumschiff", "traumschiff", false)),
+        ).forEach { (said, wish) -> if (wish is Wish.Episodes) assertEquals(said, "Traumschiff", (rules.understand(said) as Wish.Episodes).show.name) else assertEquals(said, wish, rules.understand(said)) }
     }
 }

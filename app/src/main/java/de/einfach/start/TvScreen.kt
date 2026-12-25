@@ -56,32 +56,11 @@ val TvColor = Color(0xFF6750A4)
 
 // ---------- What is there to see ----------
 
-/** Live channels on top with the printed programme, below them her series: one tap shows the latest episodes. */
+/** "Sendungen", behind the programme: her series, one tap shows the latest episodes, and the search for all others. */
 @Composable
 fun TvScreen() {
-    val channels = Config.now.channels
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-        val live = @Composable { m: Modifier ->
-            channels.forEachIndexed { i, c -> BigButton(c.name, m, if (narrow()) null else R.drawable.ic_tv, Green, note = "jetzt live", size = 28) { Nav.go(Screen.Live(i)) } }
-        }
-        val programme = @Composable { m: Modifier -> BigButton("Programm", m, R.drawable.ic_programme, TvColor, size = 28) { Nav.go(Screen.Programme()) } }
-        if (narrow()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { live(Modifier.weight(1f)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                programme(Modifier.weight(1f))
-                SearchButton(Where.Films, Modifier.weight(1f))
-            }
-        } else if (channels.size > 3 || LocalConfiguration.current.screenWidthDp < 1000) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { live(Modifier.weight(1f)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                programme(Modifier.weight(1f))
-                SearchButton(Where.Films, Modifier.weight(1f))
-            }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            live(Modifier.weight(1f).height(100.dp))
-            programme(Modifier.weight(1f).height(100.dp))
-            SearchButton(Where.Films, Modifier.weight(1f).height(100.dp))
-        }
+        SearchButton(Where.Films, Modifier.fillMaxWidth())
         PagedGrid(Config.now.shows, 4, 3, 2, 3) { show, m ->
             PanelButton({ Nav.go(Screen.Films(show)) }, m, fill = pale(TvColor), ink = Ink) { Box(Modifier.padding(10.dp)) { TileLabel(show.name, if (narrow()) 22 else 28, 2, TextAlign.Center) } }
         }

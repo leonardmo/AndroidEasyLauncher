@@ -219,7 +219,7 @@ fun openTile(context: Context, id: String) {
         Tiles.ALL -> Nav.go(Screen.AllApps)
         Tiles.WEATHER -> Nav.go(Screen.Weather)
         Tiles.PHOTOS -> Nav.go(Screen.Photos)
-        Tiles.TV -> Nav.go(Screen.Tv)
+        Tiles.TV -> Nav.go(Screen.Programme())
         Tiles.LISTEN -> Nav.go(Screen.Listen)
         Tiles.SEARCH -> Nav.go(Screen.Search(Where.Everything))
         Tiles.INTERNET -> Nav.go(Screen.Internet())

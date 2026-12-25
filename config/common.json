@@ -42,8 +42,7 @@
   "tvShows": [
     { "name": "Tagesschau", "search": "tagesschau", "newest": true },
     { "name": "heute", "search": "heute 19 uhr", "newest": true },
-    { "name": "Tatort" },
-    { "name": "Rosenheim-Cops" },
+    { "name": "Aktuelle Stunde", "newest": true },
     { "name": "Bares für Rares" },
     { "name": "In aller Freundschaft" },
     { "name": "Traumschiff" },

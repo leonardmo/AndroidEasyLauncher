@@ -69,7 +69,7 @@ class AssistantTest {
         assertEquals(Wish.Live(0), said("Mach die ARD an"))
         assertEquals(Wish.Live(0), said("Das Erste"))
         assertEquals("Tagesschau", (said("Zeig mir die Tagesschau") as Wish.Episodes).show.name)
-        assertEquals("Rosenheim-Cops", (said("Ich möchte Rosenheim Cops sehen") as Wish.Episodes).show.name)
+        assertEquals("Inga Lindström", (said("Ich möchte Inga Lindström sehen") as Wish.Episodes).show.name)
         assertEquals(Wish.Open(Tiles.TV), said("Fernsehen"))
         assertEquals("WDR 4", (said("Mach WDR 4 Radio an") as Wish.Radio).station?.name)
         assertEquals(Wish.Radio(null), said("Radio"))

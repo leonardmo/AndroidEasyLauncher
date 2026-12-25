@@ -23,25 +23,24 @@ enum class Repeat(val label: String) { Once("Nur einmal"), Daily("Jeden Tag"), W
 /** [date] is only used for [Repeat.Once]: the one day it rings. [station] null means the alarm tone. */
 data class Alarm(
     val id: Int, val hour: Int = 7, val minute: Int = 0, val repeat: Repeat = Repeat.Daily,
-    val station: Station? = null, val loud: Boolean = true, val on: Boolean = true, val date: LocalDate? = null,
+    val station: Station? = null, val date: LocalDate? = null,
 ) {
     val time get() = "%d:%02d".format(hour, minute)
 }
 
 /** The next moment this alarm rings, strictly after [now], or null. */
 fun nextRing(a: Alarm, now: LocalDateTime): LocalDateTime? {
-    if (!a.on) return null
     if (a.repeat == Repeat.Once) return a.date?.atTime(a.hour, a.minute)?.takeIf { it > now }
     return (0L..7L).map { now.toLocalDate().plusDays(it).atTime(a.hour, a.minute) }.first {
         it > now && (a.repeat == Repeat.Daily || it.dayOfWeek !in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))
     }
 }
 
-/** Switched on, and for a one-time alarm with the day filled in. */
+/** For a one-time alarm with the day filled in. */
 fun armed(a: Alarm, now: LocalDateTime): Alarm {
     val today = now.toLocalDate()
     val date = if (today.atTime(a.hour, a.minute) > now) today else today.plusDays(1)
-    return a.copy(on = true, date = if (a.repeat == Repeat.Once) date else null)
+    return a.copy(date = if (a.repeat == Repeat.Once) date else null)
 }
 
 /** "heute um 7:00 Uhr", "morgen um …", "am Montag um …" */
@@ -74,12 +73,17 @@ object Alarms {
     /** When the timer ends, in epoch milliseconds; null if none is running. */
     var timer by mutableStateOf<Long?>(null); private set
 
+    /** How loud all of them ring, in percent. From the config, which cannot be read before the first unlock. */
+    val volume get() = sp.getInt("volume", 100)
+    fun keepVolume(percent: Int) { if (percent != volume) sp.edit().putInt("volume", percent).apply() }
+
     fun init(context: Context) {
         app = context.applicationContext
         sp = app.createDeviceProtectedStorageContext().getSharedPreferences("alarms", Context.MODE_PRIVATE)
         all = runCatching {
             val list = JSONArray(sp.getString("all", "[]"))
-            List(list.length()) { read(list.getJSONObject(it)) }
+            // Those switched off are from an earlier version. One that is due at this very moment has to stay: see [take].
+            List(list.length()) { list.getJSONObject(it) }.filter { it.optBoolean("on", true) }.map(::read).filter { it.repeat != Repeat.Once || nextRing(it, LocalDateTime.now().minusDays(1)) != null }
         }.getOrDefault(emptyList())
         sp.getString("snoozed", null)?.let { s ->
             runCatching { JSONObject(s).let { snoozed = read(it.getJSONObject("alarm")) to it.getLong("at") } }
@@ -90,7 +94,6 @@ object Alarms {
     }
 
     fun startTimer(minutes: Int) = keepTimer(System.currentTimeMillis() + minutes.coerceIn(1, LONGEST_TIMER) * 60_000L)
-    fun moveTimer(minutes: Int) { timer?.let { keepTimer((it + minutes * 60_000L).coerceAtMost(System.currentTimeMillis() + LONGEST_TIMER * 60_000L)) } }
     fun stopTimer() = keepTimer(null)
 
     private fun keepTimer(end: Long?) {
@@ -129,10 +132,10 @@ object Alarms {
         schedule()
     }
 
-    /** Called when the system wakes us: which alarm is due? Ends one-time alarms and sets the next one. */
+    /** Called when the system wakes us: which alarm is due? Removes one-time alarms and sets the next one. */
     fun take(id: Int): Alarm? {
         if (id == TIMER) {
-            // She may have changed it in the very moment it ended.
+            // She may have ended it in this very moment.
             val due = timer.let { it != null && it <= System.currentTimeMillis() + 1000 }
             if (due) storeTimer(null)
             schedule()
@@ -144,7 +147,7 @@ object Alarms {
             snooze(null, 0)
             pending.first
         } else all.firstOrNull { it.id == id }
-        store(all.map { if (it.repeat == Repeat.Once && it.on && nextRing(it, now) == null) it.copy(on = false) else it })
+        store(all.filter { nextRing(it, now) != null })
         schedule()
         return due
     }
@@ -184,13 +187,13 @@ object Alarms {
     }
 
     private fun write(a: Alarm) = JSONObject().put("id", a.id).put("hour", a.hour).put("minute", a.minute)
-        .put("repeat", a.repeat.name).put("loud", a.loud).put("on", a.on).put("date", a.date?.toString())
+        .put("repeat", a.repeat.name).put("date", a.date?.toString())
         .put("station", a.station?.name).put("stream", a.station?.stream)
 
     private fun read(o: JSONObject) = Alarm(
         o.getInt("id"), o.getInt("hour"), o.getInt("minute"), Repeat.valueOf(o.getString("repeat")),
         if (o.has("station")) Station(o.getString("station"), o.getString("stream")) else null,
-        o.getBoolean("loud"), o.getBoolean("on"), if (o.has("date")) LocalDate.parse(o.getString("date")) else null,
+        if (o.has("date")) LocalDate.parse(o.getString("date")) else null,
     )
 }
 

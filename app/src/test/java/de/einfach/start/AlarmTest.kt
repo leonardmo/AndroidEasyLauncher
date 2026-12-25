@@ -27,8 +27,6 @@ class AlarmTest {
         assertEquals(24, armed(a, wednesday.plusHours(1)).date!!.dayOfMonth)
     }
 
-    @Test fun offNeverRings() = assertNull(nextRing(alarm(Repeat.Daily).copy(on = false), wednesday))
-
     @Test fun saysWhenInWords() {
         val at = LocalDateTime.of(2026, 12, 24, 7, 5)
         assertEquals("morgen um 7:05 Uhr", ringDay(at, wednesday))

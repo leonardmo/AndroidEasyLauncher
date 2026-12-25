@@ -13,7 +13,7 @@ swiping, no hidden buttons, no pulling down for messages. Both devices run the s
   as good as the line allows. The other way they get a link over WhatsApp.
   "Familie" is a room everybody has the same link to: one tap and she is in it, and the family's chat hears of it. Needs a small service of your own: [server/README.md](server/README.md)
 - **Timer**: one tap starts it, the time left stands on the home screen
-- **Alarm clock**: one question per page; "very loud" for people who take out their hearing aid; radio alarm
+- **Alarm clock**: one page, the time and "once" or "every day"; with a tone or the radio; one button ends it
 - **Hotspot for the tablet** (phone): one tap. Not on the home screen by default; add
   `{ "id": "@hotspot", "label": "Tablet" }` to `tiles`
 - **Messages**: only WhatsApp and missed calls; as a list on the tablet, as a red number on the tile on the phone
@@ -69,7 +69,7 @@ computer that installed the app, as Android only accepts an update signed with t
 - Android has no official way to switch the hotspot. `setup.sh` unlocks the internal one with a developer setting
   (`hidden_api_blacklist_exemptions`, this one class only). It works up to Android 15 and is gone after a factory
   reset; run `setup.sh` again then. If a phone refuses, the button opens the hotspot settings page.
-- "Sehr laut" sets the alarm volume to maximum (and back afterwards), vibrates and blinks the torch once a second.
+- "Sehr laut" (default, helper settings) sets the alarm volume to maximum (and back afterwards), vibrates and blinks the torch once a second.
   The tone is a 520 Hz square wave, which wakes hard-of-hearing people far better than a high beep.
 - A radio alarm changes to the tone when the station cannot be heard for 12 seconds or nobody reacts for 3 minutes.
 - "Lautsprecher" switches Bluetooth off completely, so a Bluetooth keyboard would disconnect too.

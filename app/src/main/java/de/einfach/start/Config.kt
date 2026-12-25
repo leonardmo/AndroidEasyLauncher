@@ -51,6 +51,7 @@ object Config {
             // What "scripts/config.sh pull" fetches: the complete layout as it is now.
             File(app.filesDir, "config-active.json").writeText(merged.toString(2).replace("\\/", "/"))
         }.onSuccess { error = null }.onFailure { error = it.message ?: it.toString() }
+        runCatching { Alarms.keepVolume(now.alarmVolume) }
         // Read back by scripts/config.sh, so a mistake is reported to whoever made it. Not worth a crash when storage is full.
         runCatching { File(app.filesDir, "config-error.txt").writeText(error.orEmpty()) }
     }
@@ -76,6 +77,7 @@ object Config {
     }
     fun saveAdBlocker(on: Boolean) = change("adBlocker", on)
     fun saveHearingAidOff(minutes: Int) = change("hearingAidOffMinutes", minutes)
+    fun saveAlarmVolume(percent: Int) = change("alarmVolume", percent)
     fun saveHelper(name: String?) = change("helper", name ?: JSONObject.NULL)
     fun saveBarInApps(on: Boolean) = change("barInApps", on)
     fun saveStartButtonLeft(left: Boolean) = change("startButtonLeft", left)

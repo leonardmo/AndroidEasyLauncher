@@ -136,6 +136,9 @@ fun Modifier.onlyMeant() = pointerInput(Unit) {
     }
 }
 
+/** What ends or finishes a page keeps this distance from what is chosen or changed on it. */
+val APART = 28.dp
+
 /** How long a button is held that can be held; it begins to fill once this is clearly no tap. */
 const val HOLD = 3000L
 const val HOLD_BEGINS = 500L

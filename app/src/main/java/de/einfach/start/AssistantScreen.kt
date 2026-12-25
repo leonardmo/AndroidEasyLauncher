@@ -206,7 +206,7 @@ fun WriteScreen(p: Person, text: String, again: Boolean) {
     }
 }
 
-/** One question instead of the five steps of the alarm clock; "Ändern" leads there. */
+/** What she said, before it counts. If it was misunderstood, "Zurück" and once more. */
 @Composable
 fun AlarmAskScreen(a: Alarm) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
     Title("Wecker stellen?")
@@ -215,7 +215,7 @@ fun AlarmAskScreen(a: Alarm) = Column(Modifier.fillMaxSize(), Arrangement.spaced
     val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 100.dp)
     BigButton("Ja", m, R.drawable.ic_alarm, Green, size = 34) {
         Alarms.save(a)
-        Nav.replace(Screen.AlarmEdit(a, AlarmStep.Done))
+        Nav.replace(Screen.AlarmList)
+        Nav.settle()
     }
-    BigButton("Ändern", m, size = 28) { Nav.replace(Screen.AlarmEdit(a, AlarmStep.Time)) }
 }

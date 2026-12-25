@@ -45,6 +45,10 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 
 ## Rules for the interface
 
+- **Less is the rule, before all others.** Every page has only what is needed for what she wants to do there, with as few pages, buttons and taps
+  as possible. Rather leave something out and add it when it is asked for, than offer it in advance: no options "just in case", no second way to the
+  same thing, no settings on her pages (one good default, changed in the helper settings if at all). A new feature starts with the question what can be left out.
+- Nothing looks chosen before she has chosen it: green is never a preselection. What finishes a page stands apart (`APART`) from what is changed on it.
 - Everything works with single taps. Nothing may need a swipe, drag, scroll or long press. Two exceptions: a website
   (`WebScreen`) is scrolled with the finger, so that it gets the room its buttons would take; and holding "Lautsprecher"
   for 3 seconds adds it to the hearing aid (an extra for whoever sits beside her; the button fills up meanwhile).

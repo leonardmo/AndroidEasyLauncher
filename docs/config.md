@@ -48,7 +48,8 @@ Changing the files in `config/` changes the defaults and does need a build.
 | `helper` | Who gets the button "Problem": a person as in Contacts, or a WhatsApp chat or group this device is in, by its exact name (default: nobody, and no button). After a question it sends a picture of the screen and the last lines of the diary over WhatsApp. Easier to set in the helper settings |
 | `weatherPlace` | `{ "name", "lat", "lon" }`; easier to set in the helper settings |
 | `radioStations` | `[{ "name", "stream" }]` for radio and alarm |
-| `alarm` | `snoozeMinutes`, `radioMinutesBeforeTone` (radio alarm turns into the tone if nobody reacts) |
+| `alarmVolume` | How loud alarm clock and timer ring, `10` to `100` percent (default `100`: then it also vibrates and blinks). Easier to set in the helper settings, 7. |
+| `alarmStation` | What the radio alarm plays: a name from `radioStations` (default "WDR 5"). Any other word: no radio alarm |
 | `tvChannels` | The channels of the programme on the page "Fernsehen", in this order, at most four: names from `tvChannelList`, for example `["Das Erste", "ZDF", "WDR"]`. Easier to choose in the helper settings, 5. Internet, Fernsehen und Fotos. A channel that is not in the list is written out like its entries |
 | `tvChannelList` | All channels to choose from: `[{ "name", "stream", "guide", "app", "page" }]`. `guide` says where the programme comes from: `"zdf"`, or the channel's name at programm-api.ard.de; app and page are the fallback if the stream fails |
 | `tvShows` | Programmes on the page "Sendungen", which the programme leads to: `[{ "name", "search", "newest" }]`. `search` is the programme's name in the media libraries (default: `name`); `"newest": true` plays the latest one at once |

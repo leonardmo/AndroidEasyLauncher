@@ -51,7 +51,7 @@ sealed interface Screen {
     data object AlarmList : Screen
     data object Timer : Screen
     data class TimerAsk(val minutes: Int) : Screen
-    data class AlarmEdit(val alarm: Alarm, val step: AlarmStep) : Screen
+    data class AlarmNew(val alarm: Alarm) : Screen
     data class OnePerson(val person: Person) : Screen
     data object Weather : Screen
     /** [album] is null for the first page. Remembers which entry stands first, so that "Zurück" from a photo leads to the same place. */
@@ -231,7 +231,7 @@ private fun StartApp() {
                         Screen.AlarmList -> AlarmListScreen()
                         Screen.Timer -> TimerScreen()
                         is Screen.TimerAsk -> TimerAskScreen(screen.minutes)
-                        is Screen.AlarmEdit -> AlarmEditScreen(screen.alarm, screen.step)
+                        is Screen.AlarmNew -> AlarmNewScreen(screen.alarm)
                         is Screen.OnePerson -> PersonScreen(screen.person)
                         Screen.Weather -> WeatherScreen()
                         is Screen.Photos -> PhotosScreen(screen)

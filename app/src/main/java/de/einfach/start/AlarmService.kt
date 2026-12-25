@@ -41,8 +41,10 @@ class AlarmService : Service() {
         private const val CHANNEL = "alarm"
         private const val TEST = "test"
         private const val RADIO = "radio"
-        /** "Noch 5 Minuten" when a timer has ended. */
-        const val MORE = 5
+        /** After a call that came in between it rings again. */
+        private const val AFTER_CALL = 5
+        /** Pleasant radio can be slept through, so the tone takes over if nobody reacts. */
+        private const val RADIO_ONLY = 3 * 60_000L
         private const val GIVE_UP = 30 * 60_000L
 
         var playing by mutableStateOf<Playing?>(null); private set
@@ -62,19 +64,9 @@ class AlarmService : Service() {
         /** Silent while she speaks, but it goes on. */
         fun hush(on: Boolean) { if (playing is Playing.Radio) runCatching { instance?.player?.setVolume(if (on) 0f else 1f, if (on) 0f else 1f) } }
 
-        fun snooze() {
-            later()
-            done()
-        }
-
-        private fun later() {
-            val a = (playing as? Playing.Ringing)?.alarm ?: return
-            Alarms.postpone(a, if (Alarms.isTimer(a)) MORE else Config.now.snoozeMinutes)
-        }
-
         /** Somebody is calling: the call comes first, the alarm tries again later. */
         fun pauseForCall() {
-            later()
+            (playing as? Playing.Ringing)?.let { Alarms.postpone(it.alarm, AFTER_CALL) }
             off()
         }
 
@@ -152,15 +144,15 @@ class AlarmService : Service() {
         silence()
         awake.acquire(GIVE_UP + 60_000)
         playing = Playing.Ringing(alarm, tone = alarm.station == null, before = radio)
+        val loud = Alarms.volume == 100
         volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, if (alarm.loud) max else max * 6 / 10, 0) }
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, (max * Alarms.volume / 100).coerceAtLeast(1), 0) }
         if (alarm.station == null) startTone() else {
-            startRadio(alarm.station, AudioAttributes.USAGE_ALARM, alarm.loud) { startTone() }
-            // Pleasant radio can be slept through, so the tone takes over if nobody reacts.
-            main.postDelayed({ startTone() }, Config.now.radioMinutes * 60_000L)
+            startRadio(alarm.station, AudioAttributes.USAGE_ALARM, loud) { startTone() }
+            main.postDelayed({ startTone() }, RADIO_ONLY)
         }
-        if (alarm.loud) {
+        if (loud) {
             runCatching {
                 vibrator.vibrate(
                     VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0),

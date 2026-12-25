@@ -144,7 +144,14 @@ fun SettingsScreen() {
         Line("Knopfleiste in anderen Apps anzeigen") { Switch(Config.now.barInApps, Config::saveBarInApps) }
         Line("Start-Knopf am linken statt am rechten Rand") { Switch(Config.now.startButtonLeft, Config::saveStartButtonLeft) }
 
-        Section("7. Anruf üben")
+        Section("7. Wecker und Anruf üben")
+        Small("So laut klingeln Wecker und Timer, immer gleich. „Sehr laut“ ist für Menschen, die das Hörgerät ablegen; dabei vibriert und blinkt das Gerät auch.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(100 to "Sehr laut", 80 to "Laut", 60 to "Mittel", 40 to "Leise").forEach { (percent, word) ->
+                TextButton({ Config.saveAlarmVolume(percent) }) { Small(if (Config.now.alarmVolume == percent) "✓  $word" else word) }
+            }
+            TextButton({ AlarmService.test(context, Alarm(0)) }) { Small("Probe") }
+        }
         Small("Zeigt den Anruf-Bildschirm, ohne dass jemand angerufen wird. Bei 10 Sekunden bleibt Zeit, den Bildschirm auszuschalten.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton({ Calls.practice(context, 0) }) { Small("Probeanruf jetzt") }

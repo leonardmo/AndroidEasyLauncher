@@ -2,163 +2,105 @@ package de.einfach.start
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 
-/** One question per page. Tapping an answer leads on; "Zurück" goes to the question before. */
-enum class AlarmStep { Time, Days, Sound, Volume, Done }
-
-private fun Alarm.sound() = (station?.name ?: "Klingelton") + if (loud) ", sehr laut" else ""
-
 @Composable
 fun AlarmListScreen() {
+    // One that has just rung for the only time is kept for a moment, but does not count any more.
+    val alarms = Alarms.all.filter { nextRing(it, Device.now) != null }
     Column(Modifier.fillMaxSize()) {
         Title("Wecker")
         Box(Modifier.weight(1f)) {
-            if (Alarms.all.isEmpty()) Info("Kein Wecker")
-            else PagedGrid(Alarms.all, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
+            if (alarms.isEmpty()) Info("Kein Wecker")
+            else PagedGrid(alarms, 2, 2, 1, 3) { a, m -> AlarmCard(a, m) }
         }
-        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-            BigButton("Neuer Wecker", Modifier.weight(1.5f).heightIn(min = 92.dp), R.drawable.ic_alarm, Green, size = 28) {
-                Nav.go(Screen.AlarmEdit(Alarm(Alarms.newId()), AlarmStep.Time))
+        Row(Modifier.padding(top = APART), Arrangement.spacedBy(14.dp)) {
+            val m = Modifier.weight(1f).heightIn(min = 100.dp)
+            BigButton("Neuer Wecker", m, R.drawable.ic_alarm, Green, size = 28, above = narrow()) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId()))) }
+            Config.now.alarmStation?.let { radio ->
+                BigButton("Neuer Radiowecker", m, R.drawable.ic_radio, Green, size = 28, above = narrow()) { Nav.go(Screen.AlarmNew(Alarm(Alarms.newId(), station = radio))) }
             }
-            BigButton("Timer", Modifier.weight(1f).heightIn(min = 92.dp), R.drawable.ic_timer, note = timerLeft()?.let(::countdown), size = 28) { Nav.go(Screen.Timer) }
         }
     }
 }
 
 @Composable
-private fun AlarmCard(a: Alarm, modifier: Modifier) {
-    Column(modifier.panel(28.dp).padding(14.dp), Arrangement.SpaceEvenly) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Text(a.time, color = if (a.on) Ink else Soft, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
-            val at = nextRing(a, Device.now)
-            Text(
-                "${if (a.repeat == Repeat.Once && at != null) ringDay(at, Device.now).substringBefore(" um ") else a.repeat.label}\n${a.sound()}",
-                Modifier.weight(1f), color = Ink, fontSize = 19.sp, lineHeight = 25.sp,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigButton(if (a.on) "✓ ist an" else "ist aus", Modifier.weight(1f), color = if (a.on) Green else Slate, size = 22) {
-                Alarms.save(if (a.on) a.copy(on = false) else armed(a, LocalDateTime.now()))
-            }
-            BigButton("Ändern", Modifier.weight(1f), size = 22) { Nav.go(Screen.AlarmEdit(a, AlarmStep.Time)) }
-        }
+private fun AlarmCard(a: Alarm, modifier: Modifier) = Row(modifier.panel(28.dp).padding(18.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Icon(painterResource(if (a.station == null) R.drawable.ic_alarm else R.drawable.ic_radio), if (a.station == null) "Klingelton" else "Radio", Modifier.size(if (narrow()) 40.dp else 52.dp), tint = tileColor(Tiles.ALARM))
+    Column(Modifier.weight(1f)) {
+        Text(a.time, color = Ink, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold)
+        val at = nextRing(a, Device.now)
+        FitText(if (a.repeat == Repeat.Once && at != null) ringDay(at, Device.now).substringBefore(" um ").replaceFirstChar(Char::uppercase) else a.repeat.label, 22, FontWeight.Normal, align = TextAlign.Start)
     }
+    BigButton("Löschen", Modifier.heightIn(min = 88.dp).width(if (narrow()) 120.dp else 150.dp), color = Red, strong = false, size = 22) { Alarms.remove(a.id); Nav.settle() }
 }
 
+/** The whole alarm on one page: the time, and with the answer how often it is set. */
 @Composable
-fun AlarmEditScreen(a: Alarm, step: AlarmStep) {
-    fun change(new: Alarm) = Nav.replace(Screen.AlarmEdit(new, step))
-    fun next(new: Alarm) {
-        change(new)
-        Nav.go(Screen.AlarmEdit(new, AlarmStep.entries[step.ordinal + 1]))
-    }
-    when (step) {
-        AlarmStep.Time -> TimeStep(a, ::change, ::next)
-        AlarmStep.Days -> Question("Welche Tage?") { m ->
-            Repeat.entries.forEach { r -> Answer(r.label, a.repeat == r, m) { next(a.copy(repeat = r)) } }
+fun AlarmNewScreen(a: Alarm) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val beside = maxWidth > maxHeight
+    val time = @Composable { m: Modifier ->
+        Row(m, Arrangement.spacedBy(20.dp)) {
+            fun change(new: Alarm) = Nav.replace(Screen.AlarmNew(new))
+            Wheel("Stunde", "%d".format(a.hour), Modifier.weight(1f)) { change(a.copy(hour = Math.floorMod(a.hour + it, 24))) }
+            // Quarters of an hour, so that two taps are always enough.
+            Wheel("Minuten", "%02d".format(a.minute), Modifier.weight(1f)) { change(a.copy(minute = Math.floorMod(a.minute + it * 15, 60))) }
         }
-        AlarmStep.Sound -> SoundStep(a, ::next)
-        AlarmStep.Volume -> Question("Wie laut?") { m ->
-            fun save(loud: Boolean) {
-                val done = armed(a.copy(loud = loud), LocalDateTime.now())
-                Alarms.save(done)
-                next(done)
-            }
-            Answer("Sehr laut", a.loud, m, "auch ohne Hörgerät") { save(true) }
-            Answer("Normal", !a.loud, m) { save(false) }
-        }
-        AlarmStep.Done -> DoneStep(a)
     }
-}
-
-@Composable
-private fun TimeStep(a: Alarm, change: (Alarm) -> Unit, next: (Alarm) -> Unit) {
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-        Title("Wann?", Modifier.fillMaxWidth())
-        FitText("${a.time} Uhr", if (narrow()) 58 else 72)
-        val m = Modifier.widthIn(max = 800.dp).weight(1f).fillMaxWidth()
-        Stepper("Stunde", 1, m) { change(a.copy(hour = Math.floorMod(a.hour + it, 24))) }
-        // Whole steps of five, so that a few taps are always enough.
-        Stepper("Minuten", 5, m) { change(a.copy(minute = Math.floorMod(Math.floorDiv(a.minute, 5) * 5 + it, 60))) }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            if (Alarms.all.any { it.id == a.id }) BigButton("Löschen", Modifier.weight(1f).heightIn(min = 88.dp), color = Red) {
-                Alarms.remove(a.id)
+    val answers = @Composable { m: Modifier ->
+        listOf(Repeat.Once to "Einmal", Repeat.Daily to "Jeden Tag").forEach { (repeat, word) ->
+            BigButton(word, m, color = Green, size = 32) {
+                Alarms.save(armed(a.copy(repeat = repeat), LocalDateTime.now()))
                 Nav.back()
             }
-            BigButton("Weiter", Modifier.weight(1.5f).heightIn(min = 88.dp), color = Green, size = 30) { next(a) }
+        }
+    }
+    Column {
+        Title(if (a.station == null) "Neuer Wecker" else "Neuer Radiowecker")
+        if (beside) Row(Modifier.weight(1f).padding(top = 8.dp)) {
+            time(Modifier.weight(1.6f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = APART * 2), Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) { answers(Modifier.fillMaxWidth().height(130.dp)) }
+        } else {
+            time(Modifier.weight(1f).fillMaxWidth())
+            Row(Modifier.padding(top = APART * 2), Arrangement.spacedBy(14.dp)) { answers(Modifier.weight(1f).height(120.dp)) }
         }
     }
 }
 
+/** The number between the two buttons that change it, as on an alarm clock. */
 @Composable
-private fun Stepper(name: String, step: Int, modifier: Modifier, change: (Int) -> Unit) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(name, color = Ink, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
-        Row(Modifier.weight(1f).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("– $step", Modifier.weight(1f).fillMaxHeight(), size = 40) { change(-step) }
-            BigButton("+ $step", Modifier.weight(1f).fillMaxHeight(), size = 40) { change(step) }
-        }
-    }
+private fun Wheel(name: String, value: String, modifier: Modifier, change: (Int) -> Unit) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val m = Modifier.fillMaxWidth().weight(1f).heightIn(max = 150.dp)
+    BigButton("+", m, size = 52) { change(1) }
+    Text(value, Modifier.semantics { contentDescription = "$name $value" }, color = Ink, fontSize = 84.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold)
+    BigButton("–", m, size = 52) { change(-1) }
+    Text(name, Modifier.padding(top = 4.dp), color = Soft, fontSize = 22.sp, lineHeight = 28.sp)
 }
-
-@Composable
-private fun SoundStep(a: Alarm, next: (Alarm) -> Unit) {
-    val sounds = listOf<Station?>(null) + Config.now.stations
-    Column(Modifier.fillMaxSize()) {
-        Title("Welcher Ton?")
-        PagedGrid(sounds, 4, 2, 2, 4) { s, m ->
-            Answer(s?.name ?: "Klingelton", a.station?.name == s?.name, m, icon = if (s == null) R.drawable.ic_alarm else R.drawable.ic_radio) { next(a.copy(station = s)) }
-        }
-    }
-}
-
-@Composable
-private fun DoneStep(a: Alarm) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        val at = nextRing(a, Device.now)
-        FitText("✓ Wecker ist an", 28, color = Green)
-        if (at != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            FitText(ringDay(at, Device.now), 34)
-        }
-        Text(a.sound(), color = Soft, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
-        val m = Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(min = 96.dp)
-        BigButton("Fertig", m, color = Green, size = 32) { Nav.home() }
-        BigButton("Probe", m, R.drawable.ic_speaker) { AlarmService.test(context, a) }
-    }
-}
-
-@Composable
-private fun Question(title: String, answers: @Composable (Modifier) -> Unit) {
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-        Title(title, Modifier.fillMaxWidth())
-        answers(Modifier.widthIn(max = 800.dp).fillMaxWidth().weight(1f, fill = false).heightIn(min = 110.dp, max = 170.dp).fillMaxHeight())
-    }
-}
-
-/** The answer chosen last time is green, so it can simply be tapped again. */
-@Composable
-private fun Answer(text: String, chosen: Boolean, modifier: Modifier, note: String? = null, icon: Int? = null, onClick: () -> Unit) =
-    BigButton(if (chosen) "✓ $text" else text, modifier, icon, if (chosen) Green else Blue, note = note, size = 28, above = icon != null, onClick = onClick)
 
 @Composable
 fun RadioScreen() {
@@ -185,7 +127,7 @@ fun RadioScreen() {
                 }
             }
         }
-        BigButton("Radio aus", Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 88.dp), R.drawable.ic_radio, Red, enabled = radio != null, size = 28) {
+        BigButton("Radio aus", Modifier.padding(top = APART).fillMaxWidth().heightIn(min = 88.dp), R.drawable.ic_radio, Red, enabled = radio != null, size = 28) {
             AlarmService.off()
         }
     }

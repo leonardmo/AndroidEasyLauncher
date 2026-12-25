@@ -1,6 +1,5 @@
 package de.einfach.start
 
-import android.app.KeyguardManager
 import android.os.Bundle
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -47,7 +46,7 @@ class AlarmActivity : ComponentActivity() {
         }
         setContent {
             Look {
-                BackHandler { } // only the buttons end this
+                BackHandler { } // only the button ends this
                 val ringing = AlarmService.playing as? Playing.Ringing
                 if (ringing == null) LaunchedEffect(Unit) { finish() } else Page(ringing)
             }
@@ -90,15 +89,8 @@ class AlarmActivity : ComponentActivity() {
                 color = Ink, fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.weight(0.3f))
-            val m = Modifier.widthIn(max = 700.dp).fillMaxWidth()
-            BigButton("Ausschalten", m.weight(1f), if (timer) R.drawable.ic_timer else R.drawable.ic_alarm, Green, size = 40) { AlarmService.done() }
-            BigButton(if (timer) "Noch ${AlarmService.MORE} Minuten" else "Noch ${Config.now.snoozeMinutes} Minuten schlafen", m.weight(0.6f), color = Blue, size = 28) { AlarmService.snooze() }
-            if (station != null) BigButton("Radio weiterhören", m.weight(0.6f), R.drawable.ic_radio, Blue, size = 28) {
-                AlarmService.radio(this@AlarmActivity, station)
-                val lock = getSystemService(KeyguardManager::class.java)
-                if (lock.isKeyguardLocked) lock.requestDismissKeyguard(this@AlarmActivity, null)
-                goHome(this@AlarmActivity)
-            }
+            BigButton("Beenden", Modifier.widthIn(max = 700.dp).fillMaxWidth().weight(1f), if (timer) R.drawable.ic_timer else R.drawable.ic_alarm, Green, size = 44) { AlarmService.done() }
+            Spacer(Modifier.weight(0.3f))
         }
     }
 }

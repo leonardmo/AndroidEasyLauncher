@@ -49,8 +49,10 @@ data class Layout(
     val photoFolders: List<String> = emptyList(),
     /** Websites come without advertising, as far as [Ads] knows it. */
     val adBlocker: Boolean = true,
-    val snoozeMinutes: Int = 10,
-    val radioMinutes: Int = 3,
+    /** In percent; at 100 it also vibrates and blinks. */
+    val alarmVolume: Int = 100,
+    /** What a radio alarm plays; null: there is only the tone. */
+    val alarmStation: Station? = null,
     /** Not used for this long, the hearing aid is let go. 0: never. */
     val hearingAidOffMinutes: Int = 60,
     /** Who gets "Problem": a name as in Contacts. Without one there is no such button. */
@@ -79,7 +81,7 @@ fun parseLayout(o: JSONObject): Layout {
         ?.let { error("Unbekannte Kachel: ${it.id}") }
     val messages = o.optString("messages", "tiles")
     require(messages in setOf("list", "strip", "tiles")) { "\"messages\" muss list, strip oder tiles sein: $messages" }
-    val alarm = o.optJSONObject("alarm") ?: JSONObject()
+    val stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) }
     val known = o.objects("tvChannelList").map(::channel)
     // Only a name: one of the list. Written out: a channel of her own, or one from before there was a list.
     val channels = o.optJSONArray("tvChannels")?.items().orEmpty().map { c ->
@@ -112,14 +114,14 @@ fun parseLayout(o: JSONObject): Layout {
         channels = channels,
         allChannels = (known + channels).distinctBy { it.name },
         shows = o.objects("tvShows").map { Show(it.getString("name"), it.optString("search").ifBlank { it.getString("name") }, it.optBoolean("newest")) },
-        stations = o.objects("radioStations").map { Station(it.getString("name"), it.getString("stream")) },
+        stations = stations,
         websites = o.objects("websites").map { w ->
             Website(w.getString("name"), w.getString("url").also { require(it.startsWith("https://")) { "Internetseite muss mit https:// anfangen: $it" } })
         },
         photoFolders = o.optJSONArray("photoFolders")?.items()?.map { (it as String).trim().trim('/') }?.filter { it.isNotEmpty() }?.distinct().orEmpty(),
         adBlocker = o.optBoolean("adBlocker", true),
-        snoozeMinutes = alarm.optInt("snoozeMinutes", 10).coerceIn(1, 60),
-        radioMinutes = alarm.optInt("radioMinutesBeforeTone", 3).coerceIn(1, 60),
+        alarmVolume = o.optInt("alarmVolume", 100).coerceIn(10, 100),
+        alarmStation = stations.firstOrNull { it.name == o.optString("alarmStation") },
         hearingAidOffMinutes = o.optInt("hearingAidOffMinutes", 60).coerceIn(0, 1440),
     )
 }

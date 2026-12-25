@@ -60,7 +60,7 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
         ) { o -> withContext(Dispatchers.IO) { forecast(o.text("ort")) } },
         Look("wecker_lesen", "Welche Wecker gestellt sind, und wie lange der Timer noch läuft.", emptyList(), "Ich schaue nach den Weckern") {
             val now = LocalDateTime.now()
-            Alarms.all.filter { it.on }.joinToString("\n") { a -> "${a.time} Uhr, ${a.repeat.label}" + (nextRing(a, now)?.let { ", klingelt ${ringDay(it, now)}" } ?: "") }.ifEmpty { "Kein Wecker ist gestellt." } +
+            Alarms.all.joinToString("\n") { a -> "${a.time} Uhr, ${a.repeat.label}" + (nextRing(a, now)?.let { ", klingelt ${ringDay(it, now)}" } ?: "") }.ifEmpty { "Kein Wecker ist gestellt." } +
                 (Alarms.timer?.let { "\nTimer: noch ${countdown(it - System.currentTimeMillis())} (Minuten:Sekunden)." } ?: "\nKein Timer läuft.")
         },
 
@@ -142,7 +142,7 @@ class Tools(private val context: Context, private val layout: Layout = Config.no
             Deed("Wecker ${a.time} Uhr", nextRing(a, LocalDateTime.now())?.let { ringDay(it, LocalDateTime.now()) }, R.drawable.ic_alarm) { Nav.go(Screen.AlarmAsk(a)) }
         },
         Do(
-            "timer_stellen", "Öffnet die Seite, auf der sie einen Timer mit „Ja“ bestätigt: klingelt nach einer Dauer, zum Beispiel beim Kochen oder „erinnere mich in 20 Minuten“. Es gibt nur einen; ein laufender endet dann. Ausschalten und ändern: die Seite „Timer“ öffnen.",
+            "timer_stellen", "Öffnet die Seite, auf der sie einen Timer mit „Ja“ bestätigt: klingelt nach einer Dauer, zum Beispiel beim Kochen oder „erinnere mich in 20 Minuten“. Es gibt nur einen; ein laufender endet dann. Ausschalten: die Seite „Timer“ öffnen.",
             listOf(Field("minuten", "Dauer in ganzen Minuten", "integer")),
         ) { o ->
             val minutes = o.optInt("minuten").takeIf { it in 1..LONGEST_TIMER } ?: throw Refused("Die Dauer muss zwischen 1 Minute und 24 Stunden liegen. Sonst wecker_stellen.")

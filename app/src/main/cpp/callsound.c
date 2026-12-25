@@ -4,9 +4,11 @@
  * whatever microphone Android was asked for and claims to use.
  *
  * In a call (MODE_IN_COMMUNICATION, or recording for one) Samsung plays everything on the loudspeaker instead of the music
- * channel. So with a hearing aid the call looks like music and an ordinary recording; that is as loud, and stays there.
+ * channel, and the other side hears a voice muffled by its removal of echo and noise. So a call
+ * looks like music and like speech recognition, the recording Samsung changes least. The echo of the loudspeaker is then
+ * removed by the library, which only does that if it believes that the device cannot (the last function below).
  *
- * Three functions of Android's AAudio are replaced for libraries loaded after this one; everything else stays Android's.
+ * Three functions of Android's AAudio and one of the library are replaced for libraries loaded after this one.
  */
 #include <aaudio/AAudio.h>
 #include <android/log.h>
@@ -14,8 +16,11 @@
 #include <jni.h>
 #include <stdatomic.h>
 
-static atomic_int music;       /* id of the music channel to play on, 0 = leave it to the library */
+static atomic_int music;       /* id of the device to play on as music, 0 = leave it to the library */
 static atomic_int microphone;  /* the same for the microphone */
+/* Milliseconds until the loudspeaker is heard in the microphone. Tried on a Galaxy Tab S10 FE: with 30 and 60 the echo is gone
+ * down to the noise of the room, with 10 and 100 most of it stays. */
+#define ECHO_DELAY 45
 static _Thread_local aaudio_direction_t direction; /* of the stream being prepared on this thread */
 
 static void *real(const char *name) {
@@ -42,8 +47,19 @@ void AAudioStreamBuilder_setUsage(AAudioStreamBuilder *builder, aaudio_usage_t u
 
 __attribute__((visibility("default")))
 void AAudioStreamBuilder_setInputPreset(AAudioStreamBuilder *builder, aaudio_input_preset_t preset) {
-    if (atomic_load(&music)) preset = AAUDIO_INPUT_PRESET_GENERIC;
+    if (atomic_load(&music)) preset = AAUDIO_INPUT_PRESET_VOICE_RECOGNITION;
     ((void (*)(AAudioStreamBuilder *, aaudio_input_preset_t)) real("AAudioStreamBuilder_setInputPreset"))(builder, preset);
+}
+
+/* As the library expects it (5.4.128; its own is in mediastreamer2/devices.h). No flags: no echo removal built in. The library
+ * follows the pointer behind them, so a field forgotten here ends the app at the first call: look again after every update. */
+struct sound_device { const char *manufacturer, *model, *platform; unsigned int flags; int delay, rate; const void *gains, *spare[4]; };
+
+__attribute__((visibility("default")))
+struct sound_device *ms_devices_info_get_sound_device_description(void *devices) {
+    (void) devices;
+    static struct sound_device own = { .manufacturer = "any", .model = "any", .platform = "any", .delay = ECHO_DELAY };
+    return &own;
 }
 
 JNIEXPORT void JNICALL Java_de_einfach_start_CallSound_set(JNIEnv *env, jobject self, jint channel, jint mic) {

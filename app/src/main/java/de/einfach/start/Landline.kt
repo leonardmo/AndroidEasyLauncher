@@ -128,6 +128,7 @@ object Landline {
         c.mediaEncryption = MediaEncryption.None
         c.isKeepAliveEnabled = true
         c.isEchoCancellationEnabled = true
+        c.echoCancellerFilterName = "MSWebRTCAEC" // the other one, which it takes by itself, leaves most of the echo
         // After this time the library would refuse the call by itself. Callers give up long before.
         c.incTimeout = 3600
         // Random ports, so that the router never confuses this device with the other telephone.
@@ -247,6 +248,9 @@ object Landline {
         remember()
         call = null
         main.removeCallbacks(settle)
+        main.removeCallbacks(measure)
+        if (loudest > SILENCE) Diary.note("Festnetz", "microphone: loudest %.0f dB".format(loudest * 2))
+        loudest = SILENCE
         CallSound.end()
         audio.mode = AudioManager.MODE_NORMAL
         talk = if (before != null && before.since == null && before.problem == null) before.copy(problem = why(which.reason)) else null
@@ -296,6 +300,10 @@ object Landline {
 
     fun showCall() = Calls.show(app)
 
+    /** The clear recording ([CallSound]) is not made louder by Android, as one for a call is. The library doubles it: 15 dB. */
+    private const val GAIN = 7.5f
+    private const val SILENCE = -120f
+
     private const val NO_LINE = "Das geht gerade nicht. Bitte das andere Telefon nehmen."
 
     private fun why(reason: Reason?) = when (reason) {
@@ -308,6 +316,15 @@ object Landline {
     private val audio get() = app.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val settle = Runnable { check() }
+
+    /** For the diary: whether the other side could hear her. The library counts half of what everybody else does. */
+    private var loudest = SILENCE
+    private val measure = object : Runnable {
+        override fun run() {
+            loudest = maxOf(loudest, call?.recordVolume ?: return)
+            main.postDelayed(this, 200)
+        }
+    }
 
     private fun device(can: AudioDevice.Capabilities, vararg types: AudioDevice.Type): AudioDevice? {
         val all = core?.extendedAudioDevices.orEmpty()
@@ -322,22 +339,26 @@ object Landline {
         val now = call?.takeIf { it.state == Call.State.StreamsRunning } ?: return
         val play = AudioDevice.Capabilities.CapabilityPlay
         val record = AudioDevice.Capabilities.CapabilityRecord
-        val before = CallSound.music
+        val before = CallSound.output
         CallSound.begin(audio)
-        // On the loudspeaker Samsung records about 40 dB too quietly outside this mode; in it, the hearing aid stays silent.
         audio.mode = if (CallSound.music) AudioManager.MODE_NORMAL else AudioManager.MODE_IN_COMMUNICATION
         // The library opens the sound again only for another device, so by way of any other one.
-        if (before != CallSound.music) {
+        if (before != CallSound.output) {
             device(play, AudioDevice.Type.Unknown)?.let { now.outputAudioDevice = it }
             device(record, AudioDevice.Type.Unknown)?.let { now.inputAudioDevice = it }
         }
-        // To the library, the music channel is its loudspeaker.
+        // Played as music is the loudspeaker to the library, wherever it goes.
         val out = if (CallSound.music || Sound.callAloud) device(play, AudioDevice.Type.Speaker)
         else device(play, AudioDevice.Type.HearingAid, AudioDevice.Type.Bluetooth, AudioDevice.Type.Speaker)
         if (out != null && out.id != now.outputAudioDevice?.id) now.outputAudioDevice = out
         val mic = device(record, AudioDevice.Type.Microphone)
         if (mic != null && mic.id != now.inputAudioDevice?.id) now.inputAudioDevice = mic
+        // Nothing of the hearing aid gets into the microphone, so nothing has to be taken out of the voice.
+        now.isEchoCancellationEnabled = !CallSound.onHearingAid
+        core?.micGainDb = if (CallSound.music) GAIN else 0f
         Sound.refresh()
+        main.removeCallbacks(measure)
+        main.post(measure)
         main.removeCallbacks(settle)
         main.postDelayed(settle, 1500)
     }
@@ -348,7 +369,7 @@ object Landline {
      */
     private fun check() {
         val mics = audio.activeRecordingConfigurations.map { it.audioDevice?.type }
-        Diary.note("Festnetz", "in use: music channel ${CallSound.music}, loudspeaker wanted ${Sound.callAloud}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
+        Diary.note("Festnetz", "in use: hearing aid ${CallSound.onHearingAid}, as music ${CallSound.music}, loudspeaker wanted ${Sound.callAloud}, mode ${audio.mode}, output ${call?.outputAudioDevice?.type}, microphones $mics")
     }
 
     // ---------- "Zuletzt" ----------

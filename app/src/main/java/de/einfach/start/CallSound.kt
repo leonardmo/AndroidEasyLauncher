@@ -7,20 +7,29 @@ import android.media.AudioManager
 object CallSound {
     private val works = runCatching { System.loadLibrary("callsound") }.onFailure { Diary.note("Festnetz", "load", it) }.isSuccess
 
-    /** The voice goes to the hearing aid over its music channel, and so follows the volume of music. */
-    var music = false; private set
+    /** What Android calls the device the voice is played on as music (hearing aid or loudspeaker); 0 = as a telephone call. */
+    var output = 0; private set
+    /** The voice follows the volume of music. */
+    val music get() = output != 0
+    var onHearingAid = false; private set
 
     fun begin(audio: AudioManager) {
         if (!works) return
-        val channel = if (Sound.callAloud) 0 else audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }?.id ?: 0
-        if (channel != 0 && !music) audible(audio)
-        music = channel != 0
+        val all = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val aid = if (Sound.callAloud) null else all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        // A device that only has a telephone channel is left to the library.
+        val other = !Sound.callAloud && all.any { it.type in TELEPHONE_ONLY }
+        val out = aid ?: if (other) null else all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (out != null && out.id != output) audible(audio)
+        output = out?.id ?: 0
+        onHearingAid = aid != null
         val own = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
-        set(channel, (own.firstOrNull { it.address == "bottom" } ?: own.firstOrNull())?.id ?: 0)
+        set(output, (own.firstOrNull { it.address == "bottom" } ?: own.firstOrNull())?.id ?: 0)
     }
 
     fun end() {
-        music = false
+        output = 0
+        onHearingAid = false
         if (works) set(0, 0)
     }
 
@@ -29,6 +38,8 @@ object CallSound {
         val least = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 2
         if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) < least) runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, least, 0) }
     }
+
+    private val TELEPHONE_ONLY = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET)
 
     private external fun set(channel: Int, microphone: Int)
 }

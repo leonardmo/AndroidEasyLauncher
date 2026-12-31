@@ -33,6 +33,8 @@ public class Chat extends Activity {
         chats(!i.getBooleanExtra("nochats", false));
         // adb shell am start -n com.whatsapp/.Chat --es message "Hallo"   lets a message arrive.
         if (i.hasExtra("message")) { message(i.getStringExtra("message")); finish(); return; }
+        // adb shell am start -n com.whatsapp/.Chat --es missed "Anna"   has somebody call in vain.
+        if (i.hasExtra("missed")) { missed(i.getStringExtra("missed")); finish(); return; }
         boolean shared = Intent.ACTION_SEND.equals(i.getAction());
         if (shared && !"text/plain".equals(i.getType())) { picture(i); return; }
         String number = shared ? String.valueOf(i.getStringExtra("jid")).split("@")[0] : i.getData() == null ? "" : i.getData().getLastPathSegment();
@@ -107,6 +109,14 @@ public class Chat extends Activity {
         m.notify(2, new Notification.Builder(this, "chat").setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentIntent(PendingIntent.getActivity(this, 3, chat, PendingIntent.FLAG_IMMUTABLE))
             .setStyle(new Notification.MessagingStyle(berta).setConversationTitle("Berta").addMessage(text, System.currentTimeMillis(), berta)).build());
+    }
+
+    private void missed(String name) {
+        NotificationManager m = getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel("missed", "Verpasste Anrufe", NotificationManager.IMPORTANCE_DEFAULT));
+        m.notify(4, new Notification.Builder(this, "missed").setSmallIcon(android.R.drawable.ic_menu_call).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(this, 5, new Intent(this, Chat.class), PendingIntent.FLAG_IMMUTABLE))
+            .setContentTitle(name).setContentText("Verpasster Sprachanruf").build());
     }
 
     /** The notification of a running call, with WhatsApp's way to end it. */

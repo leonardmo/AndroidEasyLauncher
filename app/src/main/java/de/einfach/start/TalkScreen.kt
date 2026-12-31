@@ -64,7 +64,7 @@ fun TalkScreen(talk: Talk) {
                     CallerFace(talk.name, talk.photo)
                 }
                 FitText(talk.name, if (pad) 38 else if (narrow()) 48 else 76, lines = if (pad) 1 else 2)
-                FitText("Festnetz", 24, FontWeight.Normal, color = Soft)
+                FitText("Telefon", 24, FontWeight.Normal, color = Soft)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (talk.problem == null && talk.since == null) Circle(34.dp)
                     Text(

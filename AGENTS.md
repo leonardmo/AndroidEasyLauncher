@@ -12,7 +12,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 | `Layout.kt`, `Config.kt` | Meaning of the config; loading, live reload, saving |
 | `HomeScreen.kt`, `Ui.kt`, `Look.kt` | Home screen and tiles; shared building blocks; colours, font and surfaces |
 | `Phone.kt`, `CallActivity.kt`, `PhoneScreens.kt`, `People.kt` | Calls: telephone, full-screen ringing, dial pad, contacts |
-| `CallMenu.kt` | "Anrufen", the one calling page (favourites, all by first letter, people of the last calls, search), the same for writing over WhatsApp, and the page of one person |
+| `CallMenu.kt` | "Anrufen", the one calling page (favourites, all by first letter, list of the last calls with everybody once, search), the same for writing over WhatsApp, and the page of one person |
 | `Video.kt`, `VideoCall.kt`, `VideoScreen.kt`, `VideoInfo.kt`, `Doorbell.kt` | Video calls of our own with the family's browser: ringing and calling; sound and picture (LiveKit); the page; what "Info" on the family's page shows; connection to `server/` and the keys |
 | `Landline.kt`, `TalkScreen.kt` | Tablet as one more telephone on the landline (SIP, Linphone library); page during a call. `Phone` decides which way a call goes |
 | `CallSound.kt`, `cpp/callsound.c`, `cpp/callclean.c` | Where a landline call plays and records: hearing aid over its music channel, microphone of the tablet |
@@ -76,7 +76,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Speaking always works the same: "Sprechen" begins, "Fertig" in the same place ends. Never Android's listening window, never an end
   by itself after a pause, and only one "Sprechen" on the screen at a time (`speakingBelow`).
 - On a page with a search field an attached keyboard types into it at once, without a tap (`Typing`, part of `SearchField`).
-- Messages open in the app they came from; there is no second page for reading or answering them.
+- Messages open in the app they came from; there is no second page for reading or answering them. Only a missed call opens the page of that person, with "Anrufen".
 - Nothing half-finished is handed to her: if sending fails, her text is still there, with the one tap that is left.
 - Nothing jumps: things that come and go keep their place, and tiles of one shape share one arrangement.
 - UI text is German, formal ("Sie"), short. No technical words, except on the helper's settings page.
@@ -109,7 +109,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - Tools never return names or numbers from Contacts, or messages: what they return goes to the model. (Names of installed apps do, if one is not found.)
   A telephone number needs a source: she said it, or the app itself found it on the website (`Tools.checked`); expensive and foreign ones are refused.
 - The key has a weekly limit. A step of the model costs about 0.1 cent, a research 1 to 2, an answer read aloud half a cent: test sparingly.
-- The phone only calls over its SIM card. The tablet calls by "Festnetz" or "Mit Bild" (always video).
+- The phone only calls over its SIM card. The tablet calls by "Anrufen" (its landline) or "Mit Bild" (always video). Never "Festnetz" on her pages: it sounds like the landline number of the other one.
 - The landline is shared with ordinary telephones: never send a refusal (`decline`, `terminate` while ringing), it could
   silence them too. "Ablehnen" is only silent here. Test with `scripts/dev/festnetz-test/fake-exchange.py`, which reports it.
 - In a landline call the hearing aid may only be used over its music channel (A2DP). Over the telephone channel (SCO) Samsung

@@ -424,8 +424,8 @@ fun <T> PagedGrid(items: List<T>, wide: Int, rows: Int, phoneColumns: Int = 2, p
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         val phone = narrow()
-        val columns = if (phone) phoneColumns else if (landscape) wide else (wide - 1).coerceAtLeast(2)
-        val lines = if (phone) phoneRows else if (landscape) rows else rows + 1
+        val columns = if (phone) phoneColumns else if (landscape || wide == 1) wide else (wide - 1).coerceAtLeast(2)
+        val lines = if (phone) phoneRows else if (landscape || wide == 1) rows else rows + 1
         val size = columns * lines
         val pages = ((items.size + size - 1) / size).coerceAtLeast(1)
         val shown = (at.intValue / size).coerceIn(0, pages - 1)

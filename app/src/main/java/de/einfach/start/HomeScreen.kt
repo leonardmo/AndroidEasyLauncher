@@ -191,8 +191,13 @@ private fun MessageStrip() {
     }
 }
 
-/** Straight into the chat it came from. A missed call leads to the page where she can call back, a running one to itself. */
+/** Straight into the chat it came from. A missed call leads to the page of that person, where she can call back, a running one to itself. */
 private fun openMessage(context: Context, n: Notice) {
+    val caller = if (n.isCall) null else n.caller ?: if (n.phone && n.pkg.isNotEmpty()) whoCalled(Phone.recent(context), (listOf(n.title) + n.lines).joinToString(" ")) else null
+    if (caller != null) {
+        Notices.seen(n)
+        return Nav.go(Screen.OnePerson(caller))
+    }
     if (!n.phone) {
         if (!Notices.open(context, n)) Nav.go(Screen.Missing(n.pkg))
         return

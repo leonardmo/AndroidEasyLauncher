@@ -4,6 +4,7 @@ import android.provider.CallLog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,10 +40,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 enum class CallTab(val word: String, val icon: Int) {
     Favourites("Favoriten", R.drawable.ic_star), All("Alle", R.drawable.ic_people), Recent("Zuletzt", R.drawable.ic_recent)
@@ -103,7 +111,12 @@ fun CallMenu(at: Screen.People) {
                 }
                 tab == CallTab.Recent && at.write -> chats?.let { if (it.isEmpty()) Info("Noch keine Chats.") else key(tab) { Names(it, onClick = open) } } ?: Waiting()
                 tab == CallTab.Recent -> if (calls == null) Waiting() else calls?.let { list ->
-                    if (list.isEmpty()) Info("Noch keine Anrufe.") else PagedGrid(list, 3, 4, 1, phoneRows(list)) { call, m -> known.of(call.person).let { p -> RecentCard(call, p, m) { open(p) } } }
+                    if (list.isEmpty()) Info("Noch keine Anrufe.") else BoxWithConstraints {
+                        // As many as there is room for, two lines of text each.
+                        fun fit(room: Dp) = ((room + 12.dp) / 92.dp).toInt().coerceIn(1, 8)
+                        val rows = fit(maxHeight).let { if (beside || list.size <= it) it else fit(maxHeight - 88.dp) }
+                        PagedGrid(list, 1, rows, 1, phoneRows(list)) { call, m -> known.of(call.person).let { p -> RecentCard(call, p, m) { open(p) } } }
+                    }
                 }
                 tab == CallTab.Favourites ->
                     if (known.favourites.isEmpty()) Info("Noch keine Favoriten.") else key(tab) { Names(known.favourites, onClick = open) }
@@ -175,18 +188,48 @@ private fun PersonName(p: Person, letter: Char?, size: Int = 28) {
     )
 }
 
-/** Only who it was. A call she missed is red, until one of them has called again. */
+/** A list of calls as on every telephone: everybody once, what became of the last call and when. A call she missed is red, until one of them has called again. */
 @Composable
 private fun RecentCard(call: RecentCall, p: Person, modifier: Modifier, onClick: () -> Unit) {
     val missed = call.type == CallLog.Calls.MISSED_TYPE
+    Device.now // re-evaluated every minute
+    val time = called(call.time, LocalDateTime.now())
+    val phone = narrow()
     NameCard(modifier, onClick, {
-        if (missed) Icon(painterResource(R.drawable.ic_missed), "verpasst", Modifier.size(42.dp), tint = Red) else Portrait(p, Modifier.size(52.dp), 26)
-    }, if (missed) Red else null) { PersonName(p, null) }
+        if (missed) Icon(painterResource(R.drawable.ic_missed), null, Modifier.size(42.dp), tint = Red) else Portrait(p, Modifier.size(52.dp), 26)
+    }, if (missed) Red else null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                PersonName(p, null)
+                FitText(kind(call.type) + if (phone) ", $time" else "", 20, FontWeight.Normal, align = TextAlign.Start, color = if (missed) deep(Red) else Soft)
+            }
+            if (!phone) Text(time, color = Ink, fontSize = 24.sp, lineHeight = 30.sp, maxLines = 1)
+        }
+    }
+}
+
+private fun kind(type: Int) = when (type) {
+    CallLog.Calls.MISSED_TYPE -> "Verpasst"
+    CallLog.Calls.OUTGOING_TYPE -> "Angerufen"
+    CallLog.Calls.REJECTED_TYPE, CallLog.Calls.BLOCKED_TYPE -> "Abgelehnt"
+    else -> "Angenommen"
+}
+
+/** When a call was: "heute 14:32", "gestern 14:32", "Montag 14:32", "3. Dezember". */
+fun called(time: Long, now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): String {
+    val at = Instant.ofEpochMilli(time).atZone(zone).toLocalDateTime()
+    val clock = at.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return when (ChronoUnit.DAYS.between(at.toLocalDate(), now.toLocalDate())) {
+        0L -> "heute $clock"
+        1L -> "gestern $clock"
+        in 2L..6L -> at.format(DateTimeFormatter.ofPattern("EEEE", Locale.GERMANY)) + " $clock"
+        else -> at.format(DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY))
+    }
 }
 
 // ---------- One person ----------
 
-/** One way to call. On the tablet it says which: the landline, or WhatsApp with its own sign. */
+/** One way to call. WhatsApp has its own sign. */
 @Composable
 private fun WayButton(text: String, icon: Int, whatsApp: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
@@ -200,7 +243,7 @@ private fun WayButton(text: String, icon: Int, whatsApp: Boolean, modifier: Modi
 }
 
 @Composable
-fun PersonScreen(p: Person) {
+fun PersonScreen(given: Person) {
     val context = LocalContext.current
     val phone = narrow()
     val mobile = Phone.cellular(context)
@@ -209,6 +252,9 @@ fun PersonScreen(p: Person) {
         val names = Config.now.callPeople
         value = withContext(Dispatchers.IO) { People.callable(context, names) }
     }
+    // A missed call knows only name or number; the other ways to reach that person come from Contacts.
+    val bare = given.id < 0 && given.source == null
+    val p = if (bare) people?.of(given) ?: given else given
 
     val name = @Composable {
         Portrait(p, Modifier.size(if (phone) 64.dp else 88.dp), if (phone) 30 else 42)
@@ -224,19 +270,19 @@ fun PersonScreen(p: Person) {
             people?.let { Config.savePeople(People.toggled(Config.now.callPeople ?: it.favourites.map(Person::name), it.all, p.name)) }
         }
     } }
-    val ways = @Composable {
+    val ways = @Composable { if (bare && people == null) Waiting() else {
         val m = Modifier.fillMaxWidth().height(if (phone) 88.dp else 100.dp)
         val number = p.number?.takeIf { Phone.possible(context) }
         val chat = People.hasWhatsApp(p)
-        if (number != null) WayButton(if (mobile) "Anrufen" else "Festnetz", R.drawable.ic_call, false, m) { failed = !Phone.call(context, number) }
-        // The phone calls as a phone does. WhatsApp calls belong to the tablet, and always with picture: without one "Festnetz" is better.
+        if (number != null) WayButton("Anrufen", R.drawable.ic_call, false, m) { failed = !Phone.call(context, number) }
+        // The phone calls as a phone does. WhatsApp calls belong to the tablet, and always with picture: without one "Anrufen" is better.
         // Whoever has a page of ours to call from is called that way, see Video.
         val own = Video.knows(p)
         if (own || !mobile && chat) WayButton("Mit Bild", R.drawable.ic_video, !own, m) { failed = !(own && Video.call(context, p) || WhatsApp.call(context, p)) }
-        if (!mobile && !chat && number == null) BigButton("WhatsApp öffnen", m, R.drawable.ic_chat) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
+        if (!chat && number == null) BigButton("WhatsApp öffnen", m, R.drawable.ic_chat) { failed = !Apps.launch(context, Tiles.WHATSAPP) }
         if (chat && (!mobile || p.chat != null || p.chatId != null)) BigButton("Nachricht", m, R.drawable.ic_chat, size = 28) { failed = !People.chat(context, p) }
         if (failed) Text("Das hat nicht geklappt. Bitte noch einmal versuchen.", Modifier.fillMaxWidth(), color = Red, fontSize = 24.sp, textAlign = TextAlign.Center)
-    }
+    } }
     if (phone) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { name() }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

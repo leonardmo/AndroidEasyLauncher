@@ -19,11 +19,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 
-/** [over]: "Festnetz" or "WhatsApp", where there is more than one way. */
 data class RecentCall(val person: Person, val type: Int, val time: Long)
 
 /** Everybody once, with their latest call, newest first: whoever has two numbers or also calls over WhatsApp is still one person. */
 fun oncePerPerson(calls: List<RecentCall>) = calls.sortedByDescending { it.time }.distinctBy { it.person.name }
+
+/** Who is meant by the phone app's message about a missed call, [text]. Null if that is not clear, as when several people called. */
+fun whoCalled(calls: List<RecentCall>, text: String): Person? {
+    val missed = calls.filter { it.type == CallLog.Calls.MISSED_TYPE }
+    val digits = text.filter { it.isDigit() }
+    val named = missed.filter { c -> text.contains(c.person.name) || sameNumber(c.person.number.orEmpty()).trimStart('0').let { it.length > 4 && it in digits } }
+    return named.ifEmpty { missed }.singleOrNull()?.person
+}
 
 /**
  * Ordinary telephone calls. The device's own phone app stays the default one and keeps doing the hard

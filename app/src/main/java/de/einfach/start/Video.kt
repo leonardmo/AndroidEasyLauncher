@@ -168,7 +168,7 @@ object Video {
         val r = ring ?: return false
         if (bell?.say("answer") { put("call", r.id) } != true) return false
         WhatsAppCalls.add(app, name, CallLog.Calls.INCOMING_TYPE)
-        seen(name)
+        missedSeen(name)
         id = r.id
         secret = login?.people?.get(r.person).orEmpty()
         quiet()
@@ -465,11 +465,14 @@ object Video {
 
     private fun findMissed() {
         missed = every().map { (name, time, times) ->
-            Notice("video:$name", "", "Videoanruf", name, listOf(if (times == 1) "Verpasster Anruf" else "$times verpasste Anrufe"), time, isCall = false, phone = true, open = null)
+            Notice(
+                Notices.VIDEO + name, "", "Videoanruf", name, listOf(if (times == 1) "Verpasster Anruf" else "$times verpasste Anrufe"), time,
+                isCall = false, phone = true, open = null, caller = Person(-1, name, null, null, null, null),
+            )
         }
     }
 
-    private fun seen(name: String) { if (missed.any { it.title == name }) save(every().filter { it.first != name }) }
+    fun missedSeen(name: String) { if (missed.any { it.title == name }) save(every().filter { it.first != name }) }
     fun missedSeen() { if (missed.isNotEmpty()) save(emptyList()) }
 
     private const val ROOM_PATIENCE = 15 * 60_000L

@@ -24,6 +24,8 @@ data class Notice(
     val time: Long, val isCall: Boolean, val phone: Boolean, val open: PendingIntent?,
     /** The one who wrote, with the picture from the chat; null if this is no chat. */
     val from: Person? = null,
+    /** Whose missed call this is, as far as it says so. */
+    val caller: Person? = null,
 )
 
 /** What the notification of a running call offers. */
@@ -54,6 +56,25 @@ object Notices {
         all.filter { it.phone && !it.isCall }.forEach(::dismiss)
         Landline.missedSeen()
         Video.missedSeen()
+    }
+
+    /** Only this one: she is on the page of that person. */
+    fun seen(n: Notice) = when {
+        n.key.startsWith(LANDLINE) -> Landline.missedSeen(n.key.removePrefix(LANDLINE))
+        n.key.startsWith(VIDEO) -> Video.missedSeen(n.key.removePrefix(VIDEO))
+        else -> dismiss(n)
+    }
+
+    const val LANDLINE = "landline:"
+    const val VIDEO = "video:"
+
+    private val missedCall = Regex("^\\W*(\\d+ )?(verpasste[rn]? \\S*anruf|missed .*call).*", RegexOption.IGNORE_CASE)
+
+    /** The name in WhatsApp's message about a missed call: its title, or the text below. Null if it is something else, or about several people. */
+    fun missedCaller(title: String, text: String): String? = when {
+        !missedCall.matches(title) -> title.takeIf { it.isNotBlank() && missedCall.matches(text) }
+        title.any { it.isDigit() } -> null
+        else -> text.removePrefix("von ").removePrefix("from ").trim().ifEmpty { null }
     }
 
     fun allowed(c: Context) = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c)
@@ -188,6 +209,9 @@ class NoticeService : NotificationListenerService() {
             Phone.handles(this, sbn.packageName),
             n.contentIntent,
             from,
+            if (call || sbn.packageName != Tiles.WHATSAPP) null else Notices.missedCaller(title, lines.lastOrNull().orEmpty())?.let { name ->
+                Person(-1, name, null, null, null, null, name.takeIf { it.none(Char::isLetter) }, picture = from?.picture)
+            },
         )
     }
 }

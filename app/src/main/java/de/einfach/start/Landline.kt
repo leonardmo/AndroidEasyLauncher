@@ -47,10 +47,14 @@ data class Talk(
 /** Somebody she has not called back or looked up yet, and how often they tried. */
 data class Missed(val number: String, val time: Long, val times: Int)
 
+/** What is equal however a number is written, with or without the country. */
+fun sameNumber(number: String) = number.filter { it.isDigit() }.takeLast(9)
+
 /** Of [calls] (number, kind, time; newest first) those still waiting: missed since [seen], and no later call with the same number. */
-fun missedCalls(calls: List<Triple<String, Int, Long>>, seen: Long): List<Missed> =
-    calls.groupBy { (number) -> number.filter { it.isDigit() }.takeLast(9) }.values.mapNotNull { same ->
-        val open = same.takeWhile { (_, type, time) -> type == CallLog.Calls.MISSED_TYPE && time > seen }
+fun missedCalls(calls: List<Triple<String, Int, Long>>, seen: (String) -> Long): List<Missed> =
+    calls.groupBy { (number) -> sameNumber(number) }.mapNotNull { (who, same) ->
+        val since = seen(who)
+        val open = same.takeWhile { (_, type, time) -> type == CallLog.Calls.MISSED_TYPE && time > since }
         open.firstOrNull()?.let { Missed(it.first, it.third, open.size) }
     }
 
@@ -226,7 +230,7 @@ object Landline {
         type = CallLog.Calls.MISSED_TYPE
         Sound.loudRinger()
         val (name, photo) = Phone.who(app, number)
-        Calls.phone(app, Ringing("phone", name, "Festnetz", photo, { accept() }, { silence() }))
+        Calls.phone(app, Ringing("phone", name, "Telefon", photo, { accept() }, { silence() }))
     }
 
     private fun accept(): Boolean {
@@ -415,20 +419,28 @@ object Landline {
     private val finder = Executors.newSingleThreadExecutor()
 
     private fun findMissed() = finder.execute {
-        missed = missedCalls(every(), store.getLong("seen", 0)).map { m ->
+        missed = missedCalls(every()) { maxOf(store.getLong("seen", 0), store.getLong("seen:$it", 0)) }.map { m ->
             val (name, photo) = Phone.who(app, m.number)
             Notice(
-                "landline:${m.number}", "", "Festnetz", name, listOf(if (m.times == 1) "Verpasster Anruf" else "${m.times} verpasste Anrufe"),
+                Notices.LANDLINE + m.number, "", "Telefon", name, listOf(if (m.times == 1) "Verpasster Anruf" else "${m.times} verpasste Anrufe"),
                 m.time, isCall = false, phone = true, open = null,
                 from = photo?.let { Person(0, name, null, null, null, null, picture = it) },
+                // Whoever hid the number cannot be called back.
+                caller = if (m.number.isEmpty()) null else Person(-1, name, null, null, null, null, m.number, picture = photo),
             )
         }
     }
 
     fun missedSeen() {
         if (missed.isEmpty()) return
-        store.edit().putLong("seen", System.currentTimeMillis()).apply()
+        store.edit().apply { store.all.keys.filter { it.startsWith("seen:") }.forEach(::remove) }.putLong("seen", System.currentTimeMillis()).apply()
         missed = emptyList()
+    }
+
+    /** She has looked at this one caller, the others go on waiting. */
+    fun missedSeen(number: String) {
+        store.edit().putLong("seen:" + sameNumber(number), System.currentTimeMillis()).apply()
+        missed = missed.filter { it.key != Notices.LANDLINE + number }
     }
 }
 

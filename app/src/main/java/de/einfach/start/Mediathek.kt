@@ -123,6 +123,18 @@ object Mediathek {
 
     fun position(c: Context, f: Film): Int = store(c).getInt(f.url, 0)
 
+    // Which recording belongs to a line of the programme is only known once it was opened; it is kept for "weiter" there.
+    private fun opened(c: Context) = c.getSharedPreferences("recordings", Context.MODE_PRIVATE)
+    private fun line(b: Broadcast, channel: Channel) = "${channel.name} ${b.start}"
+
+    fun opened(c: Context, b: Broadcast, channel: Channel, f: Film) {
+        val e = opened(c).edit()
+        if (opened(c).all.size > 100) e.clear()
+        e.putString(line(b, channel), f.url).apply()
+    }
+
+    fun begun(c: Context, b: Broadcast, channel: Channel) = opened(c).getString(line(b, channel), null)?.let { store(c).getInt(it, 0) > 0 } == true
+
     /** Forgotten near the beginning and at the end, so that a film seen to the end starts anew. */
     fun remember(c: Context, f: Film, at: Int, length: Int) {
         if (length <= 0) return

@@ -146,10 +146,16 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 private fun Line(b: Broadcast, c: DayOf, now: LocalDateTime, modifier: Modifier) {
+    val context = LocalContext.current
     val running = b.start <= now && b.end > now
+    val begun = remember(b, c) { b.end <= now && Mediathek.begun(context, b, c.channel) }
     val content = @Composable {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            FitText(b.start.format(clock), 21, modifier = Modifier.width(62.dp), align = TextAlign.Start)
+            // Below the time there is always room, however long the title is.
+            Column(Modifier.width(if (begun) 74.dp else 62.dp), Arrangement.Center) {
+                FitText(b.start.format(clock), 21, align = TextAlign.Start)
+                if (begun) FitText("▶ weiter", 17, align = TextAlign.Start, color = deep(Green))
+            }
             Column(Modifier.weight(1f), Arrangement.Center) {
                 val short = b.title.length < 22
                 FitText(b.title, 20, lines = if (short) 1 else 2, align = TextAlign.Start)
@@ -222,6 +228,7 @@ private fun ChannelFailed(modifier: Modifier, onRetry: () -> Unit) = Column(modi
 /** On the way from the programme to the film. Only seen for a moment, unless there is no recording. */
 @Composable
 fun RecordingScreen(b: Broadcast, channel: Channel) {
+    val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val found by produceState<Result<Film?>?>(null, b, attempt) {
         value = null
@@ -229,7 +236,7 @@ fun RecordingScreen(b: Broadcast, channel: Channel) {
     }
     val result = found
     val film = result?.getOrNull()
-    LaunchedEffect(film) { if (film != null) Nav.replace(Screen.OneFilm(film)) }
+    LaunchedEffect(film) { if (film != null) { Mediathek.opened(context, b, channel, film); Nav.replace(Screen.OneFilm(film)) } }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
         Title(b.title)
         when {

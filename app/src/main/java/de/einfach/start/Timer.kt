@@ -22,6 +22,10 @@ import kotlinx.coroutines.delay
 /** The longest a timer runs; for more there is the alarm clock. */
 const val LONGEST_TIMER = 24 * 60
 
+/** One by one up to ten, then in steps of five, so that a few taps are enough. Any other time can be said. */
+private val steps = (0..10) + (15..55 step 5)
+fun otherMinutes(now: Int, by: Int) = steps[Math.floorMod(steps.indexOfLast { it <= now } + by, steps.size)]
+
 /** "9:41", from an hour on "1:09:41". Begins with the full time and ends with 0:01, as on every kitchen timer. */
 fun countdown(millis: Long): String {
     val s = (millis.coerceAtLeast(0) + 999) / 1000
@@ -66,8 +70,7 @@ fun TimerScreen() {
                 Title("Timer")
                 Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
                     Wheel("Stunden", "$hours", Modifier.weight(1f)) { hours = Math.floorMod(hours + it, 24) }
-                    // In steps of five, so that a few taps are enough. Any other time can be said.
-                    Wheel("Minuten", "%02d".format(minutes), Modifier.weight(1f)) { minutes = Math.floorMod(minutes + it * 5, 60) }
+                    Wheel("Minuten", "%02d".format(minutes), Modifier.weight(1f)) { minutes = otherMinutes(minutes, it) }
                 }
             }
         }

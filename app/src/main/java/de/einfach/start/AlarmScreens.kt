@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,8 +80,9 @@ fun AlarmNewScreen(a: Alarm) = Sided(listOf(Repeat.Once to "Einmal", Repeat.Dail
 
 /** The number between the two buttons that change it, as on an alarm clock. The timer has the same. */
 @Composable
-fun Wheel(name: String, value: String, modifier: Modifier, change: (Int) -> Unit) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    val m = Modifier.fillMaxWidth().weight(1f).heightIn(max = 150.dp)
+fun Wheel(name: String, value: String, modifier: Modifier, change: (Int) -> Unit) = Column(modifier.fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
+    // On a low screen they share what is left.
+    val m = Modifier.widthIn(max = 220.dp).fillMaxWidth().weight(1f, fill = false).height(110.dp)
     BigButton("+", m, size = 52) { change(1) }
     Text(value, Modifier.semantics { contentDescription = "$name $value" }, color = Ink, fontSize = 84.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold)
     BigButton("–", m, size = 52) { change(-1) }

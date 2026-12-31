@@ -53,4 +53,9 @@ class AlarmTest {
         assertEquals("1 Stunde", span(60))
         assertEquals("2 Stunden 1 Minute", span(121))
     }
+
+    @Test fun theMinutesOfTheTimerGoOneByOneUpToTen() {
+        assertEquals(listOf(1, 10, 15, 20, 0), listOf(0, 9, 10, 15, 55).map { otherMinutes(it, 1) })
+        assertEquals(listOf(55, 0, 9, 10), listOf(0, 1, 10, 15).map { otherMinutes(it, -1) })
+    }
 }

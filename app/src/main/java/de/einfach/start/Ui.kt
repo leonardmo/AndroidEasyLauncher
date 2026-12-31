@@ -155,8 +155,14 @@ fun barShows(name: String): Boolean = when {
     Phone.inCall || Nav.atHome -> true
     name == "close" -> false
     barGroup(name) == 0 -> true
-    else -> AlarmService.playing != null || Listen.state != Listen.State.Off || Aloud.state != Aloud.State.Off ||
-        Nav.current.let { it == Screen.Radio || it == Screen.Listen || it is Screen.Assistant || it is Screen.Web }
+    else -> !silent(Nav.current) || AlarmService.playing != null || Listen.state != Listen.State.Off || Aloud.state != Aloud.State.Off
+}
+
+/** Pages that never have to do with sound. On all others she may want to choose where it comes out before it begins. */
+fun silent(page: Screen) = when (page) {
+    Screen.AlarmList, is Screen.AlarmNew, is Screen.AlarmAsk, Screen.Timer, is Screen.TimerAsk,
+    Screen.Weather, is Screen.Photos, is Screen.OnePhoto, is Screen.Missing, Screen.Settings -> true
+    else -> false
 }
 
 /** How wide a button is: symbols alone need less room than words. */

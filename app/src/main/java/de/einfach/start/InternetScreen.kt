@@ -288,6 +288,7 @@ fun WebScreen(start: String) {
     // In a call "close" is "Auflegen".
     val ways = if (Phone.inCall) listOf("close", "start", "back") else listOf("start", "back")
     val volume = listOf("quieter", "louder")
+    val sound = Config.now.bar.filter { barGroup(it) == 1 }
     val typing = typing()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val beside = maxWidth > maxHeight
@@ -301,7 +302,10 @@ fun WebScreen(start: String) {
         if (typing) Unit
         // Wide screens are short of height, so the bar stands at the side, "Zurück" in its usual corner.
         else if (beside) Column(Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).width(side).fillMaxHeight().padding(8.dp), Arrangement.SpaceBetween) {
-            BarGroup(volume, Modifier.fillMaxWidth())
+            Column(verticalArrangement = gap) {
+                sound.forEach { SoundTool(it == "hearing", Modifier.fillMaxWidth()) }
+                BarGroup(volume, Modifier.fillMaxWidth())
+            }
             Column(verticalArrangement = gap) {
                 tools.chunked(if (low) 2 else 1).forEach { some -> Row(horizontalArrangement = gap) { some.forEach { it(Modifier.weight(1f)) } } }
             }
@@ -313,6 +317,7 @@ fun WebScreen(start: String) {
             }
             else Column(verticalArrangement = gap) { ways.forEach { BarGroup(listOf(it), Modifier.fillMaxWidth()) } }
         } else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(below).padding(horizontal = 8.dp, vertical = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            sound.forEach { SoundTool(it == "hearing", Modifier.weight(1.3f)) }
             // The phone has keys for the volume.
             if (google || !phone) BarGroup(volume, Modifier.weight(1.8f))
             tools.forEach { it(Modifier.weight(1.15f)) }
@@ -321,15 +326,24 @@ fun WebScreen(start: String) {
     }
 }
 
+/** The two sound buttons of the bar, for the narrow one of a website. */
+@Composable
+private fun SoundTool(hearing: Boolean, modifier: Modifier) =
+    if (hearing) Tool("Hörgerät", R.drawable.ic_hearing, modifier, if (Sound.onHearingAid) Green else Red, waiting = Sound.waiting) { Sound.useHearingAid(true) }
+    else Tool("Lautsprecher", R.drawable.ic_speaker, modifier.holding(Sound.onHearingAid && !Both.wanted) { Both.start() }, if (Sound.onSpeaker) Green else Red) { Sound.useHearingAid(false) }
+
 /** Symbol above its word, as narrow as it can be. */
 @Composable
-private fun Tool(text: String, icon: Int, modifier: Modifier, color: Color = Blue, enabled: Boolean = true, strong: Boolean = color == Green || color == Red, onClick: () -> Unit) {
+private fun Tool(
+    text: String, icon: Int, modifier: Modifier, color: Color = Blue, enabled: Boolean = true, strong: Boolean = color == Green || color == Red,
+    waiting: Boolean = false, onClick: () -> Unit,
+) {
     PanelButton(
         onClick, modifier.height(76.dp).onlyMeant(), radius = 24.dp, enabled = enabled,
         fill = if (!enabled) OffFill else if (strong) color else pale(color), ink = if (!enabled) OffInk else if (strong) Color.White else deep(color),
     ) {
         Column(Modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), null, Modifier.size(36.dp))
+            if (waiting) Circle(36.dp, Color.White) else Icon(painterResource(icon), null, Modifier.size(36.dp))
             FitText(text, if (narrow()) 14 else 20)
         }
     }

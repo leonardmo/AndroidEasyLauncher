@@ -105,7 +105,7 @@ private fun Header() {
             if (phone) Bell()
             if (phone) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 FitText(phoneDate.format(Device.now), 20, lines = 2, align = TextAlign.End)
-                Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     RemoteSign()
                     LandlineSign()
                     Battery()

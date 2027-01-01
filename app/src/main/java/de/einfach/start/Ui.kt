@@ -523,18 +523,22 @@ private fun Sign(icon: Int, works: Boolean, good: String, bad: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         // Without internet the header already says so. The phone has no room for words beside the battery.
         if (lost && Device.online && !narrow()) FitText(bad, 18, color = Red)
-        Icon(painterResource(icon), if (lost) bad else good, Modifier.size(30.dp), tint = if (lost) Red else Green)
+        Icon(painterResource(icon), if (lost) bad else good, Modifier.size(if (narrow()) 24.dp else 30.dp), tint = if (lost) Red else Green)
     }
 }
 
-/** The battery symbol every phone has: fuller is better, red means charge it, a flash means it is charging. */
+/** The battery symbol every phone has: fuller is better, red means charge it, a flash means it is charging. Beside it how full it is. */
 @Composable
 fun Battery(modifier: Modifier = Modifier) {
     val level = Device.battery
     val low = level <= 20 && !Device.charging
-    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        if (low) FitText("Bitte laden", 18, color = Red)
-        Canvas(Modifier.size(58.dp, 28.dp).semantics { contentDescription = "Akku $level %" + if (Device.charging) ", lädt" else "" }) {
+    val phone = narrow()
+    Row(modifier, Arrangement.spacedBy(if (phone) 6.dp else 8.dp), Alignment.CenterVertically) {
+        if (low) FitText("Bitte laden", if (phone) 16 else 18, color = Red)
+        // The phone has no room for more than these words.
+        if (low && phone) return@Row
+        FitText("$level %", if (phone) 16 else 24, color = if (low) Red else Ink)
+        Canvas((if (phone) Modifier.size(41.dp, 20.dp) else Modifier.size(58.dp, 28.dp)).semantics { contentDescription = "Akku $level %" + if (Device.charging) ", lädt" else "" }) {
             val line = 2.5.dp.toPx()
             val body = size.width - 5.dp.toPx()
             val color = if (low) Red else Ink

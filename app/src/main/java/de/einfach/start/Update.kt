@@ -13,9 +13,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -47,7 +49,8 @@ fun newerRelease(json: String, installed: Long, repository: String = Update.REPO
  * A new version without a cable: the newest release of the repository on GitHub (`scripts/release.sh` makes one) is
  * downloaded and handed to Android. Only a helper starts it, in the settings or on the page of [Safe], usually over TeamViewer.
  * Android installs it only if it is signed with the same key as this one. Where Android allows it the app is replaced
- * without a question, otherwise its own window asks once ("Aktualisieren").
+ * without a question, otherwise its own window asks once ("Aktualisieren"). That window takes no taps from TeamViewer, so
+ * the bar presses the button: the helper has said yes on our own page already.
  */
 object Update {
     const val REPOSITORY = "leonardmo/AndroidEasyLauncher"
@@ -159,9 +162,9 @@ object Update {
         override fun onReceive(c: Context, i: Intent) {
             when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    state = "Bitte in Androids Fenster „Aktualisieren“ antippen."
                     @Suppress("DEPRECATION")
                     i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    confirm(c)
                 }
                 PackageInstaller.STATUS_SUCCESS -> { state = "✓  Installiert."; busy = false }
                 else -> {
@@ -173,6 +176,28 @@ object Update {
             }
         }
     }
+
+    /** Presses "Aktualisieren" in Android's window, only for this app and only right after [hand]. */
+    private fun confirm(c: Context) {
+        val byHand = "Bitte am Gerät selbst „Aktualisieren“ antippen. Über TeamViewer nimmt Android das nicht an."
+        val service = BarService.instance ?: run { state = byHand; return }
+        service.launch {
+            repeat(50) {
+                delay(300)
+                val button = service.windows.mapNotNull { it.root }.filter { it.packageName?.endsWith("packageinstaller") == true }
+                    .firstOrNull { it.findAccessibilityNodeInfosByText(c.getString(R.string.app_name)).isNotEmpty() }
+                    ?.let { page -> page.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull() ?: YES.firstNotNullOfOrNull { word -> page.findAccessibilityNodeInfosByText(word).firstOrNull { it.text?.toString().equals(word, ignoreCase = true) } } }
+                if (button?.clickable()?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                    Diary.note("Update", "„Aktualisieren“ gedrückt")
+                    return@launch
+                }
+            }
+            Diary.note("Update", "„Aktualisieren“ NICHT GEFUNDEN")
+            if (busy) state = byHand
+        }
+    }
+
+    private val YES = listOf("Aktualisieren", "Update", "Installieren", "Install")
 
     private fun work(what: () -> Unit) {
         if (busy) return

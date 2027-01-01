@@ -64,7 +64,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
 - No menu, question or message with a button closes or changes by a timer: it waits for her. Only a call or an alarm may
   take its place. Signs without a button (`showSign`) all stay for the same time, `SIGN_TIME`; one action has one sign.
 - The same button does the same thing everywhere. Symbol first and large, then one word; no explaining
-  sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery, "Problem" (small, so that it is not
+  sentences. Symbols people know from old telephones. Without a word only: house, back arrow, volume, erase, battery (with its percentage), "Problem" (small, so that it is not
   pressed by mistake), and on the phone "close all".
 - Colours have a meaning: green = the main action or "is on", red = ends, removes or is new, blue = everything else.
   Only the first two (and "Start") are strong; other buttons are pale. Each home tile keeps its one colour.
@@ -96,6 +96,7 @@ a tablet and a phone. Which layout is shown is data (`config/`), never a second 
   `kill -SEGV` for the libraries. Whatever starts with the app gets its own `part(…)` in `App.kt`, and writing a file may fail (storage full).
 - A device takes a new version only if its number (`versionCode`, the count of commits) is higher and it is signed with the same key:
   the debug key of the computer that installed it. `scripts/release.sh` builds from `origin/main` and publishes; CI builds have another key.
+  Android's window "Aktualisieren" shows its button only to real fingers and tools for accessibility (`isAccessibilityTool` in `bar_service.xml`), not to TeamViewer: `Update.confirm` presses it.
   Installing ends the app for a moment, so never during a call or just before an alarm. Test: `./gradlew assembleDebug -PversionCode=1`.
 - "Ablehnen" presses the button of the device's phone app. Android's `endCall()` ends the call that is going on, not the one that rings.
 - Go home only with `goHome()`. Starting `MainActivity` like an app creates a second home page beside the real one, and both react.
